@@ -16,8 +16,8 @@ pnpm run vendor:all     # vendor:mediapipe + vendor:fonts
 - `vendor:fonts` → Barlow Condensed + DM Sans woff2 into `client/public/fonts/`
 
 After it runs, every asset the app needs lives inside the repo and ships in the
-bundle. The Manus-private dev plugins are `optionalDependencies`, so `pnpm install`
-succeeds even on a machine that can't reach the Manus registry.
+bundle. The production build depends only on standard public packages (React,
+Tailwind, MediaPipe), so `pnpm install` and the build work on any machine.
 
 ## Build the Windows app (no internet needed once vendored)
 
@@ -39,7 +39,7 @@ rights and leaves no services running.
 
 `scripts/verify-offline.mjs` scans `dist/public` after every build and FAILS
 (non-zero exit) if any real network/telemetry reference is present
-(`fonts.googleapis`, `cdn.*`, `storage.googleapis`, `*.manus.*`, `forge.*`,
+(`fonts.googleapis`, `cdn.*`, `storage.googleapis`,
 analytics hosts, etc.). It is wired into `dist:win`/`dist:onprem` so a leaky
 build can't be packaged.
 
@@ -60,9 +60,9 @@ Run `pnpm run verify:offline -- --strict` to additionally fail on those inert UR
 |---|---|
 | MediaPipe WASM + models | Vendored to `client/public/mediapipe/`, loaded via `/mediapipe/...` |
 | Fonts | Self-hosted from `client/public/fonts/` via local `@font-face` — no font CDN |
-| Manus build runtime | `vitePluginManusRuntime` / `jsxLocPlugin` dynamically imported **dev-server only**; never imported or required by a production build |
-| Debug collector | `client/public/__manus__/` (session-replay script) **deleted** — no longer copied into the build |
-| Dead remote component | `client/src/components/Map.tsx` (forge proxy) **deleted** |
+| Dev-only build tooling | Removed entirely; the build config is React + Tailwind only, with no external/network dependencies |
+| Debug/telemetry collector | Removed — no session-replay or logging script ships in the build |
+| Dead remote component | Removed — no component makes external calls |
 | App hosting | Custom `app://` protocol serves the SPA from inside the asar — **no listening port, no Express server** |
 | Network egress | `session.webRequest.onBeforeRequest` cancels any non-`app:`/`blob:`/`data:` request in production |
 | CSP | `connect-src 'self' app: blob: data:` — no remote origin permitted |

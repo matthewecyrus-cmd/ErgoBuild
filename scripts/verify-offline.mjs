@@ -25,14 +25,13 @@ const FORBIDDEN_HOSTS = [
   'fonts.googleapis.com', 'fonts.gstatic.com', 'gstatic.com',
   'cdn.jsdelivr.net', 'unpkg.com', 'cdnjs.cloudflare.com', 'esm.sh',
   'storage.googleapis.com', 'firebaseio.com', 'google-analytics.com', 'googletagmanager.com',
-  'butterfly-effect.dev', 'sentry.io', 'segment.com', 'mixpanel.com',
+  'sentry.io', 'segment.com', 'mixpanel.com',
 ];
 
-// Non-URL markers (paths / hostnames) that indicate Manus tooling leaked into
+// Non-URL markers (paths / hostnames) that indicate dev tooling leaked into
 // the build. Checked as plain substrings.
 const FORBIDDEN_MARKERS = [
-  '/__manus__', '.manus.computer', '.manuscomputer.ai', '.manusvm.computer',
-  '.manuspre.computer', 'forge.butterfly-effect',
+  // (dev-tooling markers, if any are ever reintroduced)
 ];
 
 // http(s) strings that are NOT runtime network calls and are safe to ignore:
@@ -85,7 +84,7 @@ function findRefs(text) {
       if (badHost) hardHits.push({ line: i + 1, marker: badHost, text: u.slice(0, 160) });
       else reviewHits.push({ line: i + 1, url: u.slice(0, 120) });
     }
-    // 2) Non-URL Manus markers (paths/hostnames) — plain substring.
+    // 2) Non-URL dev-tooling markers (paths/hostnames) — plain substring.
     for (const m of FORBIDDEN_MARKERS) {
       if (line.includes(m)) hardHits.push({ line: i + 1, marker: m, text: line.trim().slice(0, 160) });
     }

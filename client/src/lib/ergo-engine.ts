@@ -19,7 +19,7 @@
  * is a verbatim port of ErgoKit_latest.html, proven numerically identical to the
  * validated source (see __tests__/pose2sim-engine.parity.test.ts). The functions
  * below (extractAngles / calcRULA / calcREBA) are thin adapters that translate
- * between Manus's BodyAngles/ScoreResult/TaskProfile types and the engine.
+ * between ErgoKit's BodyAngles/ScoreResult/TaskProfile types and the engine.
  */
 
 import {
@@ -512,7 +512,7 @@ export function extractAngles(lm: Landmarks, isWorld: boolean = false): { angles
 
   const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-  // Map the engine's angle object into Manus's BodyAngles for the heat-map,
+  // Map the engine's angle object into ErgoKit's BodyAngles for the heat-map,
   // body-region rollup, and the plausibility-guard tracking metric. SCORING
   // does NOT use these mapped fields — calcRULA/calcREBA read angles._p2s — so
   // approximations here (boolean flags expanded to representative angles, hip
@@ -547,7 +547,7 @@ export function extractAngles(lm: Landmarks, isWorld: boolean = false): { angles
 
 // ─── RULA CALCULATOR ─────────────────────────────────────────────────────────
 /**
- * Map Manus's rich TaskProfile onto the validated engine's 3-tap inputs.
+ * Map the app's rich TaskProfile onto the validated engine's 3-tap inputs.
  *   load: kg bucket → 0 light / 1 medium / 2 heavy (RULA & REBA force bands)
  *   freq: +1 muscle-use (RULA) / activity (REBA) when posture is sustained
  *         (duration not 'short') or repeated ≥4×/min
