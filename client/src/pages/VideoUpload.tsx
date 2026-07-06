@@ -53,7 +53,7 @@ import type { TaskProfile, ErgoSnapshot, SessionSource, SessionRecord, BodyAngle
 import { saveVideo } from '@/lib/video-store';
 
 const MEDIAPIPE_CDN = '/mediapipe/wasm';
-const MODEL_URL = '/mediapipe/models/pose_landmarker_full.task';
+const MODEL_URL = '/mediapipe/models/pose_landmarker_lite.task';
 
 type AnalysisState = 'idle' | 'loading-model' | 'analyzing' | 'done' | 'error';
 
@@ -300,7 +300,9 @@ export default function VideoUpload() {
   const poseLandmarkerRef = useRef<any>(null);
   // EMA alpha 0.45: responsive enough to track normal movement, but with velocity clamping
   // in EMAFilter to prevent landmark jump artifacts during fast motion
-  const emaRef = useRef(new EMAFilter(0.45));
+  // Overlay (image) smoothing 0.6 = responsive tracking of fast motion;
+  // scoring (world) stays 0.45 for stability. These are independent streams.
+  const emaRef = useRef(new EMAFilter(0.6));
   const emaWorldRef = useRef(new EMAFilter(0.45));
   const latestWorldLandmarksRef = useRef<any[] | null>(null);
   const latestHasWorldRef = useRef<boolean>(false);
@@ -509,14 +511,35 @@ export default function VideoUpload() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const drawFrame = (timestampMs: number) => {
+    // Schedule the next frame. CRITICAL: this runs after EVERY drawFrame (via
+    // the finally below), even when a frame is skipped because the canvas isn't
+    // laid out yet. Previously the early "return" on an unsized canvas bailed
+    // BEFORE the (end-of-function) scheduling, so on a slower machine the loop
+    // died on the first not-yet-ready frame — no landmarks were produced, so
+    // scoring saw nothing ("no pose detected") and the overlay only appeared late.
+    function scheduleNext() {
       if (!isRunningRef.current) return;
+      if ('requestVideoFrameCallback' in video) {
+        rVFCHandleRef.current = (video as any).requestVideoFrameCallback(
+          (_: DOMHighResTimeStamp, meta: { mediaTime: number }) => {
+            if (isRunningRef.current) drawFrame(meta.mediaTime * 1000);
+          }
+        );
+      } else {
+        rAFHandleRef.current = requestAnimationFrame(() => {
+          if (isRunningRef.current) drawFrame(performance.now());
+        });
+      }
+    }
 
-      // Re-size canvas to the video's rendered rect × DPR on every frame
-      // (handles window resize, zoom, and initial layout settling)
-      const sized = sizeCanvasToVideoRect();
-      if (!sized) return;
-      const { w: W, h: H, dpr } = sized;
+    function drawFrame(timestampMs: number) {
+      if (!isRunningRef.current) return;
+      try {
+        // Re-size canvas to the video's rendered rect × DPR each frame
+        // (handles window resize, zoom, and initial layout settling).
+        const sized = sizeCanvasToVideoRect();
+        if (!sized) return; // not laid out yet — finally reschedules, so retry
+        const { w: W, h: H, dpr } = sized;
 
       // Work in CSS pixels — scale the context by DPR once per frame
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -600,32 +623,15 @@ export default function VideoUpload() {
         } catch { /* skip thumbnail */ }
       }
 
-      // Schedule next frame
-      if ('requestVideoFrameCallback' in video) {
-        rVFCHandleRef.current = (video as any).requestVideoFrameCallback(
-          (_: DOMHighResTimeStamp, meta: { mediaTime: number }) => {
-            if (isRunningRef.current) drawFrame(meta.mediaTime * 1000);
-          }
-        );
-      } else {
-        rAFHandleRef.current = requestAnimationFrame(() => {
-          if (isRunningRef.current) drawFrame(performance.now());
-        });
+      } catch {
+        /* never let a single frame's error kill the loop */
+      } finally {
+        scheduleNext();
       }
-    };
-
-    // Kick off the loop
-    if ('requestVideoFrameCallback' in video) {
-      rVFCHandleRef.current = (video as any).requestVideoFrameCallback(
-        (_: DOMHighResTimeStamp, meta: { mediaTime: number }) => {
-          if (isRunningRef.current) drawFrame(meta.mediaTime * 1000);
-        }
-      );
-    } else {
-      rAFHandleRef.current = requestAnimationFrame(() => {
-        if (isRunningRef.current) drawFrame(performance.now());
-      });
     }
+
+    // Kick off the loop.
+    scheduleNext();
   }, []);
 
   const startReportSampler = useCallback((video: HTMLVideoElement) => {
@@ -700,8 +706,11 @@ export default function VideoUpload() {
     isRunningRef.current = true;
     setAnalysisState('analyzing');
 
-    // Start video playback
+    // Start video playback at reduced speed so per-frame pose detection keeps
+    // pace with the frames being shown — at 1× the detector falls behind and the
+    // skeleton trails the body.
     video.currentTime = 0;
+    video.playbackRate = 0.6;
     try { await video.play(); } catch { /* autoplay may be blocked */ }
 
     // Start overlay loop (tied to video frames)

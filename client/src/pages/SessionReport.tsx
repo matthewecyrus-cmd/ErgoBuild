@@ -656,6 +656,12 @@ function VideoReplay({ session }: { session: SessionRecord }) {
     v.addEventListener('canplay', onCanPlay);
     v.addEventListener('seeked', onSeeked);
     v.addEventListener('ended', onEnd);
+    // A blob-URL video often loads metadata BEFORE this effect attaches the
+    // listener, so 'loadedmetadata' never fires and the aspect ratio stays at
+    // the 16:9 default (portrait clips then sit in a wide letterboxed box).
+    // If metadata is already available, apply it now.
+    if (v.readyState >= 1 && v.videoWidth > 0) onMeta();
+    if (v.readyState >= 3) onCanPlay();
     return () => {
       v.removeEventListener('loadedmetadata', onMeta);
       v.removeEventListener('canplay', onCanPlay);
