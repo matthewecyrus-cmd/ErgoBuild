@@ -53,6 +53,28 @@ describe('Audit remediation: geometry and report consistency', () => {
     }
     expect(extractAngles(normalizeMediaPipeWorld(raw), true).angles.trunkRotation).toBeCloseTo(30, 3);
   });
+  it('uses a symmetric two-point hand axis for neutral wrists',()=>{
+    const lm=upright();
+    for(const [side,x] of [[0,-.2],[1,.2]]) {
+      lm[19+side]={x:x+.04,y:.80,z:0,visibility:1};
+      lm[17+side]={x:x-.04,y:.80,z:0,visibility:1};
+    }
+    const {angles}=extractAngles(lm,true);
+    expect(angles.leftWrist).toBeCloseTo(0,4);
+    expect(angles.rightWrist).toBeCloseTo(0,4);
+    expect(angles._p2s?.wrBent).toBe(false);
+  });
+  it('distinguishes estimated neck extension from forward inclination',()=>{
+    const lm=upright();
+    lm[7]={x:-.1,y:1.7,z:-.1,visibility:1};
+    lm[8]={x:.1,y:1.7,z:-.1,visibility:1};
+    lm[0]={x:0,y:1.7,z:.05,visibility:1};
+    const back=extractAngles(lm,true).angles;
+    expect(back._p2s?.neckRelativeSigned).toBeLessThan(-20);
+    expect(back._p2s?.neckVertical).toBeGreaterThan(20);
+    lm[7].z=.1; lm[8].z=.1; lm[0].z=.25;
+    expect(extractAngles(lm,true).angles._p2s?.neckRelativeSigned).toBeGreaterThan(20);
+  });
   it('measures hip bend separately from trunk inclination',()=>{
     const lm=upright();
     for(const [side,x] of [[0,-.2],[1,.2]]) {

@@ -167,12 +167,7 @@ export const ANGLE_EXPLANATIONS: Record<string, AngleExplanation> = {
     unit: "°",
     safeRange: "0–20°",
     plain: "How far the worker's head is tilted forward. Looking down at a table or phone causes this.",
-    interpret: (d) => {
-      const a = Math.abs(d);
-      if (a <= 20) return "Safe — the head is in a neutral, comfortable position.";
-      if (a <= 45) return "Caution — the head is tilted forward. This strains the neck muscles and can cause headaches and neck pain over time.";
-      return "High risk — the head is severely bent forward. This posture puts up to 5× the normal load on the neck spine.";
-    },
+    interpret: (_d) => "Neck-axis angle is a proxy. Confirm direction, head-to-trunk alignment and exposure manually.",
   },
   trunkFlexion: {
     label: "Back Bend (Forward/Back)",
@@ -191,84 +186,49 @@ export const ANGLE_EXPLANATIONS: Record<string, AngleExplanation> = {
     unit: "°",
     safeRange: "0–45°",
     plain: "How high the left arm is raised. Reaching overhead or to the side causes this.",
-    interpret: (d) => {
-      const a = Math.abs(d);
-      if (a <= 45) return "Safe — the arm is in a comfortable working position.";
-      if (a <= 90) return "Caution — the arm is raised significantly. Sustained overhead work fatigues shoulder muscles quickly.";
-      return "High risk — the arm is raised above shoulder height. This dramatically increases the risk of rotator cuff injuries.";
-    },
+    interpret: (_d) => "Upper-arm angle relative to torso; overhead reach cannot be inferred from this angle alone.",
   },
   rightUpperArm: {
     label: "Right Shoulder Elevation",
     unit: "°",
     safeRange: "0–45°",
     plain: "How high the right arm is raised.",
-    interpret: (d) => {
-      const a = Math.abs(d);
-      if (a <= 45) return "Safe — the arm is in a comfortable working position.";
-      if (a <= 90) return "Caution — the arm is raised significantly. Sustained overhead work fatigues shoulder muscles quickly.";
-      return "High risk — the arm is raised above shoulder height. This dramatically increases the risk of rotator cuff injuries.";
-    },
+    interpret: (_d) => "Upper-arm angle relative to torso; overhead reach cannot be inferred from this angle alone.",
   },
   leftWrist: {
     label: "Left Wrist Bend",
     unit: "°",
     safeRange: "0–15°",
     plain: "How much the left wrist is bent or twisted. Using tools at awkward angles causes this.",
-    interpret: (d) => {
-      const a = Math.abs(d);
-      if (a <= 15) return "Safe — the wrist is in a neutral, relaxed position.";
-      if (a <= 30) return "Caution — the wrist is moderately bent. This increases pressure on the carpal tunnel.";
-      return "High risk — severe wrist deviation. This is a primary driver of carpal tunnel syndrome and tendinitis.";
-    },
+    interpret: (_d) => "Pose-only wrist bend estimate. Verify hand landmarks, flexion/extension, deviation and twist manually.",
   },
   rightWrist: {
     label: "Right Wrist Bend",
     unit: "°",
     safeRange: "0–15°",
     plain: "How much the right wrist is bent or twisted.",
-    interpret: (d) => {
-      const a = Math.abs(d);
-      if (a <= 15) return "Safe — the wrist is in a neutral, relaxed position.";
-      if (a <= 30) return "Caution — the wrist is moderately bent. This increases pressure on the carpal tunnel.";
-      return "High risk — severe wrist deviation. This is a primary driver of carpal tunnel syndrome and tendinitis.";
-    },
+    interpret: (_d) => "Pose-only wrist bend estimate. Verify hand landmarks, flexion/extension, deviation and twist manually.",
   },
   hipFlexion: {
     label: "Hip Bend",
     unit: "°",
     safeRange: "0–60°",
     plain: "How much the worker is bending at the hips. Sitting or squatting causes this.",
-    interpret: (d) => {
-      const a = Math.abs(d);
-      if (a <= 60) return "Safe — hip position is within normal working range.";
-      if (a <= 90) return "Caution — significant hip flexion. Prolonged sitting or crouching in this position can compress spinal discs.";
-      return "High risk — extreme hip flexion. This posture puts severe stress on the lower back and hip joints.";
-    },
+    interpret: (_d) => "Trunk-thigh bend estimate; confirm actual support, load and exposure.",
   },
   leftKnee: {
     label: "Left Knee Bend",
     unit: "°",
     safeRange: "0–60°",
     plain: "How bent the left knee is. Kneeling or squatting causes this.",
-    interpret: (d) => {
-      const a = Math.abs(d);
-      if (a <= 60) return "Safe — the knee is in a comfortable position.";
-      if (a <= 90) return "Caution — the knee is significantly bent. Prolonged kneeling increases knee joint pressure.";
-      return "High risk — extreme knee flexion. This posture can damage knee cartilage and cause chronic knee pain.";
-    },
+    interpret: (_d) => "Knee flexion alone does not establish risk. Confirm support, load and exposure.",
   },
   rightKnee: {
     label: "Right Knee Bend",
     unit: "°",
     safeRange: "0–60°",
     plain: "How bent the right knee is.",
-    interpret: (d) => {
-      const a = Math.abs(d);
-      if (a <= 60) return "Safe — the knee is in a comfortable position.";
-      if (a <= 90) return "Caution — the knee is significantly bent. Prolonged kneeling increases knee joint pressure.";
-      return "High risk — extreme knee flexion. This posture can damage knee cartilage and cause chronic knee pain.";
-    },
+    interpret: (_d) => "Knee flexion alone does not establish risk. Confirm support, load and exposure.",
   },
 };
 

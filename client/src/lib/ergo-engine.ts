@@ -1087,7 +1087,7 @@ export function buildBodyRegions(snapshots: ErgoSnapshot[], task?: TaskProfile):
     { region: 'Knees',       score: score(knee, 90), riskLevel: rl(score(knee, 90)), primaryAngles: `Bend: ${knee.toFixed(1)}°` },
   ];
   // Heuristic posture indicators: omit context-inappropriate bars, not actual angles.
-  return regions.filter(r => !(task?.seatedSupport && r.region === 'Knees') && !(task && task.loadWeight === 0 && task.repRate <= 1 && r.region.endsWith('Elbow'))).sort((a,b) => b.score-a.score);
+  return regions.filter(r => !(task?.seatedSupport && (r.region === 'Knees' || r.region === 'Hips')) && !(task && task.loadWeight === 0 && task.repRate <= 1 && r.region.endsWith('Elbow'))).sort((a,b) => b.score-a.score);
 }
 
 // ─── AI RECOMMENDATIONS GENERATOR ────────────────────────────────────────────
@@ -1155,7 +1155,7 @@ export function generateActions(snapshots: ErgoSnapshot[], task: TaskProfile, pe
   const recs = generateRecommendations(snapshots, task, peakSnapshot);
   // Use peak scores for priority determination (not averages)
   const peakRula = peakSnapshot ? peakSnapshot.rula.score : (snapshots.length ? Math.max(...snapshots.map(s => s.rula.score)) : 0);
-  const peakReba = peakSnapshot ? peakSnapshot.reba.score : (snapshots.length ? Math.max(...snapshots.map(s => s.reba.score)) : 0);
+  const peakReba = snapshots.reduce((max,s)=>Math.max(max,s.reba.score),0);
 
   return recs.map((rec, i) => ({
     id: `ACT-${Date.now().toString(36).toUpperCase()}-${i}`,

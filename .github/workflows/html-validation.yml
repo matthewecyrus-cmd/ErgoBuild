@@ -22,8 +22,10 @@ jobs:
           cache: pnpm
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
-      - name: Targeted audit regression tests
-        run: pnpm exec vitest run client/src/lib/__tests__/audit-remediation.test.ts client/src/lib/__tests__/video-sampling.test.ts
+      - name: Full regression suite
+        run: pnpm exec vitest run
+      - name: TypeScript check
+        run: pnpm run check
       - name: Vendor assets
         run: pnpm run vendor:all
       - name: Build single-file browser QA application

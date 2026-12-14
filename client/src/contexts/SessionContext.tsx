@@ -45,8 +45,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       return parsed.map(s => ({
         ...s,
         clampedFrames:    (s as any).clampedFrames    ?? 0,
-        sustainedPeakRula:(s as any).sustainedPeakRula ?? (s.peakRula ?? Math.round(s.avgRula)),
-        sustainedPeakReba:(s as any).sustainedPeakReba ?? (s.peakReba ?? Math.round(s.avgReba)),
+        sustainedPeakRula: typeof s.sustainedPeakRula === 'number' && s.sustainedPeakRula > 0 ? s.sustainedPeakRula : null,
+        sustainedPeakReba: typeof s.sustainedPeakReba === 'number' && s.sustainedPeakReba > 0 ? s.sustainedPeakReba : null,
       }));
     } catch { return []; }
   });
@@ -71,7 +71,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // Only discard footage after the corresponding metadata deletion has
       // actually persisted. Includes sessions evicted by the retention limit.
       const nextIds = new Set(sessions.map(s => s.id));
-      for (const id of persistedIdsRef.current) if (!nextIds.has(id)) pendingDeleteRef.current.add(id);
+      for (const id of Array.from(persistedIdsRef.current)) if (!nextIds.has(id)) pendingDeleteRef.current.add(id);
       persistedIdsRef.current = nextIds;
       const onDeleteError = (err: unknown) => {
         console.error('[ErgoKit] Failed to delete stored video:', err);
@@ -80,7 +80,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (clearVideosPendingRef.current && nextIds.size === 0) {
         clearAllVideos().then(() => { clearVideosPendingRef.current = false; pendingDeleteRef.current.clear(); }).catch(onDeleteError);
       } else {
-        for (const id of pendingDeleteRef.current) {
+        for (const id of Array.from(pendingDeleteRef.current)) {
           if (nextIds.has(id)) { pendingDeleteRef.current.delete(id); continue; }
           deleteVideo(id).then(() => pendingDeleteRef.current.delete(id)).catch(onDeleteError);
         }
