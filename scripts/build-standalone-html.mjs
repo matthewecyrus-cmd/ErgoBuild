@@ -21,6 +21,7 @@ if (process.argv[2] === 'prepare') {
     let s=read(p);
     s=replaceOnce(s,'await FilesetResolver.forVisionTasks(MEDIAPIPE_CDN)','await FilesetResolver.forVisionTasks(MEDIAPIPE_CDN).then(files => ({ ...files, wasmLoaderPath: (globalThis as any).__ergoAsset(files.wasmLoaderPath), wasmBinaryPath: (globalThis as any).__ergoAsset(files.wasmBinaryPath) }))');
     s=replaceOnce(s,'modelAssetPath: MODEL_URL','modelAssetPath: (globalThis as any).__ergoAsset(MODEL_URL)');
+    if(p.endsWith('VideoUpload.tsx')) s=s.replaceAll('modelAssetPath: HAND_MODEL_URL','modelAssetPath: (globalThis as any).__ergoAsset(HAND_MODEL_URL)');
     write(p,s);
   }
 } else if (process.argv[2] === 'pack') {
@@ -38,6 +39,7 @@ if (process.argv[2] === 'prepare') {
   }
   add('/mediapipe/models/pose_landmarker_lite.task','application/octet-stream');
   add('/mediapipe/models/pose_landmarker_full.task','application/octet-stream');
+  add('/mediapipe/models/hand_landmarker.task','application/octet-stream');
   let html=asset('index.html').toString('utf8');
   const escScript=s=>s.replace(/<\/script/gi,'<\\/script');
   const escStyle=s=>s.replace(/<\/style/gi,'<\\/style');

@@ -19,9 +19,11 @@ import { computeSnapshot, riskLabel, summarizeSession, extractAngles, resetAngle
 import type { TaskProfile, ErgoSnapshot, SessionSource, SessionRecord, BodyAngles, MotionProfileKey } from '@/lib/ergo-engine';
 import { saveVideo } from '@/lib/video-store';
 import { sampleCount, sampleTime, seekDecodedFrame } from '@/lib/video-sampling';
+import {matchHands,validManual,type ManualAngles,type HandMeasurement,type Side} from '@/lib/joint-evidence';
 
 const MEDIAPIPE_CDN = '/mediapipe/wasm';
 const MODEL_URL = '/mediapipe/models/pose_landmarker_full.task';
+const HAND_MODEL_URL = '/mediapipe/models/hand_landmarker.task';
 
 type AnalysisState = 'idle' | 'loading-model' | 'analyzing' | 'done' | 'error';
 
@@ -262,8 +264,13 @@ export default function VideoUpload() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const poseLandmarkerRef = useRef<any>(null);
+  const handLandmarkerRef = useRef<any>(null);
+  const handAttemptedRef = useRef(false);
+  const [handStatus,setHandStatus] = useState<'pending'|'ready'|'unavailable'>('pending');
+  const [manualStatic,setManualStatic] = useState(false);
   const runIdRef = useRef(0);
   const taskProfileRef = useRef<TaskProfile>(taskProfile);
+  const analysisTaskRef = useRef<TaskProfile>(taskProfile);
 
   // Refs for the overlay loop — no React state updates per frame
   const latestLandmarksRef = useRef<any[] | null>(null);
@@ -312,6 +319,7 @@ export default function VideoUpload() {
   }, [sizeCanvasToVideoRect]);
 
   const handleFile = useCallback((file: File) => {
+    if (analysisState === 'analyzing' || analysisState === 'loading-model') return;
     if (!file.type.startsWith('video/')) {
       toast.error('Please upload a video file (mp4, mov, webm, avi).');
       return;
@@ -326,9 +334,9 @@ export default function VideoUpload() {
     setResultId(null);
     setErrorMsg(null);
     setLiveScores(null);
-    const resetSupport={...taskProfileRef.current,seatedSupport:false}; taskProfileRef.current=resetSupport; setTaskProfile(resetSupport);
+    const resetSupport={...taskProfileRef.current,seatedSupport:false,staticManualAngles:undefined}; taskProfileRef.current=resetSupport; setTaskProfile(resetSupport); setManualStatic(false);
     setProtocolAcknowledged(false); // require re-acknowledgement for each new video
-  }, [videoUrl, setTaskProfile]);
+  }, [videoUrl, setTaskProfile, analysisState]);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -343,8 +351,8 @@ export default function VideoUpload() {
   }, [handleFile]);
 
   const loadModel = useCallback(async () => {
-    if (poseLandmarkerRef.current) return;
-    const { PoseLandmarker, FilesetResolver } = await import('@mediapipe/tasks-vision');
+    if (poseLandmarkerRef.current && handAttemptedRef.current) return;
+    const { PoseLandmarker, HandLandmarker, FilesetResolver } = await import('@mediapipe/tasks-vision');
     const vision = await FilesetResolver.forVisionTasks(MEDIAPIPE_CDN);
     const base = { modelAssetPath: MODEL_URL };
     const opts = {
@@ -354,7 +362,7 @@ export default function VideoUpload() {
       minPosePresenceConfidence: 0.3,
       minTrackingConfidence: 0.3,
     };
-    try {
+    if (!poseLandmarkerRef.current) try {
       poseLandmarkerRef.current = await PoseLandmarker.createFromOptions(vision, {
         baseOptions: { ...base, delegate: 'GPU' as const }, ...opts,
       });
@@ -362,6 +370,17 @@ export default function VideoUpload() {
       poseLandmarkerRef.current = await PoseLandmarker.createFromOptions(vision, {
         baseOptions: { ...base, delegate: 'CPU' as const }, ...opts,
       });
+    }
+    if (!handAttemptedRef.current) {
+      handAttemptedRef.current=true;
+      const options={runningMode:'IMAGE' as const,numHands:2,minHandDetectionConfidence:.5,minHandPresenceConfidence:.5};
+      try {
+        handLandmarkerRef.current=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath: HAND_MODEL_URL,delegate:'GPU'},...options});
+      } catch {
+        try { handLandmarkerRef.current=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath: HAND_MODEL_URL,delegate:'CPU'},...options}); }
+        catch(error){console.warn('Dedicated hand model unavailable',error);}
+      }
+      setHandStatus(handLandmarkerRef.current?'ready':'unavailable');
     }
   }, []);
 
@@ -396,7 +415,7 @@ export default function VideoUpload() {
     }
 
     const record = summarizeSession(
-      snapshots, taskProfileRef.current, Math.round(Math.min(video.duration || 0, (lastSampleBucketRef.current + 1) / 3)),
+      snapshots, analysisTaskRef.current, Math.round(Math.min(video.duration || 0, (lastSampleBucketRef.current + 1) / 3)),
       'video-upload' as SessionSource,
       {
         assessor: assessor || undefined,
@@ -496,7 +515,14 @@ export default function VideoUpload() {
         // normalized image depth as metric 3-D data.
         if (!worldRaw?.length) { d.rejected++; d.lastInvalid = 'world landmarks unavailable'; continue; }
         const world = normalizeMediaPipeWorld(worldRaw);
-        const snap = computeSnapshot(world, taskProfileRef.current, MOTION_PROFILES[motionProfileKeyRef.current], true);
+        let hands:Partial<Record<Side,HandMeasurement>>={};
+        if(handLandmarkerRef.current){
+          try {
+            const handResult=handLandmarkerRef.current.detect(video);
+            hands=matchHands(handResult,raw,worldRaw,video.videoWidth,video.videoHeight);
+          } catch(error){console.warn('Hand inference failed for sample',i,error);}
+        }
+        const snap = computeSnapshot(world, analysisTaskRef.current, MOTION_PROFILES[motionProfileKeyRef.current], true,{hands,image:raw,manual:analysisTaskRef.current.staticManualAngles});
         const sized = sizeCanvasToVideoRect();
         if (sized) {
           ctx.setTransform(sized.dpr, 0, 0, sized.dpr, 0, 0);
@@ -542,6 +568,7 @@ export default function VideoUpload() {
 
   const analyzeVideo = useCallback(async () => {
     if (!videoFile || !videoUrl) return;
+    analysisTaskRef.current={...taskProfileRef.current,staticManualAngles:manualStatic?{...taskProfileRef.current.staticManualAngles}:undefined};
     setAnalysisState('loading-model');
     setErrorMsg(null);
     setLiveScores(null);
@@ -597,7 +624,7 @@ export default function VideoUpload() {
       setErrorMsg(error instanceof Error ? error.message : String(error));
       setAnalysisState('error');
     }
-  }, [videoFile, videoUrl, loadModel, analyzeFrames, finishAnalysis, stopLoops]);
+  }, [videoFile, videoUrl, loadModel, analyzeFrames, finishAnalysis, stopLoops, manualStatic]);
 
   const stopAnalysis = useCallback(() => {
     finishAnalysis();
@@ -611,7 +638,8 @@ export default function VideoUpload() {
   const isAnalyzing = analysisState === 'analyzing' || analysisState === 'loading-model';
 
   const updateProfile = (patch: Partial<TaskProfile>) => {
-    const p = { ...taskProfile, ...patch };
+    if (isAnalyzing) return;
+    const p = { ...taskProfileRef.current, ...patch };
     setTaskProfile(p);
     taskProfileRef.current = p;
   };
@@ -839,6 +867,7 @@ export default function VideoUpload() {
             </CardHeader>
             {configOpen && (
               <CardContent className="space-y-4 pt-0">
+              <fieldset disabled={isAnalyzing} className="space-y-4">
                 <div className="space-y-1.5">
                   <Label className="text-xs">Task Name</Label>
                   <Input value={taskProfile.taskName} onChange={e => updateProfile({ taskName: e.target.value })}
@@ -857,7 +886,7 @@ export default function VideoUpload() {
                 <div className="space-y-1.5">
                   <label className="flex items-center gap-2 text-xs mb-3"><input type="checkbox" checked={taskProfile.seatedSupport === true} onChange={e => updateProfile({seatedSupport:e.target.checked})} disabled={isAnalyzing} /> Seated with feet supported (confirm for this task)</label>
                    <Label className="text-xs">Motion Profile</Label>
-                  <Select value={motionProfileKey} onValueChange={v => {
+                  <Select disabled={isAnalyzing} value={motionProfileKey} onValueChange={v => {
                     const k = v as MotionProfileKey;
                     setMotionProfileKey(k);
                     motionProfileKeyRef.current = k;
@@ -876,7 +905,7 @@ export default function VideoUpload() {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label className="text-xs">Duration</Label>
-                    <Select value={taskProfile.duration} onValueChange={v => updateProfile({ duration: v as TaskProfile['duration'] })}>
+                    <Select disabled={isAnalyzing} value={taskProfile.duration} onValueChange={v => updateProfile({ duration: v as TaskProfile['duration'] })}>
                       <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="short">Short (&lt;1 hr)</SelectItem>
@@ -887,7 +916,7 @@ export default function VideoUpload() {
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs">Coupling</Label>
-                    <Select value={taskProfile.coupling} onValueChange={v => updateProfile({ coupling: v as TaskProfile['coupling'] })}>
+                    <Select disabled={isAnalyzing} value={taskProfile.coupling} onValueChange={v => updateProfile({ coupling: v as TaskProfile['coupling'] })}>
                       <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="good">Good</SelectItem>
@@ -897,6 +926,9 @@ export default function VideoUpload() {
                     </Select>
                   </div>
                 </div>
+                <p className="text-xs text-muted-foreground">Hand model: {handStatus==='ready'?'loaded locally':handStatus==='unavailable'?'unavailable — wrist review required':'loads when analysis starts'}. Pose coverage does not guarantee reliable wrist or head angles.</p>
+                <details className="border rounded-md p-2 text-xs"><summary className="cursor-pointer font-medium">Optional manual angle overrides — static clips only</summary><label className="flex gap-2 items-center mt-2"><input type="checkbox" checked={manualStatic} onChange={e=>{setManualStatic(e.target.checked);if(!e.target.checked)updateProfile({staticManualAngles:undefined});}} /> I confirm this is a single unchanging posture; entered values apply to every sampled frame.</label>{manualStatic&&<div className="grid grid-cols-2 gap-2 mt-2">{([['leftWrist','L wrist bend'],['rightWrist','R wrist bend'],['neckRelativeSigned','Neck (+flex/-ext)'],['leftLowerArm','L elbow flexion'],['rightLowerArm','R elbow flexion'],['leftUpperArm','L upper arm'],['rightUpperArm','R upper arm']] as [keyof ManualAngles,string][]).map(([key,label])=><label key={key}>{label}<Input type="number" step="0.1" value={taskProfile.staticManualAngles?.[key]??''} placeholder="Auto" onChange={e=>{const next={...taskProfileRef.current.staticManualAngles};const n=Number(e.target.value);if(e.target.value==='')delete next[key];else if(validManual(key,n))next[key]=n;else return;updateProfile({staticManualAngles:next});}} /></label>)}</div>}<p className="mt-2 text-muted-foreground">Blank means automatic. Use independently measured angles only. Overrides do not confirm wrist deviation, twist, support or exposure.</p></details>
+              </fieldset>
               </CardContent>
             )}
           </Card>

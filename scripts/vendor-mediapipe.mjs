@@ -33,6 +33,7 @@ const OUT = resolve(ROOT, 'client/public/mediapipe');
 const WASM_SRC = resolve(ROOT, 'node_modules/@mediapipe/tasks-vision/wasm');
 
 const MODELS = [
+  {name:'hand_landmarker.task',url:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},
   {
     name: 'pose_landmarker_lite.task',
     url: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',

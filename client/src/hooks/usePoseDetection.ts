@@ -150,7 +150,7 @@ export function usePoseDetection(
       const smoothedWorld = hasWorld ? normalizeMediaPipeWorld(emaWorldFilterRef.current.smooth(world)) : smoothed;
 
       // Compute ergonomic snapshot from WORLD landmarks (validated path).
-      const snap = computeSnapshot(smoothedWorld, taskProfileRef.current, undefined, hasWorld);
+      const snap = computeSnapshot(smoothedWorld, taskProfileRef.current, undefined, hasWorld,{image:smoothed});
 
       setLandmarks(smoothed);
       setWorldLandmarks(world);
