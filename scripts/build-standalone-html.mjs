@@ -27,7 +27,7 @@ if (process.argv[2] === 'prepare') {
   const dist=path.join(root,'dist/public');
   const asset=(p)=>fs.readFileSync(path.join(dist,p.replace(/^\/+/,'')));
   const b64=(p)=>asset(p).toString('base64');
-  const cssFonts=(css)=>css.replace(/url\((['"]?)(\/fonts\/[^)'"]+)\1\)/g,(_,q,p)=>'url(data:font/woff2;base64,'+b64(p)+')');
+  const cssFonts=(css)=>css.replace(/url\((['"]?)(\/fonts\/[^)'"]+)\1\)/g,(_,q,p)=>'url(data:font/'+(p.endsWith('.woff2')?'woff2':p.endsWith('.woff')?'woff':p.endsWith('.otf')?'otf':'ttf')+';base64,'+b64(p)+')');
   const assets={};
   const add=(p,mime)=>{assets[p]={mime,base64:b64(p)};};
   for (const file of fs.readdirSync(path.join(dist,'mediapipe/wasm'))) {

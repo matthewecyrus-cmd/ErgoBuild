@@ -8,7 +8,7 @@
  *
  * Families/weights mirror what client/index.html previously requested.
  */
-import { writeFile, mkdir } from 'node:fs/promises';
+import { writeFile, mkdir, readFile, access } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -37,13 +37,30 @@ function sanitize(url) {
 
 async function main() {
   await mkdir(FONTS_DIR, { recursive: true });
+  // Prefer the checked-in, already-vendored fonts when complete. This avoids
+  // mutable Google CSS responses on reproducible QA builds.
+  try {
+    const existing=await readFile(path.join(FONTS_DIR,'fonts.css'),'utf8');
+    const refs=[...existing.matchAll(/url\(\s*(['"]?)(\/fonts\/[^)'"]+)\1\s*\)/g)].map(m=>m[2]);
+    if(refs.length && !/https?:\/\/|@import/i.test(existing) && [...existing.matchAll(/url\(/gi)].length===refs.length) {
+      await Promise.all(refs.map(ref=>access(path.join(FONTS_DIR,path.basename(ref)))));
+      console.log('Reusing complete local font bundle.');
+      return;
+    }
+  } catch { /* local assets incomplete; vendor from approved source */ }
   console.log('Fetching font CSS from Google…');
   const cssResp = await fetch(CSS_URL, { headers: { 'User-Agent': UA } });
   if (!cssResp.ok) throw new Error(`CSS fetch failed: ${cssResp.status}`);
-  let css = await cssResp.text();
+  let css = (await cssResp.text()).replace(/\/\*[\s\S]*?\*\//g, '');
 
-  // Find every gstatic woff2 URL and download it.
-  const urls = [...css.matchAll(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.woff2)\)/g)].map((m) => m[1]);
+  // Google may quote URLs, add whitespace, or provide another font format.
+  // Accept only actual HTTPS font URLs on the approved gstatic host.
+  const urls = [...css.matchAll(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi)].map(m=>m[2].trim());
+  if (!urls.length || /@import/i.test(css)) throw new Error('Unexpected font stylesheet');
+  for(const url of urls) {
+    const u=new URL(url);
+    if(u.protocol!=='https:' || u.hostname!=='fonts.gstatic.com' || !/\.(woff2?|ttf|otf)$/i.test(u.pathname)) throw new Error('Unapproved font URL: '+url);
+  }
   const unique = [...new Set(urls)];
   console.log(`Found ${unique.length} font files. Downloading…`);
 
@@ -52,6 +69,8 @@ async function main() {
     const bin = await fetch(url, { headers: { 'User-Agent': UA } });
     if (!bin.ok) throw new Error(`font fetch failed (${bin.status}): ${url}`);
     const buf = Buffer.from(await bin.arrayBuffer());
+    const signature=buf.subarray(0,4).toString('ascii');
+    if (!['wOF2','wOFF','OTTO','\x00\x01\x00\x00'].includes(signature)) throw new Error('Downloaded file is not a recognized font: '+local);
     await writeFile(path.join(FONTS_DIR, local), buf);
     // Rewrite every reference to this URL to a root-absolute local path.
     css = css.split(url).join(`/fonts/${local}`);

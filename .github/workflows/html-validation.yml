@@ -4,7 +4,7 @@ on:
     branches: ['audit/ergo-remediation-pass2']
     paths:
       - '.github/workflows/html-validation.yml'
-      - 'scripts/build-standalone-html.mjs'
+      - 'scripts/**'
       - 'client/**'
   workflow_dispatch:
 permissions:
