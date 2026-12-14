@@ -1,0 +1,81 @@
+import { describe, it, expect } from 'vitest';
+import { calcNIOSH, extractAngles, computeSnapshot, validateAngles, buildBodyRegions, summarizeSession, MOTION_PROFILES, DEFAULT_TASK_PROFILE, type ErgoSnapshot, type Landmarks } from '../ergo-engine';
+
+// Simple straight standing pose; arms hang down, fingers continue forearms.
+function upright(): Landmarks {
+  const lm = Array.from({ length: 33 }, () => ({ x: 0, y: 0, z: 0, visibility: 1 }));
+  const set = (i: number, x: number, y: number, z = 0) => { lm[i] = { x, y, z, visibility: 1 }; };
+  for (const [side, x] of [[0, -.2], [1, .2]]) {
+    set(11 + side, x, 1.5); set(13 + side, x, 1.2); set(15 + side, x, .9); set(19 + side, x, .8);
+    set(23 + side, x, 1); set(25 + side, x, .5); set(27 + side, x, 0);
+    set(7 + side, x / 2, 1.7);
+  }
+  return lm;
+}
+const task = { ...DEFAULT_TASK_PROFILE, loadWeight: 10, verticalOrigin: 75, verticalDestination: 100 };
+const ni = (patch: Partial<typeof task>) => calcNIOSH({ ...task, ...patch }, .95);
+
+describe('Audit remediation: geometry and report consistency', () => {
+  it('uses knee flexion 0 for straight legs under every profile', () => {
+    const { angles } = extractAngles(upright(), true);
+    expect(angles.leftKnee).toBeCloseTo(0, 5);
+    expect(angles.rightKnee).toBeCloseTo(0, 5);
+    expect(angles.leftWrist).toBeCloseTo(angles.rightWrist, 5);
+    for (const profile of Object.values(MOTION_PROFILES)) {
+      expect(validateAngles(angles, profile).angles.leftKnee).toBeCloseTo(0, 5);
+      const snap = computeSnapshot(upright(), task, profile, true)!;
+      expect(snap).not.toBeNull();
+      const knee = buildBodyRegions([snap]).find(r => r.region === 'Knees')!;
+      expect(knee.score).toBe(0);
+      expect(knee.primaryAngles).toBe('Bend: 0.0°');
+    }
+  });
+  it('does not clamp unexpected genuine knee flexion into a task band', () => {
+    const { angles } = extractAngles(upright(), true);
+    expect(validateAngles({ ...angles, leftKnee: 100 }, MOTION_PROFILES['standing-carry']).angles.leftKnee).toBe(100);
+    expect(validateAngles({ ...angles, leftKnee: NaN }).lowConfidence).toBe(true);
+  });
+  it('rejects malformed tracking data rather than assigning risk to fabricated angles', () => {
+    expect(computeSnapshot([], task)).toBeNull();
+    const lm = upright(); lm[25].x = NaN;
+    expect(computeSnapshot(lm, task)).toBeNull();
+  });
+  it('retains early risk peaks beyond 300 snapshots and accounts for missing samples', () => {
+    const sample = computeSnapshot(upright(), task, undefined, true)!;
+    const snaps: ErgoSnapshot[] = Array.from({ length: 400 }, (_, i) => ({ ...sample, timestamp: i * 2000, rula: { ...sample.rula, score: i === 2 ? 7 : 2 }, reba: { ...sample.reba, score: i === 2 ? 12 : 2 } }));
+    const record = summarizeSession(snaps, task, 1600, 'camera', { attemptedSamples: 800 });
+    expect(record.peakRula).toBe(7);
+    expect(record.peakReba).toBe(12);
+    expect(record.peakRulaFrame).toBe(2);
+    expect(record.snapshots).toHaveLength(400);
+    expect(record.trackingCoveragePct).toBe(50);
+    expect(record.trackingQuality).toBe('poor');
+    expect(record.sustainedPeakRula).toBe(2);
+  });
+});
+
+describe('RNLE 2021 manual: Tables 5 and 7, boundary checks', () => {
+  it('uses all six frequency columns and the 75 cm boundary', () => {
+    expect(ni({ repRate: 13, verticalOrigin: 50 }).components.FM).toBe(0);
+    expect(ni({ repRate: 13, verticalOrigin: 75 }).components.FM).toBe(.34);
+    expect(ni({ repRate: 11, duration: 'moderate', verticalOrigin: 50 }).components.FM).toBe(0);
+    expect(ni({ repRate: 11, duration: 'moderate' }).components.FM).toBe(.23);
+    expect(ni({ repRate: 9, duration: 'long', verticalOrigin: 50 }).components.FM).toBe(0);
+    expect(ni({ repRate: 9, duration: 'long' }).components.FM).toBe(.15);
+    expect(ni({ repRate: 5.5 }).components.FM).toBeCloseTo(.775, 5);
+  });
+  it('uses the correct coupling and distance multipliers', () => {
+    expect(ni({ coupling: 'fair', verticalOrigin: 50 }).components.CM).toBe(.95);
+    expect(ni({ coupling: 'fair', verticalOrigin: 75 }).components.CM).toBe(1);
+    expect(ni({ verticalDestination: 85 }).components.DM).toBe(1);
+    expect(ni({ asymmetryAngle: -30 }).components.AM).toBeCloseTo(.904, 5);
+  });
+  it('marks out-of-range lifting conditions as no valid index, not a safe lift', () => {
+    for (const patch of [{ horizontalDistance: 64 }, { verticalOrigin: 176 }, { verticalDestination: 176 }, { asymmetryAngle: 136 }, { repRate: 16 }, { verticalOrigin: 50, repRate: 13 }]) {
+      const result = ni(patch);
+      expect(result.notApplicable).toBe(true);
+      expect(result.riskLevel).toBe('very-high');
+      expect(result.components.RWL).toBe(0);
+    }
+  });
+});

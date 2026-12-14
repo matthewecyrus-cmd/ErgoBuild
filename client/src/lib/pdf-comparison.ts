@@ -302,7 +302,7 @@ export async function exportComparisonPdf(sessions: SessionRecord[]): Promise<vo
     const peakReba = s.peakReba ?? Math.round(s.avgReba);
     const sustainedRula = (s as any).sustainedPeakRula ?? peakRula;
     const sustainedReba = (s as any).sustainedPeakReba ?? peakReba;
-    const nioshNA = s.avgNiosh === 0 && s.taskProfile?.loadWeight === 0;
+    const nioshNA = s.snapshots[0]?.niosh.notApplicable ?? (s.avgNiosh === 0 && s.taskProfile?.loadWeight === 0);
     const rsiNA = s.avgRsi === 0 && (s.taskProfile?.repRate ?? 0) < 2;
 
     const scores = [

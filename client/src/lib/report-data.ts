@@ -165,13 +165,14 @@ export const MOCK_SESSION_BASELINE: SessionRecord = {
   avgAngles: {
     neckFlexion: 24, trunkFlexion: 18, leftUpperArm: 38, rightUpperArm: 52,
     leftLowerArm: 95, rightLowerArm: 92, leftWrist: 8, rightWrist: 18,
-    leftKnee: 172, rightKnee: 175, hipFlexion: 12,
+    leftKnee: 8, rightKnee: 5, hipFlexion: 12,
   },
   clampedFrames: 0,
   sustainedPeakRula: 7,
   sustainedPeakReba: 9,
   motionProfileKey: 'standing-carry',
   trackingQuality: 'good',
+  kneeConvention: 'flexion-v1',
 };
 
 export const MOCK_SESSION_FOLLOWUP: SessionRecord = {
@@ -217,13 +218,14 @@ export const MOCK_SESSION_FOLLOWUP: SessionRecord = {
   avgAngles: {
     neckFlexion: 12, trunkFlexion: 8, leftUpperArm: 22, rightUpperArm: 28,
     leftLowerArm: 88, rightLowerArm: 85, leftWrist: 5, rightWrist: 10,
-    leftKnee: 174, rightKnee: 176, hipFlexion: 8,
+    leftKnee: 6, rightKnee: 4, hipFlexion: 8,
   },
   clampedFrames: 0,
   sustainedPeakRula: 4,
   sustainedPeakReba: 4,
   motionProfileKey: 'standing-carry',
   trackingQuality: 'good',
+  kneeConvention: 'flexion-v1',
 };
 
 // Multiple sessions for job profile / trend / rollup reports
@@ -255,12 +257,13 @@ export const MOCK_SESSIONS_MULTI: SessionRecord[] = [
     actions: makeActions('medium'),
     bodyRegions: makeBodyRegions(5.1, 5.8),
     recommendations: ['Reduce repetition rate to <10/min.', 'Provide wrist support.'],
-    avgAngles: { neckFlexion: 18, trunkFlexion: 12, leftUpperArm: 28, rightUpperArm: 35, leftWrist: 22, rightWrist: 25, leftKnee: 170, rightKnee: 172, hipFlexion: 10, leftLowerArm: 90, rightLowerArm: 88 },
+    avgAngles: { neckFlexion: 18, trunkFlexion: 12, leftUpperArm: 28, rightUpperArm: 35, leftWrist: 22, rightWrist: 25, leftKnee: 10, rightKnee: 8, hipFlexion: 10, leftLowerArm: 90, rightLowerArm: 88 },
     clampedFrames: 0,
     sustainedPeakRula: 6,
     sustainedPeakReba: 7,
     motionProfileKey: 'sedentary' as const,
     trackingQuality: 'good' as const,
+    kneeConvention: 'flexion-v1' as const,
   },
   {
     id: 'ERG-MOCK-004',
@@ -287,12 +290,13 @@ export const MOCK_SESSIONS_MULTI: SessionRecord[] = [
     actions: makeActions('very-high'),
     bodyRegions: makeBodyRegions(4.2, 9.1),
     recommendations: ['Mechanical lift assist required immediately.', 'Redesign pallet height.'],
-    avgAngles: { neckFlexion: 28, trunkFlexion: 45, leftUpperArm: 42, rightUpperArm: 48, leftWrist: 12, rightWrist: 15, leftKnee: 145, rightKnee: 148, hipFlexion: 55, leftLowerArm: 102, rightLowerArm: 98 },
+    avgAngles: { neckFlexion: 28, trunkFlexion: 45, leftUpperArm: 42, rightUpperArm: 48, leftWrist: 12, rightWrist: 15, leftKnee: 35, rightKnee: 32, hipFlexion: 55, leftLowerArm: 102, rightLowerArm: 98 },
     clampedFrames: 0,
     sustainedPeakRula: 6,
     sustainedPeakReba: 11,
     motionProfileKey: 'squat-lift' as const,
     trackingQuality: 'good' as const,
+    kneeConvention: 'flexion-v1' as const,
   },
   {
     id: 'ERG-MOCK-005',
@@ -319,12 +323,13 @@ export const MOCK_SESSIONS_MULTI: SessionRecord[] = [
     actions: makeActions('low'),
     bodyRegions: makeBodyRegions(2.8, 2.5),
     recommendations: ['Adjust monitor height to reduce neck flexion.'],
-    avgAngles: { neckFlexion: 15, trunkFlexion: 5, leftUpperArm: 18, rightUpperArm: 20, leftWrist: 4, rightWrist: 5, leftKnee: 90, rightKnee: 92, hipFlexion: 88, leftLowerArm: 95, rightLowerArm: 92 },
+    avgAngles: { neckFlexion: 15, trunkFlexion: 5, leftUpperArm: 18, rightUpperArm: 20, leftWrist: 4, rightWrist: 5, leftKnee: 90, rightKnee: 88, hipFlexion: 88, leftLowerArm: 95, rightLowerArm: 92 },
     clampedFrames: 0,
     sustainedPeakRula: 3,
     sustainedPeakReba: 3,
     motionProfileKey: 'sedentary' as const,
     trackingQuality: 'good' as const,
+    kneeConvention: 'flexion-v1' as const,
   },
   {
     id: 'ERG-MOCK-006',
@@ -351,12 +356,13 @@ export const MOCK_SESSIONS_MULTI: SessionRecord[] = [
     actions: makeActions('very-high'),
     bodyRegions: makeBodyRegions(7.0, 11.2),
     recommendations: ['Redesign fixture to allow neutral neck posture.', 'Limit overhead welding to 30 min/hr.'],
-    avgAngles: { neckFlexion: 35, trunkFlexion: 22, leftUpperArm: 88, rightUpperArm: 92, leftWrist: 20, rightWrist: 22, leftKnee: 168, rightKnee: 170, hipFlexion: 18, leftLowerArm: 110, rightLowerArm: 105 },
+    avgAngles: { neckFlexion: 35, trunkFlexion: 22, leftUpperArm: 88, rightUpperArm: 92, leftWrist: 20, rightWrist: 22, leftKnee: 12, rightKnee: 10, hipFlexion: 18, leftLowerArm: 110, rightLowerArm: 105 },
     clampedFrames: 0,
     sustainedPeakRula: 7,
     sustainedPeakReba: 12,
     motionProfileKey: 'dynamic' as const,
     trackingQuality: 'good' as const,
+    kneeConvention: 'flexion-v1' as const,
   },
 ];
 
@@ -391,6 +397,7 @@ export interface RollupRow {
   avgRula: number;
   avgReba: number;
   avgNiosh: number;
+  nioshCount: number;
   peakRisk: RiskLevel;
   openActions: number;
   lastAssessed: string;
@@ -402,12 +409,16 @@ export function buildRollupData(sessions: SessionRecord[]): RollupRow[] {
   for (const s of sessions) {
     const key = `${s.department ?? 'Unknown'}::${s.taskName}`;
     const existing = map.get(key);
+    const validNiosh = !(s.snapshots[0]?.niosh.notApplicable ?? s.taskProfile?.loadWeight === 0);
     const openActions = s.actions.filter(a => a.status === 'open' || a.status === 'in-progress').length;
     if (existing) {
       const n = existing.sessionCount;
       existing.avgRula = (existing.avgRula * n + s.avgRula) / (n + 1);
       existing.avgReba = (existing.avgReba * n + s.avgReba) / (n + 1);
-      existing.avgNiosh = (existing.avgNiosh * n + s.avgNiosh) / (n + 1);
+      if (validNiosh) {
+        existing.avgNiosh = (existing.avgNiosh * existing.nioshCount + s.avgNiosh) / (existing.nioshCount + 1);
+        existing.nioshCount++;
+      }
       existing.sessionCount++;
       existing.openActions += openActions;
       existing.sessionIds.push(s.id);
@@ -424,7 +435,8 @@ export function buildRollupData(sessions: SessionRecord[]): RollupRow[] {
         sessionCount: 1,
         avgRula: s.avgRula,
         avgReba: s.avgReba,
-        avgNiosh: s.avgNiosh,
+        avgNiosh: validNiosh ? s.avgNiosh : 0,
+        nioshCount: validNiosh ? 1 : 0,
         peakRisk: s.peakRisk,
         openActions,
         lastAssessed: s.date,

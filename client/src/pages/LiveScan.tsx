@@ -32,10 +32,10 @@ export default function LiveScan() {
 
   // Push snapshots into session
   useEffect(() => {
-    if (poseState.snapshot && isRecording) {
+    if (poseState.snapshot && poseState.status === 'running' && isRecording) {
       pushSnapshot(poseState.snapshot);
     }
-  }, [poseState.snapshot, isRecording, pushSnapshot]);
+  }, [poseState.snapshot, poseState.status, isRecording, pushSnapshot]);
 
   // Sync task profile to pose detection
   useEffect(() => {
@@ -330,7 +330,7 @@ function ScoreCard({ label, result, max, description, isLI }: {
   isLI?: boolean;
 }) {
   const pct = isLI ? Math.min(1, result.score / max) : result.score / max;
-  const displayScore = isLI ? result.score.toFixed(2) : result.score;
+  const displayScore = result.notApplicable ? "N/A" : isLI ? result.score.toFixed(2) : result.score;
 
   return (
     <div className="p-3 rounded-lg bg-[oklch(0.18_0.04_240)] border border-[oklch(0.22_0.04_240)]">

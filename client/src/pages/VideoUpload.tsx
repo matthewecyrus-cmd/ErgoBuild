@@ -89,11 +89,7 @@ function getSegmentColors(angles: BodyAngles) {
     })(),
     wrist:    angleToColor(Math.max(angles.leftWrist, angles.rightWrist), [8, 15, 30]),
     legs:     (() => {
-      const a = Math.min(angles.leftKnee, angles.rightKnee);
-      if (a < 90)  return C_RED;
-      if (a < 120) return C_ORANGE;
-      if (a < 150) return C_YELLOW;
-      return C_GREEN;
+      return angleToColor(Math.max(angles.leftKnee, angles.rightKnee), [10, 30, 60]);
     })(),
   };
 }
@@ -313,11 +309,12 @@ export default function VideoUpload() {
   const latestSegColorsRef = useRef<SegColors | null>(null);
   const rVFCHandleRef = useRef<number | null>(null);
   const rAFHandleRef = useRef<number | null>(null);
-  const reportIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const snapshotsRef = useRef<ErgoSnapshot[]>([]);
-  const thumbnailCapturedRef = useRef(false);
   const thumbnailDataUrlRef = useRef<string | undefined>(undefined);
-  const lastReportTimeRef = useRef(0);
+  // Capture the peak RULA image during the exact sampled frame.
+  const peakThumbScoreRef = useRef(-1);
+  const lastSampleBucketRef = useRef(-1);
+
   const isRunningRef = useRef(false);
   const riskColorsRef = useRef(riskColors);
   useEffect(() => { riskColorsRef.current = riskColors; }, [riskColors]);
@@ -420,10 +417,6 @@ export default function VideoUpload() {
       cancelAnimationFrame(rAFHandleRef.current);
       rAFHandleRef.current = null;
     }
-    if (reportIntervalRef.current !== null) {
-      clearInterval(reportIntervalRef.current);
-      reportIntervalRef.current = null;
-    }
   }, []);
 
   const sessionCtx = useContext(SessionContext);
@@ -432,10 +425,12 @@ export default function VideoUpload() {
   }, [sessionCtx]);
 
   const finishAnalysis = useCallback(() => {
+    if (!isRunningRef.current) return;
     stopLoops();
     const snapshots = snapshotsRef.current;
     const video = videoRef.current;
     if (!video) return;
+    video.pause();
 
     if (snapshots.length === 0) {
       setErrorMsg('No pose detected. Ensure the worker fills at least 30% of the frame with good lighting.');
@@ -444,7 +439,7 @@ export default function VideoUpload() {
     }
 
     const record = summarizeSession(
-      snapshots, taskProfileRef.current, Math.round(video.duration || 0),
+      snapshots, taskProfileRef.current, Math.round(video.currentTime || 0),
       'video-upload' as SessionSource,
       {
         assessor: assessor || undefined,
@@ -452,6 +447,8 @@ export default function VideoUpload() {
         location: workLocation || undefined,
         notes: notes || undefined,
         thumbnailDataUrl: thumbnailDataUrlRef.current,
+        peakThumbnailVerified: !!thumbnailDataUrlRef.current,
+        attemptedSamples: Math.max(lastSampleBucketRef.current + 1, Math.ceil(video.currentTime * 3)),
         motionProfileKey: motionProfileKeyRef.current,
       },
     );
@@ -494,11 +491,17 @@ export default function VideoUpload() {
       setTimeout(drawFinalFrame, 600);
     }
 
-    // Persist video blob to IDB (fire-and-forget — don't block UI)
+    // Persist video blob to IDB (doesn't block UI). If it fails, tell the user —
+    // the assessment is saved but its video replay won't be available, and they
+    // shouldn't discover that silently later.
     if (videoFile) {
-      saveVideo(record.id, videoFile).catch(err =>
-        console.warn('[ErgoKit] Could not save video to IDB:', err)
-      );
+      saveVideo(record.id, videoFile).catch(err => {
+        console.warn('[ErgoKit] Could not save video to IDB:', err);
+        toast.warning('Video not saved', {
+          description: 'The assessment and scores were saved, but the video for replay could not be stored (storage may be full).',
+          duration: 8000,
+        });
+      });
     }
 
     toast.success('Analysis complete!', {
@@ -545,6 +548,7 @@ export default function VideoUpload() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
 
+      let fresh = false;
       // Run MediaPipe VIDEO mode with actual video timestamp
       if (poseLandmarkerRef.current && !video.paused && !video.ended) {
         try {
@@ -573,14 +577,17 @@ export default function VideoUpload() {
               // overlay coloring matches the scored risk.
               const { angles } = extractAngles(smoothedWorld, hasWorld);
               latestSegColorsRef.current = getSegmentColors(angles);
+              // Mark this inference as fresh for scoring.
+              fresh = true;
             }
-            // else: low confidence (fast motion / occlusion) — keep last valid landmarks
-            // The EMA smoother will naturally decay toward the new position once tracking recovers
+            // else: low confidence (fast motion / occlusion) — keep last valid
+            // landmarks for the OVERLAY only (visual continuity). No score is
+            // recorded unless the current frame was freshly tracked.
           } else {
             latestLandmarksRef.current = null;
             latestWorldLandmarksRef.current = null;
             latestSegColorsRef.current = null;
-            emaRef.current.reset(); // Reset EMA so it doesn't blend stale data when tracking resumes
+            emaRef.current.reset(); emaWorldRef.current.reset(); // Do not blend stale poses when tracking resumes
           }
         } catch { /* skip frame */ }
       }
@@ -592,11 +599,25 @@ export default function VideoUpload() {
         drawSkeleton(ctx, W, H, lm, riskColorsRef.current, latestSegColorsRef.current, videoRef.current);
       }
 
-      // Capture thumbnail at 25% of video
-      // Draw video frame + skeleton onto an offscreen canvas for the thumbnail.
-      // Crop to the letterbox rect so there are no black bars in the PDF thumbnail.
-      if (!thumbnailCapturedRef.current && video.duration > 0 && video.currentTime >= video.duration * 0.25) {
-        thumbnailCapturedRef.current = true;
+      // Score exactly the freshly inferred frame, on a video-time grid, rather
+      // than sampling held landmarks from an independent wall-clock timer.
+      const bucket = Math.floor(video.currentTime * 3);
+      if (bucket > lastSampleBucketRef.current && !video.paused && !video.ended) {
+        lastSampleBucketRef.current = bucket;
+        const world = latestWorldLandmarksRef.current;
+        const snap = fresh && lm && world ? computeSnapshot(world, taskProfileRef.current, MOTION_PROFILES[motionProfileKeyRef.current], latestHasWorldRef.current) : null;
+        if (snap && lm) {
+          snapshotsRef.current.push({ ...snap, timestamp: video.currentTime * 1000, landmarks: lm });
+          startTransition(() => {
+            setFramesAnalyzed(n => n + 1);
+            setLiveScores({ rula: snap.rula.score, reba: snap.reba.score });
+            if (video.duration > 0) setProgress(Math.round(video.currentTime / video.duration * 100));
+          });
+          // Same strict > tie rule as summarizeSession. Capture now, before the
+          // next frame is decoded; if capture fails, don't retain an older image.
+          if (snap.rula.score > peakThumbScoreRef.current) {
+            peakThumbScoreRef.current = snap.rula.score;
+            thumbnailDataUrlRef.current = undefined;
           try {
           const rawW2 = video.videoWidth  || W;
           const rawH2 = video.videoHeight || H;
@@ -620,7 +641,9 @@ export default function VideoUpload() {
             lb2.w * THUMB_DPR, lb2.h * THUMB_DPR,
             0, 0, lb2.w, lb2.h);
           thumbnailDataUrlRef.current = thumb.toDataURL('image/jpeg', 0.97);
-        } catch { /* skip thumbnail */ }
+        } catch { /* no verified thumbnail */ }
+          }
+        }
       }
 
       } catch {
@@ -634,35 +657,6 @@ export default function VideoUpload() {
     scheduleNext();
   }, []);
 
-  const startReportSampler = useCallback((video: HTMLVideoElement) => {
-      // Sample at 250ms intervals — update React state and collect snapshots
-    // 333ms = ~3fps sampling rate — sufficient for ergonomic posture analysis
-    // (REBA/RULA are static posture tools; 3fps captures all meaningful posture changes)
-    reportIntervalRef.current = setInterval(() => {
-      if (!isRunningRef.current || video.paused || video.ended) return;
-      const lm = latestLandmarksRef.current;
-      if (!lm) return;
-      lastReportTimeRef.current = Date.now();
-
-      // Score from WORLD landmarks (validated path); store IMAGE landmarks on
-      // the snapshot for replay overlay positioning.
-      const worldLm = latestWorldLandmarksRef.current ?? lm;
-      const snap = computeSnapshot(worldLm, taskProfileRef.current, MOTION_PROFILES[motionProfileKeyRef.current], latestHasWorldRef.current);
-      if (snap) {
-        snapshotsRef.current.push({ ...snap, timestamp: video.currentTime * 1000, landmarks: lm });
-        // Use startTransition so React batches these low-priority UI updates
-        // without blocking the video frame rendering loop
-        const ct = video.currentTime;
-        const dur = video.duration;
-        startTransition(() => {
-          setFramesAnalyzed(n => n + 1);
-          setLiveScores({ rula: snap.rula.score, reba: snap.reba.score });
-          if (dur > 0) setProgress(Math.round((ct / dur) * 100));
-        });
-      }
-    }, 333);
-  }, []);
-
   const analyzeVideo = useCallback(async () => {
     if (!videoFile || !videoUrl) return;
     setAnalysisState('loading-model');
@@ -671,7 +665,8 @@ export default function VideoUpload() {
     setProgress(0);
     setFramesAnalyzed(0);
     snapshotsRef.current = [];
-    thumbnailCapturedRef.current = false;
+    peakThumbScoreRef.current = -1;
+    lastSampleBucketRef.current = -1;
     thumbnailDataUrlRef.current = undefined;
 
     // Seek to frame 0 immediately so the video shows the first frame during model loading
@@ -702,6 +697,10 @@ export default function VideoUpload() {
     // on every frame — no need to pre-size here.
 
     emaRef.current.reset();
+    emaWorldRef.current.reset();
+    latestLandmarksRef.current = null;
+    latestWorldLandmarksRef.current = null;
+    latestSegColorsRef.current = null;
     resetAngleState(); // clear hold-last-valid state from any previous session
     isRunningRef.current = true;
     setAnalysisState('analyzing');
@@ -716,8 +715,6 @@ export default function VideoUpload() {
     // Start overlay loop (tied to video frames)
     startOverlayLoop(video, canvas);
 
-    // Start report sampler (throttled, updates React state)
-    startReportSampler(video);
 
     // Listen for video end
     const onEnded = () => {
@@ -725,7 +722,7 @@ export default function VideoUpload() {
       finishAnalysis();
     };
     video.addEventListener('ended', onEnded);
-  }, [videoFile, videoUrl, loadModel, startOverlayLoop, startReportSampler, finishAnalysis]);
+  }, [videoFile, videoUrl, loadModel, startOverlayLoop, finishAnalysis]);
 
   const stopAnalysis = useCallback(() => {
     finishAnalysis();

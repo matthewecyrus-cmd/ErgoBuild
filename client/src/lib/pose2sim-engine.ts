@@ -87,8 +87,13 @@ export function calcAngles(l: P2SLandmark[], isWorld: boolean): P2SAngles {
   const lShoulder = p2sFix(p2s4(LElbow, LShoulder, Hip, Neck), 0, -1);
   const ua = Math.max(Math.abs(rShoulder), Math.abs(lShoulder));
 
+  // Wrist flexion: angle at the WRIST joint (vertex = wrist), between forearm
+  // (wrist->elbow) and hand (wrist->index). Both sides must use the wrist as the
+  // vertex. The left previously used LIndex as the vertex (measuring an angle at
+  // the finger, not the wrist), so identical left/right arm positions produced
+  // different numbers. Fixed to mirror the right side.
   const rWrist = p2sFix(p2s3(RElbow, RWrist, RIndex), -180, 1);
-  const lWrist = p2sFix(p2s3(LElbow, LIndex, LWrist), -180, 1);
+  const lWrist = p2sFix(p2s3(LElbow, LWrist, LIndex), -180, 1);
   const wr = Math.max(Math.abs(rWrist), Math.abs(lWrist));
 
   const rKnee = p2sFix(p2s3(RAnkle, RKnee, RHip), -180, 1);

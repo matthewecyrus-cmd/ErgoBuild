@@ -187,8 +187,8 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
   const totalFrames = session.snapshots.length;
   const clampedFrames = session.clampedFrames ?? 0;
   const clampedPct = totalFrames > 0 ? Math.round((clampedFrames / totalFrames) * 100) : 0;
-  const trackingQuality = clampedPct === 0 ? 'Excellent' : clampedPct < 10 ? 'Good' : clampedPct < 25 ? 'Fair' : 'Poor';
-  const trackingColor: [number, number, number] = clampedPct === 0 ? [34, 197, 94] : clampedPct < 10 ? [34, 197, 94] : clampedPct < 25 ? [234, 179, 8] : [239, 68, 68];
+  const trackingQuality = session.trackingQuality ?? (clampedPct < 10 ? 'good' : clampedPct < 25 ? 'fair' : 'poor');
+  const trackingColor: [number, number, number] = trackingQuality === 'good' ? [34, 197, 94] : [100, 116, 139];
 
   setFill(trackingColor[0], trackingColor[1], trackingColor[2]);
   doc.roundedRect(MARGIN, y, 4, 8, 1, 1, 'F');
@@ -201,11 +201,15 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
   doc.text(`Tracking Quality: ${trackingQuality}`, MARGIN + 8, y + 5.5);
   setFont(7);
   setColor(100, 116, 139);
-  const trackingText = clampedFrames === 0
-    ? `All ${totalFrames} frames passed the anatomical plausibility check.`
-    : `${clampedFrames} of ${totalFrames} frames (${clampedPct}%) had at least one joint angle clamped.`;
+  const trackingText = session.trackingCoveragePct === undefined
+    ? 'Coverage unknown (legacy record).'
+    : `${totalFrames} accepted; ${session.trackingCoveragePct}% coverage.`;
   doc.text(trackingText, MARGIN + 65, y + 5.5);
   y += 14;
+  if (!session.kneeConvention) {
+    doc.text('Legacy assessment — knee measurements may be inconsistent; reassess before use.', MARGIN, y);
+    y += 5;
+  }
 
   // Divider
   setDraw(226, 232, 240);
@@ -257,7 +261,7 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
       label: 'NIOSH LI', fullName: 'NIOSH Lifting Index',
       score: session.avgNiosh, sustained: null,
       risk: scoreNioshRisk(session.avgNiosh) as RiskLevel, max: 3,
-      nioshNA: session.avgNiosh === 0 && session.taskProfile?.loadWeight === 0,
+      nioshNA: session.snapshots[0]?.niosh.notApplicable ?? (session.avgNiosh === 0 && session.taskProfile?.loadWeight === 0),
     },
     {
       label: 'RSI', fullName: 'Repetitive Strain Index',
@@ -316,7 +320,7 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
       // Score number (peak)
       setFont(18, 'bold');
       setColor(sr, sg, sb);
-      doc.text(s.score.toFixed(0), cx + 7, y + 26);
+      doc.text(s.label === 'NIOSH LI' ? s.score.toFixed(2) : s.score.toFixed(0), cx + 7, y + 26);
 
       // Risk label
       setFont(8, 'bold');
@@ -564,7 +568,7 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
     doc.text('Session Thumbnail — Peak-Posture Frame', MARGIN, y);
     setFont(7);
     setColor(100, 116, 139);
-    doc.text('Captured from the frame that produced the highest RULA score', MARGIN, y + 5);
+    doc.text(session.peakThumbnailVerified ? 'Captured from the frame that produced the highest RULA score' : 'Legacy image — exact peak correspondence not verified', MARGIN, y + 5);
     y += 12;
 
     try {
