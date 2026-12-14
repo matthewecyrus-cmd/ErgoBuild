@@ -7,7 +7,7 @@
  * Layout:
  *   Page 1: Cover / summary — session metadata, risk badge, tracking quality,
  *            sustained-peak evidence, score cards (peak + sustained)
- *   Page 2: Body Region Risk Map, Peak-Frame Joint Angles
+ *   Page 2: Body-region posture indicators, Peak-Frame Joint Angles
  *   Page 3: Recommendations + Corrective Actions
  *   Page N: Thumbnail (if available)
  */
@@ -187,8 +187,8 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
   const totalFrames = session.snapshots.length;
   const clampedFrames = session.clampedFrames ?? 0;
   const clampedPct = totalFrames > 0 ? Math.round((clampedFrames / totalFrames) * 100) : 0;
-  const trackingQuality = clampedPct === 0 ? 'Excellent' : clampedPct < 10 ? 'Good' : clampedPct < 25 ? 'Fair' : 'Poor';
-  const trackingColor: [number, number, number] = clampedPct === 0 ? [34, 197, 94] : clampedPct < 10 ? [34, 197, 94] : clampedPct < 25 ? [234, 179, 8] : [239, 68, 68];
+  const trackingQuality = session.trackingQuality ?? (clampedPct < 10 ? 'good' : clampedPct < 25 ? 'fair' : 'poor');
+  const trackingColor: [number, number, number] = trackingQuality === 'good' ? [34, 197, 94] : [100, 116, 139];
 
   setFill(trackingColor[0], trackingColor[1], trackingColor[2]);
   doc.roundedRect(MARGIN, y, 4, 8, 1, 1, 'F');
@@ -201,11 +201,15 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
   doc.text(`Tracking Quality: ${trackingQuality}`, MARGIN + 8, y + 5.5);
   setFont(7);
   setColor(100, 116, 139);
-  const trackingText = clampedFrames === 0
-    ? `All ${totalFrames} frames passed the anatomical plausibility check.`
-    : `${clampedFrames} of ${totalFrames} frames (${clampedPct}%) had at least one joint angle clamped.`;
+  const trackingText = session.trackingCoveragePct === undefined
+    ? 'Coverage unknown (legacy record).'
+    : `${totalFrames} accepted; ${session.trackingCoveragePct}% coverage.`;
   doc.text(trackingText, MARGIN + 65, y + 5.5);
   y += 14;
+  if (!session.kneeConvention) {
+    doc.text('Legacy assessment — knee measurements may be inconsistent; reassess before use.', MARGIN, y);
+    y += 5;
+  }
 
   // Divider
   setDraw(226, 232, 240);
@@ -217,15 +221,18 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
   const peakRiskNorm = normalizeRisk(session.peakRisk);
   const isHighRisk = peakRiskNorm === 'high' || peakRiskNorm === 'very-high';
   const isMedRisk  = peakRiskNorm === 'medium';
-  const summaryText = isHighRisk
-    ? 'This assessment found serious ergonomic risks requiring immediate attention. The worker\'s posture during this task presents significant risk of musculoskeletal injury. Immediate corrective action is recommended.'
+  const provisional = session.provisional === true || trackingQuality === 'poor' || (session.trackingCoveragePct !== undefined && session.trackingCoveragePct < 80);
+  const summaryText = provisional ? 'PROVISIONAL: Incomplete tracking. Scores describe accepted samples only. Review the source and repeat analysis; investigate observed high-risk postures independently.' : isHighRisk
+    ? 'High screening scores were observed in accepted samples. Verify posture, exposure and worksheet inputs before selecting controls.'
     : isMedRisk
-    ? 'This assessment found moderate ergonomic risks. Continued exposure without changes will likely lead to discomfort or injury over time. The recommendations below outline practical steps to reduce this risk.'
-    : 'This assessment found low ergonomic risk. The worker\'s posture during this task is generally acceptable. Minor improvements may still be beneficial for long-term comfort.';
+    ? 'Moderate screening scores were observed. Verify actual task exposure and measurements before selecting changes.'
+    : 'Low screening scores were observed in accepted samples. This does not establish task safety.';
 
   setFont(9);
   setColor(51, 65, 85);
-  const summaryLines = doc.splitTextToSize(sanitizePdfText(summaryText), CONTENT_W);
+  const d = session.trackingDiagnostics;
+  const details = d ? ` Scheduled: ${d.attempts}; detected: ${d.detected}; low visibility: ${d.lowVisibility}; rejected: ${d.rejected}; errors: ${d.inferenceErrors}. ${d.lastInvalid ? 'Last rejection: '+d.lastInvalid+'.' : ''}` : '';
+  const summaryLines = doc.splitTextToSize(sanitizePdfText(summaryText + ' Automated screening only; verify wrist plane/twist and task context. ' + (session.taskProfile.seatedSupport ? 'Seated support confirmed.' : 'Seated support not confirmed.') + details), CONTENT_W);
   doc.text(summaryLines, MARGIN, y);
   y += summaryLines.length * 5 + 8;
 
@@ -237,8 +244,8 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
 
   const peakRula = session.peakRula ?? Math.round(session.avgRula);
   const peakReba = session.peakReba ?? Math.round(session.avgReba);
-  const sustainedRula = session.sustainedPeakRula ?? peakRula;
-  const sustainedReba = session.sustainedPeakReba ?? peakReba;
+  const sustainedRula = session.sustainedPeakRula && session.sustainedPeakRula > 0 ? session.sustainedPeakRula : null;
+  const sustainedReba = session.sustainedPeakReba && session.sustainedPeakReba > 0 ? session.sustainedPeakReba : null;
 
   const scores = [
     {
@@ -257,7 +264,7 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
       label: 'NIOSH LI', fullName: 'NIOSH Lifting Index',
       score: session.avgNiosh, sustained: null,
       risk: scoreNioshRisk(session.avgNiosh) as RiskLevel, max: 3,
-      nioshNA: session.avgNiosh === 0 && session.taskProfile?.loadWeight === 0,
+      nioshNA: session.snapshots[0]?.niosh.notApplicable ?? (session.avgNiosh === 0 && session.taskProfile?.loadWeight === 0),
     },
     {
       label: 'RSI', fullName: 'Repetitive Strain Index',
@@ -316,7 +323,7 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
       // Score number (peak)
       setFont(18, 'bold');
       setColor(sr, sg, sb);
-      doc.text(s.score.toFixed(0), cx + 7, y + 26);
+      doc.text(s.label === 'NIOSH LI' ? s.score.toFixed(2) : s.score.toFixed(0), cx + 7, y + 26);
 
       // Risk label
       setFont(8, 'bold');
@@ -339,6 +346,9 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
         }
       }
 
+      if ((s.label === 'RULA' || s.label === 'REBA') && s.sustained == null) {
+        setFont(6); setColor(100,116,139); doc.text('Sustained: N/A (insufficient consecutive samples)', cx+7,y+30);
+      }
       // Progress bar
       const barX = cx + 7;
       const barY = y + 32.5;
@@ -352,12 +362,12 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
   }
   y += cardH + 10;
 
-  // ─── PAGE 2: Body Region Risk Map + Peak-Frame Joint Angles ──────────────────
+  // ─── PAGE 2: Body-region posture indicators + Peak-Frame Joint Angles ──────────────────
   checkPage(60);
 
   setFont(11, 'bold');
   setColor(15, 23, 42);
-  doc.text('Body Region Risk Map', MARGIN, y);
+  doc.text('Body-region posture indicators', MARGIN, y);
   y += 7;
 
   const bodyRegions = session.bodyRegions ?? [];
@@ -400,17 +410,21 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
   doc.text('Peak-Posture Frame Angles', MARGIN, y);
   setFont(7);
   setColor(100, 116, 139);
-  doc.text('Joint angles at the worst-posture frame — the evidence that justifies the headline score', MARGIN, y + 5);
+  doc.text('Joint-angle estimates at peak RULA; not necessarily peak REBA', MARGIN, y + 5);
   y += 12;
 
   const ANGLE_SAFE_RANGES: Record<string, { safe: [number, number]; label: string }> = {
-    neckFlexion:   { safe: [0, 20],  label: 'Neck Flexion' },
+    neckFlexion: {safe:[0,20],label:'Neck angle (estimate)'},
+    neckVertical: {safe:[0,20],label:'Neck vs vertical'},
+    neckRelativeSigned: {safe:[0,20],label:'Neck vs torso (+flex/-ext)'},
+    leftLowerArm: {safe:[60,100],label:'L. Elbow Flexion'},
+    rightLowerArm: {safe:[60,100],label:'R. Elbow Flexion'},
     trunkFlexion:  { safe: [0, 20],  label: 'Trunk Flexion' },
     leftUpperArm:  { safe: [0, 20],  label: 'L. Shoulder Elevation' },
     rightUpperArm: { safe: [0, 20],  label: 'R. Shoulder Elevation' },
-    leftWrist:     { safe: [0, 15],  label: 'L. Wrist Deviation' },
-    rightWrist:    { safe: [0, 15],  label: 'R. Wrist Deviation' },
-    hipFlexion:    { safe: [0, 30],  label: 'Hip Flexion' },
+    leftWrist:     { safe: [0, 15],  label: 'L. Wrist bend (est.)' },
+    rightWrist:    { safe: [0, 15],  label: 'R. Wrist bend (est.)' },
+    hipFlexion:    { safe: [0, 30],  label: 'Hip bend (proxy)' },
     leftKnee:      { safe: [0, 30],  label: 'L. Knee Bend' },
     rightKnee:     { safe: [0, 30],  label: 'R. Knee Bend' },
   };
@@ -433,7 +447,8 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
       const [lo, hi] = info.safe;
       const inSafe = value >= lo && value <= hi;
       const risk: RiskLevel = inSafe ? 'low' : value > hi * 1.5 ? 'high' : 'medium';
-      const [ar, ag, ab] = riskRgb(risk);
+      const reviewOnly = /Wrist|LowerArm|hipFlexion|neckVertical|neckRelativeSigned/.test(key) || provisional || (session.taskProfile.seatedSupport && /Knee/.test(key));
+      const [ar, ag, ab] = reviewOnly ? [100,116,139] : riskRgb(risk);
 
       setFont(8);
       setColor(51, 65, 85);
@@ -453,7 +468,7 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
 
       setFont(6);
       setColor(148, 163, 184);
-      doc.text(`Safe: 0 to ${hi} deg`, MARGIN + 60, y + 9);
+      doc.text(reviewOnly ? 'Review manually; estimate only' : `Screening band: ${lo} to ${hi} deg`, MARGIN + 60, y + 9);
 
       y += 11;
     }
@@ -564,7 +579,7 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
     doc.text('Session Thumbnail — Peak-Posture Frame', MARGIN, y);
     setFont(7);
     setColor(100, 116, 139);
-    doc.text('Captured from the frame that produced the highest RULA score', MARGIN, y + 5);
+    doc.text(session.peakThumbnailVerified ? 'Captured from the frame that produced the highest RULA score' : 'Legacy image — exact peak correspondence not verified', MARGIN, y + 5);
     y += 12;
 
     try {
@@ -613,7 +628,7 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
   checkPage(12);
   setFont(7);
   setColor(148, 163, 184);
-  const disclaimer = 'This report is generated automatically by computer vision analysis. Results should be reviewed by a qualified ergonomist for critical decisions. Sustained peak scores represent the highest risk level maintained for >=3 consecutive frames; absolute peak scores represent the single worst frame.';
+  const disclaimer = 'This report is generated automatically by computer vision analysis. Results should be reviewed by a qualified ergonomist for critical decisions. Sustained peak requires >=3 consecutive accepted samples; N/A means insufficient data. Absolute peak is the highest accepted score, not proof of exposure or injury risk.';
   const disclaimerLines = doc.splitTextToSize(disclaimer, CONTENT_W);
   doc.text(disclaimerLines, MARGIN, y);
 

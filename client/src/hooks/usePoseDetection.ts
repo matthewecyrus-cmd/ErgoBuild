@@ -9,7 +9,7 @@
  */
 import { useRef, useState, useCallback, useEffect } from 'react';
 import type { Landmarks, ErgoSnapshot } from '@/lib/ergo-engine';
-import { EMAFilter, computeSnapshot, DEFAULT_TASK_PROFILE, resetAngleState } from '@/lib/ergo-engine';
+import { EMAFilter, computeSnapshot, DEFAULT_TASK_PROFILE, resetAngleState, normalizeMediaPipeWorld } from '@/lib/ergo-engine';
 import type { TaskProfile } from '@/lib/ergo-engine';
 
 // MediaPipe assets — served LOCALLY from the app bundle (no internet).
@@ -62,6 +62,9 @@ export function usePoseDetection(
   const taskProfileRef = useRef<TaskProfile>(DEFAULT_TASK_PROFILE);
   const fpsCounterRef = useRef({ frames: 0, lastTime: performance.now() });
   const runningRef = useRef(false);
+  // Last camera-frame time processed, to skip redundant inference when the
+  // animation-frame loop fires faster than the camera's actual frame rate.
+  const lastVideoTimeRef = useRef(-1);
 
   // Load MediaPipe model
   const loadModel = useCallback(async () => {
@@ -70,21 +73,27 @@ export function usePoseDetection(
     try {
       const { PoseLandmarker, FilesetResolver } = await import('@mediapipe/tasks-vision');
       const vision = await FilesetResolver.forVisionTasks(MEDIAPIPE_CDN);
-      poseLandmarkerRef.current = await PoseLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: MODEL_URL,
-          delegate: 'GPU',
-        },
-        runningMode: 'VIDEO',
+      const makeOpts = (delegate: 'GPU' | 'CPU') => ({
+        baseOptions: { modelAssetPath: MODEL_URL, delegate },
+        runningMode: 'VIDEO' as const,
         numPoses: 1,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
       });
+      // Try GPU first, fall back to CPU. Live scan previously had no CPU fallback
+      // (unlike video upload), so on a machine without working GPU acceleration the
+      // live camera failed to start entirely.
+      try {
+        poseLandmarkerRef.current = await PoseLandmarker.createFromOptions(vision, makeOpts('GPU'));
+      } catch (gpuErr) {
+        console.warn('[ErgoKit] GPU delegate unavailable for live scan; falling back to CPU:', gpuErr);
+        poseLandmarkerRef.current = await PoseLandmarker.createFromOptions(vision, makeOpts('CPU'));
+      }
       setStatus('ready');
     } catch (err) {
       console.error('[ErgoKit] Failed to load MediaPipe model:', err);
-      setError('Failed to load pose detection model. Check your internet connection.');
+      setError('Failed to load the pose-detection model. Try restarting the app.');
       setStatus('error');
     }
   }, []);
@@ -101,6 +110,15 @@ export function usePoseDetection(
       return;
     }
 
+    // Skip if the camera hasn't produced a new frame since the last pass. The
+    // rAF loop runs at ~display refresh (often 60fps) but the camera is typically
+    // ~30fps, so without this guard every frame is processed twice — wasted CPU/GPU.
+    if (video.currentTime === lastVideoTimeRef.current) {
+      rafRef.current = requestAnimationFrame(detectLoop);
+      return;
+    }
+    lastVideoTimeRef.current = video.currentTime;
+
     const now = performance.now();
 
     // Run pose detection
@@ -108,6 +126,7 @@ export function usePoseDetection(
     try {
       result = landmarker.detectForVideo(video, now);
     } catch {
+      setSnapshot(null); setAvgConfidence(0); setStatus('no-person');
       rafRef.current = requestAnimationFrame(detectLoop);
       return;
     }
@@ -128,7 +147,7 @@ export function usePoseDetection(
       // Image landmarks drive the overlay (normalised [0,1]); smooth them for
       // stable rendering. World landmarks drive the validated scoring engine.
       const smoothed = emaFilterRef.current.smooth(raw);
-      const smoothedWorld = hasWorld ? emaWorldFilterRef.current.smooth(world) : smoothed;
+      const smoothedWorld = hasWorld ? normalizeMediaPipeWorld(emaWorldFilterRef.current.smooth(world)) : smoothed;
 
       // Compute ergonomic snapshot from WORLD landmarks (validated path).
       const snap = computeSnapshot(smoothedWorld, taskProfileRef.current, undefined, hasWorld);
@@ -140,12 +159,15 @@ export function usePoseDetection(
         setAvgConfidence(snap.rula.confidence);
         setStatus('running');
       } else {
+        setSnapshot(null); setAvgConfidence(0);
         setStatus('no-person');
       }
 
       // Draw skeleton overlay
       drawSkeleton(canvas, video, smoothed, snap);
     } else {
+      setSnapshot(null); setAvgConfidence(0);
+      emaFilterRef.current.reset(); emaWorldFilterRef.current.reset();
       setStatus('no-person');
       // Clear canvas
       const ctx = canvas.getContext('2d');
@@ -175,6 +197,7 @@ export function usePoseDetection(
       }
       emaFilterRef.current.reset();
       emaWorldFilterRef.current.reset();
+      lastVideoTimeRef.current = -1;
       resetAngleState(); // clear hold-last-valid state from any previous session
       runningRef.current = true;
       setStatus('running');
@@ -268,8 +291,8 @@ function buildLiveColors(lm: Landmarks): Record<number, string> {
   const rUpperColor = angleToColor(angles.rightUpperArm,                20, 45, 90);
   const lLowerColor = angleToColor(Math.abs(angles.leftLowerArm - 80),  20, 40, 60);
   const rLowerColor = angleToColor(Math.abs(angles.rightLowerArm - 80), 20, 40, 60);
-  const lLegColor   = angleToColor(180 - angles.leftKnee,               10, 30, 60);
-  const rLegColor   = angleToColor(180 - angles.rightKnee,              10, 30, 60);
+  const lLegColor   = angleToColor(angles.leftKnee,               10, 30, 60);
+  const rLegColor   = angleToColor(angles.rightKnee,              10, 30, 60);
   const map: Record<number, string> = {};
   for (const i of SEG_NECK)    map[i] = neckColor;
   for (const i of SEG_TRUNK)   map[i] = trunkColor;

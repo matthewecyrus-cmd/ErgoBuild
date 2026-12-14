@@ -204,7 +204,7 @@ export default function Sessions() {
                             { label: 'RSI', value: session.avgRsi },
                           ].map(({ label, value }) => (
                             <span key={label} className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
-                              {label}: {value.toFixed(1)}
+                              {label}: {label === 'NIOSH' && (session.snapshots[0]?.niosh.notApplicable ?? session.taskProfile?.loadWeight === 0) ? 'N/A' : value.toFixed(1)}
                             </span>
                           ))}
                           {openActions > 0 && (

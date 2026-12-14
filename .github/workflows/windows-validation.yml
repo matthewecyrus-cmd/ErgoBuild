@@ -1,0 +1,39 @@
+name: ErgoKit Windows validation build
+on:
+  push:
+    branches: ['audit/ergo-remediation-pass2']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validation-build:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Full test suite (report failures; QA build only)
+        run: pnpm exec vitest run
+        continue-on-error: true
+      - name: Type check (report failures; QA build only)
+        run: pnpm run check
+        continue-on-error: true
+      - name: Vendor offline runtime assets
+        run: pnpm run vendor:all
+      - name: Build and verify offline Windows package
+        run: pnpm run dist:win
+      - name: Upload portable validation executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: ErgoKit-portable-QA-only
+          path: release/*-portable.exe
+          if-no-files-found: error
+          retention-days: 7

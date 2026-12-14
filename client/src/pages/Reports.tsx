@@ -135,20 +135,20 @@ function AngleTable({ angles }: { angles: Record<string, number> }) {
   const SAFE_RANGES: Record<string, [number, number]> = {
     neckFlexion: [0, 20], trunkFlexion: [0, 10], leftUpperArm: [0, 20], rightUpperArm: [0, 20],
     leftLowerArm: [60, 100], rightLowerArm: [60, 100], leftWrist: [0, 15], rightWrist: [0, 15],
-    leftKnee: [160, 180], rightKnee: [160, 180], hipFlexion: [0, 20],
+    leftKnee: [0, 30], rightKnee: [0, 30], hipFlexion: [0, 20],
   };
   const LABELS: Record<string, string> = {
-    neckFlexion: 'Neck Flexion', trunkFlexion: 'Trunk Flexion',
+    neckFlexion: 'Neck angle (estimate)', neckRelativeSigned:'Neck vs torso (+flex/-ext)', neckVertical:'Neck vs vertical', trunkFlexion: 'Trunk Flexion',
     leftUpperArm: 'L. Upper Arm Elevation', rightUpperArm: 'R. Upper Arm Elevation',
     leftLowerArm: 'L. Elbow Angle', rightLowerArm: 'R. Elbow Angle',
-    leftWrist: 'L. Wrist Deviation', rightWrist: 'R. Wrist Deviation',
-    leftKnee: 'L. Knee Angle', rightKnee: 'R. Knee Angle', hipFlexion: 'Hip Flexion',
+    leftWrist: 'L. Wrist bend (est.)', rightWrist: 'R. Wrist bend (est.)',
+    leftKnee: 'L. Knee Bend', rightKnee: 'R. Knee Bend', hipFlexion: 'Hip bend (proxy)',
   };
   return (
     <table className="w-full text-sm border-collapse">
       <thead>
         <tr style={{ background: BRAND.navy }}>
-          {['Joint / Region', 'Measured (°)', 'Safe Range (°)', 'Status'].map(h => (
+          {['Joint / Region', 'Measured (°)', 'Screening band (°)', 'Status'].map(h => (
             <th key={h} className={cn('px-3 py-2 text-white font-semibold', h === 'Joint / Region' ? 'text-left' : h === 'Status' ? 'text-center' : 'text-right')}
               style={{ fontFamily: BRAND.font }}>{h}</th>
           ))}
@@ -156,17 +156,16 @@ function AngleTable({ angles }: { angles: Record<string, number> }) {
       </thead>
       <tbody>
         {Object.entries(angles).map(([key, val], i) => {
-          const range = SAFE_RANGES[key];
+          const range = /Wrist|LowerArm|hipFlexion|neckVertical|neckRelativeSigned/.test(key) ? undefined : SAFE_RANGES[key];
           const label = LABELS[key] ?? key;
           const inRange = range ? val >= range[0] && val <= range[1] : true;
           return (
             <tr key={key} style={{ background: i % 2 === 0 ? '#F9FAFB' : '#FFFFFF' }}>
               <td className="px-3 py-2 font-medium" style={{ fontFamily: BRAND.fontBody }}>{label}</td>
-              <td className="px-3 py-2 text-right font-mono font-bold" style={{ color: inRange ? '#16A34A' : '#DC2626' }}>{val.toFixed(1)}°</td>
+              <td className="px-3 py-2 text-right font-mono font-bold" style={{ color: !range ? '#64748B' : inRange ? '#16A34A' : '#DC2626' }}>{val.toFixed(1)}°</td>
               <td className="px-3 py-2 text-right text-gray-500" style={{ fontFamily: BRAND.fontBody }}>{range ? `${range[0]}–${range[1]}°` : '—'}</td>
               <td className="px-3 py-2 text-center">
-                {inRange
-                  ? <CheckCircle2 className="w-4 h-4 inline" style={{ color: '#16A34A' }} />
+                {!range ? 'Review' : inRange ? <CheckCircle2 className="w-4 h-4 inline" style={{ color: '#16A34A' }} />
                   : <AlertTriangle className="w-4 h-4 inline" style={{ color: '#DC2626' }} />}
               </td>
             </tr>
@@ -271,10 +270,10 @@ function IndividualReport({ session }: { session: SessionRecord }) {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
         <ScoreCard label="RULA" score={session.avgRula} max={7} riskLevel={session.peakRisk} actionLabel={rula.label} actionColor={rula.color} />
         <ScoreCard label="REBA" score={session.avgReba} max={15} riskLevel={session.peakRisk} actionLabel={reba.label} actionColor={reba.color} />
-        <ScoreCard label="NIOSH LI" score={session.avgNiosh} max={3} unit="LI"
+        {(session.snapshots[0]?.niosh.notApplicable ?? session.taskProfile?.loadWeight === 0) ? <div className="rounded-lg border p-4 text-sm">NIOSH LI — N/A<br />{session.snapshots[0]?.niosh.interpretation ?? "No valid lifting index"}</div> : <ScoreCard label="NIOSH LI" score={session.avgNiosh} max={3} unit="LI"
           riskLevel={session.avgNiosh >= 2 ? 'high' : session.avgNiosh >= 1 ? 'medium' : 'low'}
           actionLabel={session.avgNiosh >= 2 ? 'Redesign Required' : session.avgNiosh >= 1 ? 'Some Risk' : 'Acceptable'}
-          actionColor={session.avgNiosh >= 2 ? '#DC2626' : session.avgNiosh >= 1 ? '#D97706' : '#22C55E'} />
+          actionColor={session.avgNiosh >= 2 ? '#DC2626' : session.avgNiosh >= 1 ? '#D97706' : '#22C55E'} />}
         <ScoreCard label="RSI" score={session.avgRsi} max={100}
           riskLevel={session.avgRsi >= 70 ? 'very-high' : session.avgRsi >= 40 ? 'high' : session.avgRsi >= 20 ? 'medium' : 'low'}
           actionLabel={session.avgRsi >= 40 ? 'High Strain' : 'Acceptable'}
@@ -349,7 +348,7 @@ function BeforeAfterReport({ before, after }: { before: SessionRecord; after: Se
   const metrics = [
     { label: 'RULA', before: before.avgRula, after: after.avgRula },
     { label: 'REBA', before: before.avgReba, after: after.avgReba },
-    { label: 'NIOSH LI', before: before.avgNiosh, after: after.avgNiosh },
+    ...((before.snapshots[0]?.niosh.notApplicable ?? before.taskProfile?.loadWeight === 0) || (after.snapshots[0]?.niosh.notApplicable ?? after.taskProfile?.loadWeight === 0) ? [] : [{ label: 'NIOSH LI', before: before.avgNiosh, after: after.avgNiosh }]),
     { label: 'RSI', before: before.avgRsi, after: after.avgRsi },
   ];
   const chartData = metrics.map(m => ({ name: m.label, Before: m.before, After: m.after }));
@@ -584,7 +583,7 @@ function RollupReport({ sessions }: { sessions: SessionRecord[] }) {
               <td className="px-2 py-2 text-center text-xs">{row.sessionCount}</td>
               <td className="px-2 py-2 font-bold text-center" style={{ color: BRAND.coral, fontFamily: BRAND.font }}>{row.avgRula.toFixed(1)}</td>
               <td className="px-2 py-2 font-bold text-center" style={{ color: BRAND.navy, fontFamily: BRAND.font }}>{row.avgReba.toFixed(1)}</td>
-              <td className="px-2 py-2 text-center text-xs">{row.avgNiosh.toFixed(2)}</td>
+              <td className="px-2 py-2 text-center text-xs">{row.nioshCount ? row.avgNiosh.toFixed(2) : 'N/A'}</td>
               <td className="px-2 py-2 text-center font-bold text-xs" style={{ color: row.openActions > 0 ? BRAND.coral : '#22C55E' }}>{row.openActions}</td>
               <td className="px-2 py-2"><RiskBadge level={row.peakRisk} /></td>
             </tr>
@@ -644,7 +643,7 @@ function TrendReport({ sessions }: { sessions: SessionRecord[] }) {
               <td className="px-3 py-2 text-xs" style={{ fontFamily: BRAND.fontBody }}>{s.taskName}</td>
               <td className="px-3 py-2 font-bold text-center" style={{ color: BRAND.coral, fontFamily: BRAND.font }}>{s.avgRula.toFixed(1)}</td>
               <td className="px-3 py-2 font-bold text-center" style={{ color: BRAND.navy, fontFamily: BRAND.font }}>{s.avgReba.toFixed(1)}</td>
-              <td className="px-3 py-2 text-center text-xs">{s.avgNiosh.toFixed(2)}</td>
+              <td className="px-3 py-2 text-center text-xs">{(s.snapshots[0]?.niosh.notApplicable ?? s.taskProfile?.loadWeight === 0) ? 'N/A' : s.avgNiosh.toFixed(2)}</td>
               <td className="px-3 py-2 text-center text-xs">{s.avgRsi.toFixed(0)}</td>
               <td className="px-3 py-2"><RiskBadge level={s.peakRisk} /></td>
               <td className="px-3 py-2 text-xs text-gray-600" style={{ fontFamily: BRAND.fontBody }}>{s.assessor ?? '—'}</td>
@@ -702,7 +701,7 @@ function ComplianceReport({ session }: { session: SessionRecord }) {
         {[
           { label: 'RULA Score', value: session.avgRula.toFixed(1), sub: `Action Level ${rulaActionLevel(session.avgRula).level}` },
           { label: 'REBA Score', value: session.avgReba.toFixed(1), sub: `Action Level ${rebaActionLevel(session.avgReba).level}` },
-          { label: 'NIOSH LI', value: session.avgNiosh.toFixed(2), sub: session.avgNiosh >= 1 ? 'Exceeds RWL' : 'Within RWL' },
+          { label: 'NIOSH LI', value: (session.snapshots[0]?.niosh.notApplicable ?? session.taskProfile?.loadWeight === 0) ? 'N/A' : session.avgNiosh.toFixed(2), sub: (session.snapshots[0]?.niosh.notApplicable ?? session.taskProfile?.loadWeight === 0) ? 'Review applicability' : session.avgNiosh >= 1 ? 'Exceeds RWL' : 'Within RWL' },
           { label: 'Overall Risk', value: RISK_LABELS[session.peakRisk], sub: 'Peak observed' },
         ].map(c => (
           <div key={c.label} className="rounded-lg border p-3 text-center" style={{ borderColor: BRAND.gray }}>

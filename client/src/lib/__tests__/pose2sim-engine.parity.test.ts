@@ -12,6 +12,13 @@
  * If any assertion here changes, the scoring engine has drifted from the
  * validated baseline — treat that as a correctness regression, not a test to
  * "update to match."
+ *
+ * NOTE (Dec 2026 correctness pass): the engine has since been deliberately
+ * corrected AWAY from the original ErgoKit_latest.html in two places a code audit
+ * flagged — the left-wrist angle vertex (was measured at the finger) and the knee
+ * angle mapping. The golden values above were re-verified against the corrected
+ * engine and were unchanged for these vectors, but "parity with the original" no
+ * longer means "bug-for-bug identical": these tests now lock the CORRECTED engine.
  */
 import { describe, it, expect } from 'vitest';
 import { calcAngles, calcRULA, calcREBA, type P2SAngles, type P2STaskInputs } from '../pose2sim-engine';

@@ -38,7 +38,7 @@ function p2sFix(raw: number, offset: number, mult: number): number {
   return a < -180 ? a + 360 : a;
 }
 
-export interface P2STaskInputs { load: number; freq: number; grip: number }
+export interface P2STaskInputs { load: number; freq: number; grip: number; seatedSupport?: boolean }
 
 export interface P2SAngles {
   tf: number; ts: number; trunkRot: number; nf: number; ns: number;
@@ -50,6 +50,8 @@ export interface P2SAngles {
     rWrist: number; lWrist: number; rKnee: number; lKnee: number;
   };
   isWorld: boolean;
+  neckRelativeSigned?: number;
+  neckVertical?: number;
 }
 
 export interface P2SRulaResult {
@@ -87,8 +89,13 @@ export function calcAngles(l: P2SLandmark[], isWorld: boolean): P2SAngles {
   const lShoulder = p2sFix(p2s4(LElbow, LShoulder, Hip, Neck), 0, -1);
   const ua = Math.max(Math.abs(rShoulder), Math.abs(lShoulder));
 
+  // Wrist flexion: angle at the WRIST joint (vertex = wrist), between forearm
+  // (wrist->elbow) and hand (wrist->index). Both sides must use the wrist as the
+  // vertex. The left previously used LIndex as the vertex (measuring an angle at
+  // the finger, not the wrist), so identical left/right arm positions produced
+  // different numbers. Fixed to mirror the right side.
   const rWrist = p2sFix(p2s3(RElbow, RWrist, RIndex), -180, 1);
-  const lWrist = p2sFix(p2s3(LElbow, LIndex, LWrist), -180, 1);
+  const lWrist = p2sFix(p2s3(LElbow, LWrist, LIndex), -180, 1);
   const wr = Math.max(Math.abs(rWrist), Math.abs(lWrist));
 
   const rKnee = p2sFix(p2s3(RAnkle, RKnee, RHip), -180, 1);
@@ -159,11 +166,11 @@ export function calcRULA(ang: P2SAngles, ti: P2STaskInputs = { load: 0, freq: 1,
   const muscleUse = ti.freq >= 1 ? 1 : 0;
   const force = ti.load === 0 ? 0 : ti.load === 1 ? 1 : 2;
   const wristArmScore = Math.min(poseScoreA + muscleUse + force, 8);
-  let nk = ang.nf <= 10 ? 1 : ang.nf <= 20 ? 2 : ang.nf <= 30 ? 3 : 4;
+  let nk = ang.neckRelativeSigned !== undefined ? (ang.neckRelativeSigned < -2 ? 4 : ang.nf <= 10 ? 1 : ang.nf <= 20 ? 2 : 3) : (ang.nf <= 10 ? 1 : ang.nf <= 20 ? 2 : ang.nf <= 30 ? 3 : 4);
   if (ang.ns > 15) nk++;
   let tr = ang.tf <= 0 ? 1 : ang.tf <= 20 ? 2 : ang.tf <= 60 ? 3 : 4;
   if (ang.ts > 10 || ang.trunkRot > 20) tr++;
-  const lg = ang.bilateral ? 1 : 2;
+  const lg = ti.seatedSupport || ang.bilateral ? 1 : 2;
   const tableB = [[1, 2, 3, 5, 7, 8], [2, 3, 4, 6, 7, 8], [3, 3, 5, 7, 8, 8], [5, 5, 6, 7, 8, 8], [7, 7, 7, 8, 8, 8], [8, 8, 8, 8, 8, 9]];
   const nkIdx = Math.min(Math.max(nk, 1), 6) - 1, trIdx = Math.min(Math.max(tr, 1), 6) - 1;
   const poseScoreB = Math.min(tableB[nkIdx][trIdx] + (lg - 1), 9);
@@ -175,13 +182,15 @@ export function calcRULA(ang: P2SAngles, ti: P2STaskInputs = { load: 0, freq: 1,
 
 /** Verbatim port of calcREBA(ang, ti) — exact worksheet Table A/B/C lookups. */
 export function calcREBA(ang: P2SAngles, ti: P2STaskInputs = { load: 0, freq: 1, grip: 0 }): P2SRebaResult {
-  let nk = ang.nf <= 20 ? 1 : 2;
+  let nk = (ang.neckRelativeSigned !== undefined && ang.neckRelativeSigned < -2) || ang.nf > 20 ? 2 : 1;
   if (ang.ns > 15) nk++;
   let tr = ang.tf <= 5 ? 1 : ang.tf <= 20 ? 2 : ang.tf <= 60 ? 3 : 4;
   if (ang.ts > 10 || ang.trunkRot > 20) tr++;
-  let lg = ang.bilateral ? 1 : 2;
-  if (ang.kneeFlex > 30 && ang.kneeFlex <= 60) lg++;
-  else if (ang.kneeFlex > 60) lg += 2;
+  let lg = ti.seatedSupport || ang.bilateral ? 1 : 2;
+  if (!ti.seatedSupport) {
+    if (ang.kneeFlex > 30 && ang.kneeFlex <= 60) lg++;
+    else if (ang.kneeFlex > 60) lg += 2;
+  }
   const rebaTableA = [
     [[1, 2, 3, 4], [1, 2, 3, 4], [3, 3, 5, 6]], [[2, 3, 4, 5], [3, 4, 5, 6], [4, 5, 6, 7]],
     [[2, 4, 5, 6], [4, 5, 6, 7], [5, 6, 7, 8]], [[3, 5, 6, 7], [5, 6, 7, 8], [6, 7, 8, 9]],

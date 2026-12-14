@@ -1,0 +1,43 @@
+name: ErgoKit standalone HTML QA
+on:
+  push:
+    branches: ['audit/ergo-remediation-pass2']
+    paths:
+      - '.github/workflows/html-validation.yml'
+      - 'scripts/**'
+      - 'client/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  html:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Full regression suite
+        run: pnpm exec vitest run
+      - name: TypeScript check
+        run: pnpm run check
+      - name: Vendor assets
+        run: pnpm run vendor:all
+      - name: Build single-file browser QA application
+        run: |
+          node scripts/build-standalone-html.mjs prepare
+          pnpm run build:desktop
+          pnpm run verify:offline
+          node scripts/build-standalone-html.mjs pack
+      - name: Upload HTML (QA only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ErgoKit-HTML-QA-only
+          path: release/ErgoKit-QA.html
+          if-no-files-found: error
+          retention-days: 7
