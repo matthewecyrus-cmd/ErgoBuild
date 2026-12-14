@@ -52,6 +52,11 @@ export interface P2SAngles {
   isWorld: boolean;
   neckRelativeSigned?: number;
   neckVertical?: number;
+  headPitchVertical?: number;
+  headPitchRelative?: number;
+  independentSides?: boolean;
+  leftAbducted?: boolean;rightAbducted?: boolean;
+  leftCross?: boolean;rightCross?: boolean;
 }
 
 export interface P2SRulaResult {

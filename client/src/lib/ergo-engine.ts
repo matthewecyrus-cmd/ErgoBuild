@@ -29,6 +29,7 @@ import {
   type P2SAngles,
   type P2STaskInputs,
 } from './pose2sim-engine';
+import {headPitch,poseEvidence,validManual,type FrameEvidence,type JointEvidence,type ManualAngles} from './joint-evidence';
 
 // ─── MediaPipe landmark indices (BlazePose 33-point model) ───────────────────
 export const MP = {
@@ -78,6 +79,9 @@ export interface ScoreResult {
   interpretation: string;
   components: Record<string, number>;
   confidence: number; // 0–1 average joint confidence used
+  /** Conditional score range from unresolved wrist/neck/modifier inputs, not a confidence interval. */
+  reviewRange?: [number,number];
+  selectedSide?: 'left'|'right';
   notApplicable?: boolean; // true when method does not apply to this task type
 }
 
@@ -93,6 +97,7 @@ export interface ErgoSnapshot {
   /** Raw smoothed landmarks — stored for video replay overlay */
   landmarks?: Landmark[];
   sampleIndex?: number;
+  jointEvidence?: JointEvidence;
 }
 
 export interface BodyAngles {
@@ -152,6 +157,8 @@ export interface TaskProfile {
   dominantSide: 'left' | 'right' | 'bilateral';
   /** Explicit assessor confirmation, never inferred from knee bend. */
   seatedSupport?: boolean;
+  /** Overrides apply to every sample ONLY for assessor-confirmed static clips. */
+  staticManualAngles?: ManualAngles;
 }
 
 export const DEFAULT_TASK_PROFILE: TaskProfile = {
@@ -571,6 +578,36 @@ export function extractAngles(lm: Landmarks, isWorld: boolean = false): { angles
   return { angles, avgConfidence };
 }
 
+/** Same-side scoring, leaving the historical direct calculator callable. */
+function sideAngles(p:P2SAngles,side:'left'|'right'):P2SAngles{
+  const left=side==='left';
+  return {...p,ua:Math.abs(left?p.joints.lShoulder:p.joints.rShoulder),la:Math.abs(left?p.joints.lElbow:p.joints.rElbow),wr:Math.abs(left?p.joints.lWrist:p.joints.rWrist),armAbducted:!!(left?p.leftAbducted:p.rightAbducted),laCross:!!(left?p.leftCross:p.rightCross)};
+}
+/** Sensitivity to unresolved inputs in the current approximate scoring engine.
+ * This is neither a statistical interval nor a substitute for worksheet review.
+ * Wrist twist is still simplified by the legacy table; do not claim full bounds. */
+export function conditionalScoreRange(p:P2SAngles,task:TaskProfile,q:JointEvidence):{rula:[number,number];reba:[number,number]}{
+  const ti=taskToP2STi(task);
+  const ranges={rula:[0,0] as [number,number],reba:[0,0] as [number,number]};
+  for(const side of ['left','right'] as const){
+    const a=sideAngles(p,side);
+    const wrist=q[side==='left'?'leftWrist':'rightWrist'];
+    const wrists=wrist?.source==='manual'?[a.wr]:[0,10,30,a.wr];
+    const necks=q.neckFlexion?.source==='manual'?[a.neckRelativeSigned??a.nf]:[-25,0,15,30,a.neckRelativeSigned??a.nf];
+    const upper=q[side==='left'?'leftUpperArm':'rightUpperArm']?.review?[0,30,70,110,a.ua]:[a.ua];
+    const lower=q[side==='left'?'leftLowerArm':'rightLowerArm']?.review?[30,80,a.la]:[a.la];
+    let rmin=7,rmax=1,bmin=15,bmax=1;
+    for(const wr of wrists)for(const neck of necks)for(const ua of upper)for(const la of lower)for(const wrBent of [false,true])for(const shoulderRaised of [false,true]){
+      const x={...a,wr,wrBent,shoulderRaised,ua,la,nf:Math.abs(neck),neckRelativeSigned:neck};
+      const r=p2sCalcRULA(x,ti).fs,b=p2sCalcREBA(x,ti).fs;
+      rmin=Math.min(rmin,r);rmax=Math.max(rmax,r);bmin=Math.min(bmin,b);bmax=Math.max(bmax,b);
+    }
+    ranges.rula=[Math.max(ranges.rula[0],rmin),Math.max(ranges.rula[1],rmax)];
+    ranges.reba=[Math.max(ranges.reba[0],bmin),Math.max(ranges.reba[1],bmax)];
+  }
+  return ranges;
+}
+
 // ─── RULA CALCULATOR ─────────────────────────────────────────────────────────
 /**
  * Map the app's rich TaskProfile onto the validated engine's 3-tap inputs.
@@ -595,7 +632,10 @@ export function calcRULA(angles: BodyAngles, task: TaskProfile, confidence: numb
       components: {}, confidence, notApplicable: true,
     };
   }
-  const r = p2sCalcRULA(p, taskToP2STi(task));
+  const ti=taskToP2STi(task);
+  const candidates=p.independentSides?(['left','right'] as const).map(side=>({side,result:p2sCalcRULA(sideAngles(p,side),ti)})): [{side:undefined,result:p2sCalcRULA(p,ti)}];
+  const chosen=candidates.reduce((a,b)=>b.result.fs>a.result.fs?b:a);
+  const r=chosen.result;
   const grandScore = r.fs;
 
   let actionLevel = 1;
@@ -622,9 +662,10 @@ export function calcRULA(angles: BodyAngles, task: TaskProfile, confidence: numb
     interpretation: interpretations[grandScore] ?? 'Evaluate posture.',
     components: {
       upperArm: r.ua, lowerArm: r.la, wrist: r.wr, neck: r.nk, trunk: r.tr, legs: r.lg,
-      armWristScore: r.wristArmScore, neckTrunkScore: r.neckTrunkLegScore,
+      armWristScore: r.wristArmScore, neckTrunkScore: r.neckTrunkLegScore, poseScoreA:r.poseScoreA,poseScoreB:r.poseScoreB, muscleUse:ti.freq,load:ti.load,
+      ...(p.independentSides?{leftScore:candidates[0].result.fs,rightScore:candidates[1].result.fs}:{}),
     },
-    confidence,
+    confidence, selectedSide:chosen.side,
   };
 }
 
@@ -638,7 +679,10 @@ export function calcREBA(angles: BodyAngles, task: TaskProfile, confidence: numb
       components: {}, confidence, notApplicable: true,
     };
   }
-  const r = p2sCalcREBA(p, taskToP2STi(task));
+  const ti=taskToP2STi(task);
+  const candidates=p.independentSides?(['left','right'] as const).map(side=>({side,result:p2sCalcREBA(sideAngles(p,side),ti)})): [{side:undefined,result:p2sCalcREBA(p,ti)}];
+  const chosen=candidates.reduce((a,b)=>b.result.fs>a.result.fs?b:a);
+  const r=chosen.result;
   const rebaScore = r.fs;
 
   let actionLevel = 0;
@@ -670,9 +714,10 @@ export function calcREBA(angles: BodyAngles, task: TaskProfile, confidence: numb
     interpretation: interpretations[Math.min(rebaScore, 11)] ?? 'Very high risk. Implement changes immediately.',
     components: {
       neck: r.nk, trunk: r.tr, legs: r.lg, upperArm: r.ua, lowerArm: r.la, wrist: r.wr,
-      postureScoreA: r.scoreA, postureScoreB: r.scoreB,
+      postureScoreA: r.postureScoreA, postureScoreB: r.postureScoreB, scoreA:r.scoreA,scoreB:r.scoreB, load:ti.load,coupling:ti.grip,activity:ti.freq,
+      ...(p.independentSides?{leftScore:candidates[0].result.fs,rightScore:candidates[1].result.fs}:{}),
     },
-    confidence,
+    confidence, selectedSide:chosen.side,
   };
 }
 
@@ -882,9 +927,62 @@ export function computeSnapshot(
   task: TaskProfile,
   motionProfile?: MotionProfile,
   isWorld: boolean = false,
+  evidence?: FrameEvidence,
 ): ErgoSnapshot | null {
   if (smoothedLandmarks.length < 33 || smoothedLandmarks.some(l => !l || ![l.x, l.y, l.z].every(Number.isFinite))) return null;
   const { angles: rawAngles, avgConfidence } = extractAngles(smoothedLandmarks, isWorld);
+  const quality=evidence ? poseEvidence(evidence.image ?? smoothedLandmarks,isWorld) : undefined;
+  if(evidence && quality && rawAngles._p2s){
+    const p=rawAngles._p2s;
+    const pitch=isWorld ? headPitch(smoothedLandmarks) : undefined;
+    if(pitch){
+      p.headPitchVertical=pitch.vertical;
+      p.headPitchRelative=pitch.relative;
+      // Facial axis and neck translation are different observables. Use the
+      // facial estimate as a candidate; never call it calibrated cervical ROM.
+      p.neckRelativeSigned=pitch.relative; p.nf=Math.abs(pitch.relative);
+      rawAngles.neckFlexion=p.nf;
+    }
+    quality.neckFlexion={source:pitch?'pose':'unavailable',visibility:pitch?.visibility,review:true,reason:pitch?'Uncalibrated facial-axis pitch proxy; verify cervical angle':'Facial geometry unavailable; shoulder-ear estimate only'};
+    for(const side of ['left','right'] as const){
+      const key=side==='left'?'leftWrist':'rightWrist';
+      const hand=evidence.hands?.[side];
+      quality[key]=hand?{source:'hand',review:true,reason:'Dedicated palm-axis bend; plane and twist unverified'}:{source:'unavailable',review:true,reason:'No unambiguous dedicated hand match; pose-only candidate'};
+      if(hand&&validManual(key,hand.bend)){
+        rawAngles[key]=hand.bend;
+        if(side==='left')p.joints.lWrist=-hand.bend;else p.joints.rWrist=-hand.bend;
+      }
+    }
+    for(const [key,value] of Object.entries(evidence.manual??{})){
+      if(!validManual(key,value))continue;
+      if(key==='neckRelativeSigned'){p.neckRelativeSigned=value;p.nf=Math.abs(value);rawAngles.neckFlexion=p.nf;quality.neckFlexion={source:'manual',review:false,reason:'Assessor-confirmed static cervical angle'};}
+      else if(key==='leftWrist'||key==='rightWrist'||key==='leftLowerArm'||key==='rightLowerArm'||key==='leftUpperArm'||key==='rightUpperArm'){
+        rawAngles[key]=value;
+        const joint=({leftWrist:'lWrist',rightWrist:'rWrist',leftLowerArm:'lElbow',rightLowerArm:'rElbow',leftUpperArm:'lShoulder',rightUpperArm:'rShoulder'} as const)[key];
+        p.joints[joint]=key.includes('Wrist')?-value:value;
+        quality[key]={source:'manual',review:key.includes('Wrist'),reason:key.includes('Wrist')?'Assessor-confirmed bend; deviation/twist still unverified':'Assessor-confirmed static angle'};
+      }
+    }
+    p.wr=Math.max(rawAngles.leftWrist,rawAngles.rightWrist);
+    p.ua=Math.max(rawAngles.leftUpperArm,rawAngles.rightUpperArm);
+    p.la=(rawAngles.leftLowerArm+rawAngles.rightLowerArm)/2;
+    p.wrBent=false;
+    // Evaluate each arm separately; don't treat elbow height as a shrug.
+    // Unverified worksheet modifiers are explored in a conditional range.
+    p.independentSides=true;
+    p.shoulderRaised=false;
+    const left=smoothedLandmarks[11],right=smoothedLandmarks[12];
+    const up=sub({x:(left.x+right.x)/2,y:(left.y+right.y)/2,z:(left.z+right.z)/2},{x:(smoothedLandmarks[23].x+smoothedLandmarks[24].x)/2,y:(smoothedLandmarks[23].y+smoothedLandmarks[24].y)/2,z:(smoothedLandmarks[23].z+smoothedLandmarks[24].z)/2});
+    const sideAxis=norm(projectOntoPlane(sub(right,left),up));
+    for(const side of ['left','right'] as const){
+      const i=side==='left'?11:12;
+      const upper=norm(sub(smoothedLandmarks[i+2],smoothedLandmarks[i]));
+      const abduction=Math.asin(Math.min(1,Math.abs(dot(upper,sideAxis))))*180/Math.PI;
+      const crossBody=dot(sub(smoothedLandmarks[i+4],smoothedLandmarks[i]),sideAxis)*(side==='left'?1:-1)>.15;
+      if(side==='left'){p.leftAbducted=abduction>20;p.leftCross=crossBody;rawAngles.leftShoulderAbduction=abduction;}
+      else {p.rightAbducted=abduction>20;p.rightCross=crossBody;rawAngles.rightShoulderAbduction=abduction;}
+    }
+  }
   if (!Number.isFinite(avgConfidence) || avgConfidence < 0.3) return null; // not enough body visible
 
   // Validate the actual pose before scoring. Task-specific expected ranges
@@ -897,6 +995,10 @@ export function computeSnapshot(
 
   const rula = calcRULA(angles, task, effectiveConfidence);
   const reba = calcREBA(angles, task, effectiveConfidence);
+  if(quality && angles._p2s){
+    const range=conditionalScoreRange(angles._p2s,task,quality);
+    rula.reviewRange=range.rula;reba.reviewRange=range.reba;
+  }
   const niosh = calcNIOSH(task, effectiveConfidence);
   const rsi = calcRSI(angles, task, effectiveConfidence);
   const { overallRisk, overallScore } = aggregateRisk([rula, reba, niosh, rsi]);
@@ -904,7 +1006,7 @@ export function computeSnapshot(
   return {
     timestamp: Date.now(),
     rula, reba, niosh, rsi,
-    angles, overallRisk, overallScore,
+    angles, overallRisk, overallScore, jointEvidence:quality,
   };
 }
 
