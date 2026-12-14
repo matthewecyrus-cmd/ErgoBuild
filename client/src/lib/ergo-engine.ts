@@ -57,6 +57,18 @@ export interface Landmark extends Vec3 {
 
 export type Landmarks = Landmark[];
 
+/** Convert MediaPipe camera-space world landmarks (Y down) into the
+ * scoring engine's Y-up, pelvis-aligned coordinate system. This removes
+ * camera yaw from trunk rotation without removing shoulder-pelvis twist. */
+export function normalizeMediaPipeWorld(raw: Landmarks): Landmarks {
+  const l = raw[MP.LEFT_HIP], r = raw[MP.RIGHT_HIP];
+  const dx = l && r ? r.x - l.x : 0, dz = l && r ? r.z - l.z : 0;
+  const width = Math.hypot(dx, dz);
+  const valid = Number.isFinite(width) && width > 1e-6;
+  const cos = valid ? dx / width : 1, sin = valid ? dz / width : 0;
+  return raw.map(p => ({ ...p, x: p.x * cos + p.z * sin, y: -p.y, z: -p.x * sin + p.z * cos }));
+}
+
 export type RiskLevel = 'negligible' | 'low' | 'medium' | 'high' | 'very-high';
 
 export interface ScoreResult {

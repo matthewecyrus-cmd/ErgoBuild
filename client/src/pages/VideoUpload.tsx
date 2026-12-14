@@ -48,7 +48,7 @@ import { Slider } from '@/components/ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { useSession, SessionContext } from '@/contexts/SessionContext';
-import { EMAFilter, computeSnapshot, riskLabel, summarizeSession, extractAngles, resetAngleState, MOTION_PROFILES, inferMotionProfile } from '@/lib/ergo-engine';
+import { EMAFilter, computeSnapshot, riskLabel, summarizeSession, extractAngles, resetAngleState, normalizeMediaPipeWorld, validateAngles, MOTION_PROFILES, inferMotionProfile } from '@/lib/ergo-engine';
 import type { TaskProfile, ErgoSnapshot, SessionSource, SessionRecord, BodyAngles, MotionProfileKey } from '@/lib/ergo-engine';
 import { saveVideo } from '@/lib/video-store';
 
@@ -310,6 +310,8 @@ export default function VideoUpload() {
   const rVFCHandleRef = useRef<number | null>(null);
   const rAFHandleRef = useRef<number | null>(null);
   const snapshotsRef = useRef<ErgoSnapshot[]>([]);
+  const diagnosticRef = useRef({ attempts: 0, detected: 0, lowVisibility: 0, rejected: 0, inferenceErrors: 0, lastInvalid: '', lastError: '' });
+  const lastInferenceTimeRef = useRef(-1);
   const thumbnailDataUrlRef = useRef<string | undefined>(undefined);
   // Capture the peak RULA image during the exact sampled frame.
   const peakThumbScoreRef = useRef(-1);
@@ -433,7 +435,13 @@ export default function VideoUpload() {
     video.pause();
 
     if (snapshots.length === 0) {
-      setErrorMsg('No pose detected. Ensure the worker fills at least 30% of the frame with good lighting.');
+      const d = diagnosticRef.current;
+      const counts = `Frames attempted: ${d.attempts}; poses detected: ${d.detected}; low visibility: ${d.lowVisibility}; rejected samples: ${d.rejected}; inference errors: ${d.inferenceErrors}.`;
+      const explanation = d.detected > 0
+        ? 'Pose detected, but no frame passed scoring validation.' + (d.lastInvalid ? ' Rejected angles: ' + d.lastInvalid + '.' : '')
+        : d.inferenceErrors > 0 ? 'Pose inference failed. ' + d.lastError
+          : d.attempts === 0 ? 'No decoded video frame reached pose inference.' : 'No pose detected in decoded frames.';
+      setErrorMsg(explanation + ' ' + counts);
       setAnalysisState('error');
       return;
     }
@@ -535,7 +543,7 @@ export default function VideoUpload() {
       }
     }
 
-    function drawFrame(timestampMs: number) {
+    function drawFrame(_timestampMs: number) {
       if (!isRunningRef.current) return;
       try {
         // Re-size canvas to the video's rendered rect × DPR each frame
@@ -552,8 +560,12 @@ export default function VideoUpload() {
       // Run MediaPipe VIDEO mode with actual video timestamp
       if (poseLandmarkerRef.current && !video.paused && !video.ended) {
         try {
-          const result = poseLandmarkerRef.current.detectForVideo(video, timestampMs);
+          diagnosticRef.current.attempts++;
+           const inferenceTime = Math.max(performance.now(), lastInferenceTimeRef.current + 0.01);
+           lastInferenceTimeRef.current = inferenceTime;
+           const result = poseLandmarkerRef.current.detectForVideo(video, inferenceTime);
           if (result?.landmarks?.length > 0) {
+             diagnosticRef.current.detected++;
             const raw = result.landmarks[0];
             const worldRaw = result.worldLandmarks?.[0];
             const hasWorld = !!worldRaw;
@@ -570,7 +582,7 @@ export default function VideoUpload() {
               const smoothed = emaRef.current.smooth(raw);
               latestLandmarksRef.current = smoothed;
               // World landmarks → validated scoring engine. Smooth separately.
-              const smoothedWorld = hasWorld ? emaWorldRef.current.smooth(worldRaw) : smoothed;
+              const smoothedWorld = hasWorld ? normalizeMediaPipeWorld(emaWorldRef.current.smooth(worldRaw)) : smoothed;
               latestWorldLandmarksRef.current = smoothedWorld;
               latestHasWorldRef.current = hasWorld;
               // Segment colors from the validated (world-space) angles so the
@@ -579,7 +591,7 @@ export default function VideoUpload() {
               latestSegColorsRef.current = getSegmentColors(angles);
               // Mark this inference as fresh for scoring.
               fresh = true;
-            }
+             } else { diagnosticRef.current.lowVisibility++; }
             // else: low confidence (fast motion / occlusion) — keep last valid
             // landmarks for the OVERLAY only (visual continuity). No score is
             // recorded unless the current frame was freshly tracked.
@@ -589,7 +601,7 @@ export default function VideoUpload() {
             latestSegColorsRef.current = null;
             emaRef.current.reset(); emaWorldRef.current.reset(); // Do not blend stale poses when tracking resumes
           }
-        } catch { /* skip frame */ }
+        } catch (error) { diagnosticRef.current.inferenceErrors++; diagnosticRef.current.lastError = error instanceof Error ? error.message : String(error); }
       }
 
       // Draw skeleton overlay (canvas is transparent, video shows through)
@@ -606,7 +618,13 @@ export default function VideoUpload() {
         lastSampleBucketRef.current = bucket;
         const world = latestWorldLandmarksRef.current;
         const snap = fresh && lm && world ? computeSnapshot(world, taskProfileRef.current, MOTION_PROFILES[motionProfileKeyRef.current], latestHasWorldRef.current) : null;
-        if (snap && lm) {
+        if (fresh && world && !snap) {
+           diagnosticRef.current.rejected++;
+           const rawAngles = extractAngles(world, latestHasWorldRef.current).angles;
+           const invalid = validateAngles(rawAngles).implausibleJoints;
+           diagnosticRef.current.lastInvalid = invalid.map(j => j + '=' + Number((rawAngles as unknown as Record<string, number>)[j]).toFixed(1) + '°').join(', ') || 'insufficient visibility or invalid coordinates';
+         }
+         if (snap && lm) {
           snapshotsRef.current.push({ ...snap, timestamp: video.currentTime * 1000, landmarks: lm });
           startTransition(() => {
             setFramesAnalyzed(n => n + 1);
@@ -665,6 +683,7 @@ export default function VideoUpload() {
     setProgress(0);
     setFramesAnalyzed(0);
     snapshotsRef.current = [];
+     diagnosticRef.current = { attempts: 0, detected: 0, lowVisibility: 0, rejected: 0, inferenceErrors: 0, lastInvalid: '', lastError: '' };
     peakThumbScoreRef.current = -1;
     lastSampleBucketRef.current = -1;
     thumbnailDataUrlRef.current = undefined;

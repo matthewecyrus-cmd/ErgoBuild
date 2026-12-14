@@ -9,7 +9,7 @@
  */
 import { useRef, useState, useCallback, useEffect } from 'react';
 import type { Landmarks, ErgoSnapshot } from '@/lib/ergo-engine';
-import { EMAFilter, computeSnapshot, DEFAULT_TASK_PROFILE, resetAngleState } from '@/lib/ergo-engine';
+import { EMAFilter, computeSnapshot, DEFAULT_TASK_PROFILE, resetAngleState, normalizeMediaPipeWorld } from '@/lib/ergo-engine';
 import type { TaskProfile } from '@/lib/ergo-engine';
 
 // MediaPipe assets — served LOCALLY from the app bundle (no internet).
@@ -147,7 +147,7 @@ export function usePoseDetection(
       // Image landmarks drive the overlay (normalised [0,1]); smooth them for
       // stable rendering. World landmarks drive the validated scoring engine.
       const smoothed = emaFilterRef.current.smooth(raw);
-      const smoothedWorld = hasWorld ? emaWorldFilterRef.current.smooth(world) : smoothed;
+      const smoothedWorld = hasWorld ? normalizeMediaPipeWorld(emaWorldFilterRef.current.smooth(world)) : smoothed;
 
       // Compute ergonomic snapshot from WORLD landmarks (validated path).
       const snap = computeSnapshot(smoothedWorld, taskProfileRef.current, undefined, hasWorld);

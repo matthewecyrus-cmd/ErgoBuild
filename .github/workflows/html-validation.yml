@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/html-validation.yml'
       - 'scripts/build-standalone-html.mjs'
+      - 'client/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +22,8 @@ jobs:
           cache: pnpm
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
+      - name: Targeted audit regression tests
+        run: pnpm exec vitest run client/src/lib/__tests__/audit-remediation.test.ts
       - name: Vendor assets
         run: pnpm run vendor:all
       - name: Build single-file browser QA application

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calcNIOSH, extractAngles, computeSnapshot, validateAngles, buildBodyRegions, summarizeSession, MOTION_PROFILES, DEFAULT_TASK_PROFILE, type ErgoSnapshot, type Landmarks } from '../ergo-engine';
+import { calcNIOSH, extractAngles, computeSnapshot, validateAngles, normalizeMediaPipeWorld, buildBodyRegions, summarizeSession, MOTION_PROFILES, DEFAULT_TASK_PROFILE, type ErgoSnapshot, type Landmarks } from '../ergo-engine';
 
 // Simple straight standing pose; arms hang down, fingers continue forearms.
 function upright(): Landmarks {
@@ -29,6 +29,29 @@ describe('Audit remediation: geometry and report consistency', () => {
       expect(knee.score).toBe(0);
       expect(knee.primaryAngles).toBe('Bend: 0.0°');
     }
+  });
+  it('accepts neutral MediaPipe Y-down poses from front, oblique, and side views', () => {
+    for (const yaw of [0, Math.PI / 4, Math.PI / 2, Math.PI]) {
+      const raw = upright().map(p => ({
+        ...p, y: -p.y,
+        x: p.x * Math.cos(yaw) - p.z * Math.sin(yaw),
+        z: p.x * Math.sin(yaw) + p.z * Math.cos(yaw),
+      }));
+      const normalized = normalizeMediaPipeWorld(raw);
+      const { angles } = extractAngles(normalized, true);
+      expect(angles.neckFlexion).toBeLessThan(1);
+      expect(angles.trunkRotation).toBeLessThan(1);
+      expect(angles.leftKnee).toBeCloseTo(0, 5);
+      expect(computeSnapshot(normalized, task, undefined, true)).not.toBeNull();
+    }
+  });
+  it('does not remove real shoulder-to-pelvis rotation', () => {
+    const raw = upright().map(p => ({ ...p, y: -p.y }));
+    const yaw = Math.PI / 6;
+    for (const i of [7, 8, 11, 12, 13, 14, 15, 16, 19, 20]) {
+      const p = raw[i]; raw[i] = { ...p, x: p.x * Math.cos(yaw), z: p.x * Math.sin(yaw) };
+    }
+    expect(extractAngles(normalizeMediaPipeWorld(raw), true).angles.trunkRotation).toBeCloseTo(30, 3);
   });
   it('does not clamp unexpected genuine knee flexion into a task band', () => {
     const { angles } = extractAngles(upright(), true);
