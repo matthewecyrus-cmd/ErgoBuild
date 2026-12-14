@@ -1,0 +1,14 @@
+import type {SessionRecord} from './ergo-engine';
+export function reviewSummary(s:SessionRecord):string{
+ const q=s.scoreReview;if(!q)return '';
+ return 'Provisional candidate scores; selected-input sensitivity (not a confidence interval): RULA '+q.rula.join('-')+', REBA '+q.reba.join('-')+'. Dedicated hand matches: L '+q.handMatches.left+'/'+q.sampleCount+', R '+q.handMatches.right+'/'+q.sampleCount+'. Verify worksheet adjustments, actual support, force and exposure. Unverified joint bars are omitted, not scored as zero risk.';
+}
+export function peakEvidence(s:SessionRecord){
+ return (['rula','reba'] as const).flatMap(method=>{
+   const index=method==='rula'?s.peakRulaFrame:s.peakRebaFrame;
+   const frame=s.snapshots[index];
+   if(!frame)return [];
+   const score=frame[method];
+   return [{method:method.toUpperCase(),index,score:score.score,side:score.selectedSide??'not specified',range:score.reviewRange,components:score.components,evidence:frame.jointEvidence??{},timestamp:frame.timestamp,angles:frame.angles}];
+ });
+}

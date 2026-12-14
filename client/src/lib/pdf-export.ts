@@ -1,3 +1,4 @@
+import {reviewSummary,peakEvidence} from './report-evidence';
 /**
  * pdf-export.ts — ErgoKit
  * =======================
@@ -180,7 +181,7 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
   doc.roundedRect(MARGIN, y, 48, 8, 2, 2, 'F');
   setFont(9, 'bold');
   setColor(255, 255, 255);
-  doc.text(`Peak Risk: ${riskLabel(session.peakRisk)}`, MARGIN + 4, y + 5.5);
+  doc.text(session.scoreReview?'Provisional':`Peak Risk: ${riskLabel(session.peakRisk)}`, MARGIN + 4, y + 5.5);
   y += 14;
 
   // ─── Tracking Quality Banner ──────────────────────────────────────────────────
@@ -222,7 +223,7 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
   const isHighRisk = peakRiskNorm === 'high' || peakRiskNorm === 'very-high';
   const isMedRisk  = peakRiskNorm === 'medium';
   const provisional = session.provisional === true || trackingQuality === 'poor' || (session.trackingCoveragePct !== undefined && session.trackingCoveragePct < 80);
-  const summaryText = provisional ? 'PROVISIONAL: Incomplete tracking. Scores describe accepted samples only. Review the source and repeat analysis; investigate observed high-risk postures independently.' : isHighRisk
+  const summaryText = session.scoreReview ? 'PROVISIONAL: candidate scores depend on unverified measurement and worksheet inputs.' : provisional ? 'PROVISIONAL: Incomplete tracking. Scores describe accepted samples only. Review the source and repeat analysis; investigate observed high-risk postures independently.' : isHighRisk
     ? 'High screening scores were observed in accepted samples. Verify posture, exposure and worksheet inputs before selecting controls.'
     : isMedRisk
     ? 'Moderate screening scores were observed. Verify actual task exposure and measurements before selecting changes.'
@@ -232,14 +233,14 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
   setColor(51, 65, 85);
   const d = session.trackingDiagnostics;
   const details = d ? ` Scheduled: ${d.attempts}; detected: ${d.detected}; low visibility: ${d.lowVisibility}; rejected: ${d.rejected}; errors: ${d.inferenceErrors}. ${d.lastInvalid ? 'Last rejection: '+d.lastInvalid+'.' : ''}` : '';
-  const summaryLines = doc.splitTextToSize(sanitizePdfText(summaryText + ' Automated screening only; verify wrist plane/twist and task context. ' + (session.taskProfile.seatedSupport ? 'Seated support confirmed.' : 'Seated support not confirmed.') + details), CONTENT_W);
+  const summaryLines = doc.splitTextToSize(sanitizePdfText(summaryText + ' Automated screening only; verify wrist plane/twist and task context. ' + (session.taskProfile.seatedSupport ? 'Seated support confirmed.' : 'Seated support not confirmed.') + details + ' ' + reviewSummary(session)), CONTENT_W);
   doc.text(summaryLines, MARGIN, y);
   y += summaryLines.length * 5 + 8;
 
   // ─── Score cards (2×2 grid) — Peak + Sustained ───────────────────────────────
   setFont(11, 'bold');
   setColor(15, 23, 42);
-  doc.text('Assessment Scores', MARGIN, y);
+  doc.text(session.scoreReview?'Candidate Assessment Scores':'Assessment Scores', MARGIN, y);
   y += 7;
 
   const peakRula = session.peakRula ?? Math.round(session.avgRula);
@@ -270,7 +271,7 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
       label: 'RSI', fullName: 'Repetitive Strain Index',
       score: session.avgRsi, sustained: null,
       risk: scoreRsiRisk(session.avgRsi) as RiskLevel, max: 60,
-      nioshNA: session.avgRsi === 0 && (session.taskProfile?.repRate ?? 0) < 2,
+      nioshNA: session.snapshots[0]?.rsi.notApplicable ?? (session.avgRsi === 0 && (session.taskProfile?.repRate ?? 0) < 2),
     },
   ];
 
@@ -284,7 +285,7 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
     if (i % 2 === 0 && i > 0) y += cardH + 4;
     checkPage(cardH + 4);
 
-    const [sr, sg, sb] = s.nioshNA ? [148, 163, 184] : riskRgb(s.risk);
+    const [sr, sg, sb] = s.nioshNA || (session.scoreReview && ['RULA','REBA'].includes(s.label)) ? [100,116,139] : riskRgb(s.risk);
 
     // Card background
     setFill(248, 250, 252);
@@ -318,7 +319,7 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
       doc.text('N/A', cx + 7, y + 26);
       setFont(6);
       setColor(148, 163, 184);
-      doc.text('Not applicable for this task', cx + 7, y + 30);
+      doc.text('Not applicable / inputs unverified', cx + 7, y + 30);
     } else {
       // Score number (peak)
       setFont(18, 'bold');
@@ -328,7 +329,7 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
       // Risk label
       setFont(8, 'bold');
       setColor(sr, sg, sb);
-      doc.text(riskLabel(s.risk), cx + 22, y + 26);
+      doc.text(session.scoreReview && ['RULA','REBA'].includes(s.label)?'Review required':riskLabel(s.risk), cx + 22, y + 26);
 
       // Sustained peak (if available)
       if (s.sustained !== null && s.sustained !== undefined) {
@@ -416,7 +417,9 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
   const ANGLE_SAFE_RANGES: Record<string, { safe: [number, number]; label: string }> = {
     neckFlexion: {safe:[0,20],label:'Neck angle (estimate)'},
     neckVertical: {safe:[0,20],label:'Neck vs vertical'},
-    neckRelativeSigned: {safe:[0,20],label:'Neck vs torso (+flex/-ext)'},
+    neckRelativeSigned: {safe:[0,20],label:'Candidate neck (+flex/-ext)'},
+    headPitchVertical:{safe:[0,20],label:'Facial axis vs vertical'},
+    headPitchRelative:{safe:[0,20],label:'Facial axis vs torso'},
     leftLowerArm: {safe:[60,100],label:'L. Elbow Flexion'},
     rightLowerArm: {safe:[60,100],label:'R. Elbow Flexion'},
     trunkFlexion:  { safe: [0, 20],  label: 'Trunk Flexion' },
@@ -447,7 +450,7 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
       const [lo, hi] = info.safe;
       const inSafe = value >= lo && value <= hi;
       const risk: RiskLevel = inSafe ? 'low' : value > hi * 1.5 ? 'high' : 'medium';
-      const reviewOnly = /Wrist|LowerArm|hipFlexion|neckVertical|neckRelativeSigned/.test(key) || provisional || (session.taskProfile.seatedSupport && /Knee/.test(key));
+      const reviewOnly = /Wrist|LowerArm|hipFlexion|neckVertical|neckRelativeSigned|headPitch/.test(key) || session.trackingQuality==='poor' || session.snapshots[session.peakRulaFrame]?.jointEvidence?.[key]?.review || (session.taskProfile.seatedSupport && /Knee/.test(key));
       const [ar, ag, ab] = reviewOnly ? [100,116,139] : riskRgb(risk);
 
       setFont(8);
@@ -468,7 +471,8 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
 
       setFont(6);
       setColor(148, 163, 184);
-      doc.text(reviewOnly ? 'Review manually; estimate only' : `Screening band: ${lo} to ${hi} deg`, MARGIN + 60, y + 9);
+      const q=session.snapshots[session.peakRulaFrame]?.jointEvidence?.[key];
+      doc.text(q?`${q.source}; ${q.review?'review required':'estimate available'}${q.visibility!==undefined?' (min vis '+Math.round(q.visibility*100)+'%)':''}`:reviewOnly ? 'Review manually; estimate only' : `Screening band: ${lo} to ${hi} deg`, MARGIN + 60, y + 9);
 
       y += 11;
     }
@@ -480,6 +484,15 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
     y += 10;
   }
 
+  if(session.scoreReview){
+    checkPage(22);setFont(11,'bold');setColor(15,23,42);doc.text('Measurement evidence and component scores',MARGIN,y);y+=8;
+    for(const item of peakEvidence(session)){
+      checkPage(20);setFont(9,'bold');setColor(51,65,85);doc.text(`${item.method} candidate ${item.score}; ${item.side} side; sample ${item.index+1}${item.range?'; conditional range '+item.range.join('-'):''}`,MARGIN,y);y+=5;
+      setFont(8);const rows=[Object.entries(item.components).map(([k,v])=>k+': '+v).join(' | '),...Object.entries(item.evidence).map(([k,q])=>k+': '+q.source+(q.visibility!==undefined?' / '+Math.round(q.visibility*100)+'% min visibility':'')+' / '+q.reason)];
+      for(const row of rows){const lines=doc.splitTextToSize(sanitizePdfText(row),CONTENT_W);checkPage(lines.length*4+3);doc.text(lines,MARGIN,y);y+=lines.length*4+2;}
+      y+=3;
+    }
+  }
   // ─── PAGE 3: Recommendations + Actions ───────────────────────────────────────
   checkPage(30);
 

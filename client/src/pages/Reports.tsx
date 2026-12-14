@@ -1,3 +1,4 @@
+import {reviewSummary} from '@/lib/report-evidence';
 /**
  * Reports.tsx — ErgoKit Professional Reporting Module
  * =====================================================
@@ -266,18 +267,19 @@ function IndividualReport({ session }: { session: SessionRecord }) {
         ))}
       </div>
 
-      <SectionHeading>Assessment Scores</SectionHeading>
+      {session.scoreReview&&<p className="border rounded p-3 text-sm text-slate-700 mb-4">{reviewSummary(session)}</p>}
+      <SectionHeading>{session.scoreReview?'Candidate Assessment Scores':'Assessment Scores'}</SectionHeading>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-        <ScoreCard label="RULA" score={session.avgRula} max={7} riskLevel={session.peakRisk} actionLabel={rula.label} actionColor={rula.color} />
-        <ScoreCard label="REBA" score={session.avgReba} max={15} riskLevel={session.peakRisk} actionLabel={reba.label} actionColor={reba.color} />
+        <ScoreCard label={session.scoreReview?'RULA candidate':'RULA'} score={session.peakRula??Math.round(session.avgRula)} max={7} riskLevel={session.peakRisk} actionLabel={rula.label} actionColor={rula.color} />
+        <ScoreCard label={session.scoreReview?'REBA candidate':'REBA'} score={session.peakReba??Math.round(session.avgReba)} max={15} riskLevel={session.peakRisk} actionLabel={reba.label} actionColor={reba.color} />
         {(session.snapshots[0]?.niosh.notApplicable ?? session.taskProfile?.loadWeight === 0) ? <div className="rounded-lg border p-4 text-sm">NIOSH LI — N/A<br />{session.snapshots[0]?.niosh.interpretation ?? "No valid lifting index"}</div> : <ScoreCard label="NIOSH LI" score={session.avgNiosh} max={3} unit="LI"
           riskLevel={session.avgNiosh >= 2 ? 'high' : session.avgNiosh >= 1 ? 'medium' : 'low'}
           actionLabel={session.avgNiosh >= 2 ? 'Redesign Required' : session.avgNiosh >= 1 ? 'Some Risk' : 'Acceptable'}
           actionColor={session.avgNiosh >= 2 ? '#DC2626' : session.avgNiosh >= 1 ? '#D97706' : '#22C55E'} />}
-        <ScoreCard label="RSI" score={session.avgRsi} max={100}
+        {session.snapshots[0]?.rsi.notApplicable ? <div className="rounded-lg border p-4 text-sm">RSI — N/A; verify task inputs</div> : <ScoreCard label="RSI" score={session.avgRsi} max={100}
           riskLevel={session.avgRsi >= 70 ? 'very-high' : session.avgRsi >= 40 ? 'high' : session.avgRsi >= 20 ? 'medium' : 'low'}
           actionLabel={session.avgRsi >= 40 ? 'High Strain' : 'Acceptable'}
-          actionColor={session.avgRsi >= 40 ? '#DC2626' : '#22C55E'} />
+          actionColor={session.avgRsi >= 40 ? '#DC2626' : '#22C55E'} />}
       </div>
 
       {session.avgAngles && Object.keys(session.avgAngles).length > 0 && (
@@ -964,6 +966,7 @@ export default function Reports() {
         </div>
       </div>
 
+      {effectiveSessions.some(s=>s.scoreReview)&&<div className="mx-6 my-3 p-3 border rounded text-sm text-slate-700">Contains provisional candidate assessments. Do not interpret aggregate risk labels or score changes as validated risk findings; verify source measurements, scoring inputs and analysis version.</div>}
       {/* Session selector panel for comparison export */}
       {showSelector && (
         <div className="border-b bg-slate-50 px-6 py-3" style={{ borderColor: BRAND.gray }}>

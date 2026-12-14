@@ -1,3 +1,4 @@
+import {reviewSummary,peakEvidence} from '@/lib/report-evidence';
 /**
  * SessionReport — ErgoKit
  * =======================
@@ -106,7 +107,9 @@ const SCORE_EXPLAINERS = {
 const BASE_ANGLE_SAFE_RANGES: Record<string, { safe: [number, number]; label: string }> = {
   neckFlexion: {safe:[0,20],label:'Neck angle magnitude (estimate)'},
   neckVertical: {safe:[0,20],label:'Neck axis vs vertical (reference)'},
-  neckRelativeSigned: {safe:[0,20],label:'Neck axis vs torso (+flex / -ext)'},
+  neckRelativeSigned: {safe:[0,20],label:'Candidate neck angle (+flex / -ext)'},
+  headPitchVertical:{safe:[0,20],label:'Facial axis vs vertical (+down/-up)'},
+  headPitchRelative:{safe:[0,20],label:'Facial axis vs torso (+down/-up)'},
   leftLowerArm: {safe:[60,100],label:'L. Elbow flexion'},
   rightLowerArm: {safe:[60,100],label:'R. Elbow flexion'},
   trunkFlexion:  { safe: [-20, 20],  label: 'Trunk Flexion' },
@@ -168,17 +171,18 @@ function RiskBadge({ level }: { level: RiskLevel }) {
 // a colored risk level badge. Risk-level coloring may only appear when the method
 // actually produced a score. A green "Negligible" badge on an N/A method creates
 // a false-safety signal (reader concludes "no risk" when the truth is "not assessed").
-function ScoreCard({ type, score, riskLevel, isPeak, notApplicable }: {
+function ScoreCard({ type, score, riskLevel, isPeak, notApplicable, candidate }: {
   type: keyof typeof SCORE_EXPLAINERS;
   score: number;
   riskLevel: RiskLevel;
   isPeak?: boolean;
+  candidate?: boolean;
   notApplicable?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const exp = SCORE_EXPLAINERS[type];
   const action = exp.actionLevel(score);
-  const barColor = notApplicable ? '#94a3b8' : riskColor(riskLevel); // grey bar when N/A
+  const barColor = notApplicable || candidate ? '#94a3b8' : riskColor(riskLevel); // grey bar when N/A
   const pct = notApplicable ? 0 : Math.min(100, (score / exp.maxScore) * 100);
 
   return (
@@ -191,7 +195,7 @@ function ScoreCard({ type, score, riskLevel, isPeak, notApplicable }: {
                 <span className="text-lg">{exp.icon}</span>
                 <span className="font-bold text-foreground">{exp.name}</span>
                 {isPeak && (
-                  <span className="text-[10px] font-semibold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full">PEAK</span>
+                  <span className="text-[10px] font-semibold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full">{candidate?'CANDIDATE PEAK':'PEAK'}</span>
                 )}
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -212,18 +216,18 @@ function ScoreCard({ type, score, riskLevel, isPeak, notApplicable }: {
                 — N/A
               </span>
             ) : (
-              <RiskBadge level={riskLevel} />
+              candidate ? <span className="text-xs font-medium text-slate-600">Review required</span> : <RiskBadge level={riskLevel} />
             )}
           </div>
           {notApplicable ? (
             <div className="flex items-center gap-2 mb-3 py-2 px-3 bg-slate-50 rounded-lg border border-slate-200">
               <span className="text-2xl font-black text-slate-400 leading-none">N/A</span>
-              <span className="text-xs text-slate-500 leading-tight">Not applicable for this task type. Configure task parameters to enable.</span>
+              <span className="text-xs text-slate-500 leading-tight">Not applicable or required inputs are unverified.</span>
             </div>
           ) : (
           <div className="flex items-end gap-3 mb-3">
             <span className="text-4xl font-black text-foreground leading-none">{isPeak ? score.toString() : score.toFixed(1)}</span>
-            <span className={`text-sm font-semibold pb-1 ${action.color}`}>{action.label}</span>
+            <span className={`text-sm font-semibold pb-1 ${action.color}`}>{candidate?'Provisional estimate':action.label}</span>
           </div>
           )}
           <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
@@ -844,7 +848,7 @@ function AngleRow({ angleKey, value, lowConf, motionProfile }: { angleKey: strin
   const ranges = getAngleSafeRanges(motionProfile);
   const info = ranges[angleKey];
   if (!info) return null;
-  const reviewOnly = /Wrist|LowerArm|hipFlexion|neckVertical|neckRelativeSigned/.test(angleKey);
+  const reviewOnly = /Wrist|LowerArm|hipFlexion|neckVertical|neckRelativeSigned|headPitch/.test(angleKey);
   const risk = lowConf || reviewOnly ? 'safe' : getAngleRisk(angleKey, value, motionProfile);
   const color = lowConf || reviewOnly ? '#64748b' : angleColor(risk);
   const [lo, hi] = info.safe;
@@ -909,7 +913,7 @@ function AngleSection({ session, motionProfile }: { session: SessionRecord; moti
         {hasPeak && (
           <div className="space-y-3">
             {Object.entries(session.peakAngles!).map(([key, value]) => (
-              <AngleRow key={key} angleKey={key} value={value} motionProfile={motionProfile} lowConf={session.provisional || session.trackingQuality==='poor'} />
+              <AngleRow key={key} angleKey={key} value={value} motionProfile={motionProfile} lowConf={session.trackingQuality==='poor'||session.snapshots[session.peakRulaFrame]?.jointEvidence?.[key]?.review===true} />
             ))}
           </div>
         )}
@@ -1021,7 +1025,9 @@ export default function SessionReport() {
   const isHighRisk = session.peakRisk === 'high' || session.peakRisk === 'very-high';
   const isMedRisk = session.peakRisk === 'medium';
   const provisional = session.provisional === true || session.trackingQuality === 'poor' || (session.trackingCoveragePct !== undefined && session.trackingCoveragePct < 80);
-  const summaryText = provisional
+  const summaryText = session.scoreReview
+    ? 'Provisional candidate scores: review individual joint measurements and scoring inputs. High pose coverage does not establish accurate joint angles.'
+    : provisional
     ? "Incomplete assessment: scores describe accepted samples only. Unobserved portions may contain additional risk. Review the source and repeat analysis before drawing conclusions."
     : isHighRisk
     ? "High screening scores were observed in accepted samples. Verify posture, exposure and worksheet inputs before selecting controls."
@@ -1044,7 +1050,7 @@ export default function SessionReport() {
   const rulaRisk: RiskLevel = peakRula >= 7 ? 'very-high' : peakRula >= 5 ? 'high' : peakRula >= 3 ? 'medium' : 'low';
   const rebaRisk: RiskLevel = peakReba >= 11 ? 'very-high' : peakReba >= 8 ? 'high' : peakReba >= 4 ? 'medium' : peakReba >= 2 ? 'low' : 'negligible';
   const nioshNA = session.snapshots[0]?.niosh.notApplicable ?? (session.avgNiosh === 0 && session.taskProfile?.loadWeight === 0);
-  const rsiNA = session.avgRsi === 0 && (session.taskProfile?.repRate ?? 0) < 2;
+  const rsiNA = session.snapshots[0]?.rsi.notApplicable ?? (session.avgRsi === 0 && (session.taskProfile?.repRate ?? 0) < 2);
   const nioshRisk: RiskLevel = nioshNA ? 'negligible' : session.avgNiosh >= 2 ? 'high' : session.avgNiosh >= 1 ? 'medium' : 'low';
   const rsiRisk: RiskLevel = rsiNA ? 'negligible' : session.avgRsi >= 40 ? 'high' : session.avgRsi >= 20 ? 'medium' : 'low';
 
@@ -1156,7 +1162,7 @@ export default function SessionReport() {
             </div>
             <div className="flex-1">
               <h2 className="font-bold text-foreground mb-1">
-                {provisional ? 'Provisional assessment — insufficient coverage' : isHighRisk ? 'High observed screening risk' : isMedRisk ? 'Moderate Risk — Changes Recommended' : 'Low observed screening risk'}
+                {session.scoreReview ? 'Provisional assessment — measurement review required' : provisional ? 'Provisional assessment — insufficient coverage' : isHighRisk ? 'High observed screening risk' : isMedRisk ? 'Moderate Risk — Changes Recommended' : 'Low observed screening risk'}
               </h2>
               <p className="text-sm text-foreground/80 leading-relaxed">{summaryText}</p>
               <p className="text-xs mt-2 text-muted-foreground">Automated screening estimates only. Verify wrist plane/twist, support, load, repetition and worksheet inputs manually. {session.taskProfile.seatedSupport ? 'Seated support confirmed by assessor.' : 'Seated support not confirmed.'}</p>
@@ -1181,21 +1187,22 @@ export default function SessionReport() {
 
         {/* Sustained peak: missing data must not become zero. */}
         <div className="mb-4 flex flex-wrap gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
-          <span className="font-semibold text-sm text-slate-700">Sustained peak (3 consecutive samples)</span>
+          <span className="font-semibold text-sm text-slate-700">{session.scoreReview?'Sustained candidate peak':'Sustained peak'} (3 consecutive samples)</span>
           <span className="text-sm">RULA: <strong>{session.sustainedPeakRula != null && session.sustainedPeakRula > 0 ? session.sustainedPeakRula : 'N/A'}</strong></span>
           <span className="text-sm">REBA: <strong>{session.sustainedPeakReba != null && session.sustainedPeakReba > 0 ? session.sustainedPeakReba : 'N/A'}</strong></span>
           <span className="text-xs text-muted-foreground">N/A means insufficient consecutive accepted samples; not a duration or injury prediction.</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <ScoreCard type="rula" score={peakRula} riskLevel={rulaRisk} isPeak />
-          <ScoreCard type="reba" score={peakReba} riskLevel={rebaRisk} isPeak />
+          <ScoreCard type="rula" score={peakRula} riskLevel={rulaRisk} isPeak candidate={!!session.scoreReview} />
+          <ScoreCard type="reba" score={peakReba} riskLevel={rebaRisk} isPeak candidate={!!session.scoreReview} />
           <ScoreCard type="niosh" score={session.avgNiosh} riskLevel={nioshRisk} notApplicable={nioshNA} />
           {nioshNA && session.taskProfile?.loadWeight > 0 && <p className="text-sm text-amber-800">{session.snapshots[0]?.niosh.interpretation ?? "No valid lifting index — verify lifting inputs."}</p>}
           <ScoreCard type="rsi" score={session.avgRsi} riskLevel={rsiRisk} notApplicable={rsiNA} />
         </div>
       </div>
 
+      {session.scoreReview && <Card><CardHeader><CardTitle className="text-sm">Measurement evidence and scoring inputs</CardTitle><p className="text-xs text-muted-foreground">{reviewSummary(session)}</p></CardHeader><CardContent className="space-y-4">{peakEvidence(session).map(item=><div key={item.method} className="border rounded p-3 text-xs"><h4 className="font-semibold">{item.method} candidate peak {item.score} · {item.side} side · sample {item.index+1}{item.range?` · conditional range ${item.range.join('–')}`:''}</h4><div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">{Object.entries(item.components).map(([name,value])=><div key={name}><span className="text-muted-foreground">{name}: </span><strong>{value}</strong></div>)}</div><div className="mt-3 space-y-1">{Object.entries(item.evidence).map(([name,q])=><div key={name}>{name}: <strong>{q.source}</strong>{q.visibility!==undefined?` (${Math.round(q.visibility*100)}% min visibility)`:''} · {q.review?'review required':'estimate available'} — {q.reason}</div>)}</div></div>)}</CardContent></Card>}
       {/* Video Replay */}
       <VideoReplay session={session} />
 
@@ -1204,7 +1211,7 @@ export default function SessionReport() {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-sm flex items-center gap-2"><Shield className="w-4 h-4 text-sky-500" />Body-region posture indicators</CardTitle>
-            <p className="text-xs text-muted-foreground">Which parts of the body are under the most stress? Red bars indicate areas that need attention.</p>
+            <p className="text-xs text-muted-foreground">Heuristic posture indicators only, not injury-risk measurements. Unverified joint bars are withheld; omission does not imply safety.</p>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={Math.max(200, regionData.length * 32)}>

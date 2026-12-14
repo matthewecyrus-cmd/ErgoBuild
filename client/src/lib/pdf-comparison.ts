@@ -1,3 +1,4 @@
+import {reviewSummary} from './report-evidence';
 /**
  * pdf-comparison.ts — ErgoKit Multi-Session Comparison PDF
  * =========================================================
@@ -276,7 +277,7 @@ export async function exportComparisonPdf(sessions: SessionRecord[]): Promise<vo
     doc.roundedRect(MARGIN, y, 44, 7, 2, 2, 'F');
     setFont(8, 'bold');
     setColor(255, 255, 255);
-    doc.text(`Peak Risk: ${riskLabel(normalizeRisk(s.peakRisk))}`, MARGIN + 3, y + 5);
+    doc.text(s.scoreReview?'Provisional':`Peak Risk: ${riskLabel(normalizeRisk(s.peakRisk))}`, MARGIN + 3, y + 5);
 
     // Tracking quality badge — retroactively classify if persisted value is missing
     const tqSess = classifyTrackingQuality(s);
@@ -292,6 +293,7 @@ export async function exportComparisonPdf(sessions: SessionRecord[]): Promise<vo
     doc.text(`Tracking: ${tqSessLabel}; ${s.trackingCoveragePct ?? 'unknown'}% coverage${s.provisional || tqSess==='poor' ? ' - PROVISIONAL' : ''}`, MARGIN + 51, y + 5);
     y += 14;
 
+    if(s.scoreReview){setFont(7);setColor(100,116,139);const lines=doc.splitTextToSize(sanitizePdfText(reviewSummary(s)),CONTENT_W);doc.text(lines,MARGIN,y);y+=lines.length*4+4;}
     // Score cards — 2×2 grid
     setFont(10, 'bold');
     setColor(15, 23, 42);
@@ -303,7 +305,7 @@ export async function exportComparisonPdf(sessions: SessionRecord[]): Promise<vo
     const sustainedRula = s.sustainedPeakRula && s.sustainedPeakRula>0 ? s.sustainedPeakRula : null;
     const sustainedReba = s.sustainedPeakReba && s.sustainedPeakReba>0 ? s.sustainedPeakReba : null;
     const nioshNA = s.snapshots[0]?.niosh.notApplicable ?? (s.avgNiosh === 0 && s.taskProfile?.loadWeight === 0);
-    const rsiNA = s.avgRsi === 0 && (s.taskProfile?.repRate ?? 0) < 2;
+    const rsiNA = s.snapshots[0]?.rsi.notApplicable ?? (s.avgRsi === 0 && (s.taskProfile?.repRate ?? 0) < 2);
 
     const scores = [
       { label: 'RULA', fullName: 'Rapid Upper Limb Assessment', score: peakRula, sustained: sustainedRula, risk: scoreRulaRisk(peakRula), max: 7, na: false },
