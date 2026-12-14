@@ -1001,6 +1001,7 @@ export function computeSnapshot(
   }
   const niosh = calcNIOSH(task, effectiveConfidence);
   const rsi = calcRSI(angles, task, effectiveConfidence);
+  if(quality && (quality.leftWrist?.review || quality.rightWrist?.review) && !rsi.notApplicable){rsi.notApplicable=true;rsi.interpretation='N/A — wrist posture and exertion inputs require manual verification.';rsi.score=0;rsi.riskLevel='negligible';}
   const { overallRisk, overallScore } = aggregateRisk([rula, reba, niosh, rsi]);
 
   return {
@@ -1149,7 +1150,9 @@ export interface SessionRecord {
   trackingCoveragePct?: number;
   /** True only when the thumbnail was captured synchronously with peak RULA. */
   peakThumbnailVerified?: boolean;
-  analysisVersion?: 'field-qa-v3';
+  analysisVersion?: 'field-qa-v3'|'field-qa-v4';
+  /** Conditional peak sensitivity to selected unresolved inputs, not statistical bounds. */
+  scoreReview?: {rula:[number,number];reba:[number,number];reviewSamples:number;handMatches:{left:number;right:number};sampleCount:number};
   provisional?: boolean;
   trackingDiagnostics?: {attempts:number; detected:number; lowVisibility:number; rejected:number; inferenceErrors:number; lastInvalid:string; lastError:string};
 }
@@ -1189,7 +1192,8 @@ export function buildBodyRegions(snapshots: ErgoSnapshot[], task?: TaskProfile):
     { region: 'Knees',       score: score(knee, 90), riskLevel: rl(score(knee, 90)), primaryAngles: `Bend: ${knee.toFixed(1)}°` },
   ];
   // Heuristic posture indicators: omit context-inappropriate bars, not actual angles.
-  return regions.filter(r => !(task?.seatedSupport && (r.region === 'Knees' || r.region === 'Hips')) && !(task && task.loadWeight === 0 && task.repRate <= 1 && r.region.endsWith('Elbow'))).sort((a,b) => b.score-a.score);
+  const needsReview=(key:string)=>snapshots.some(s=>s.jointEvidence?.[key]?.review);
+  return regions.filter(r => !(r.region==='L. Wrist' && needsReview('leftWrist')) && !(r.region==='R. Wrist' && needsReview('rightWrist')) && !(r.region==='Neck' && needsReview('neckFlexion')) && !(r.region==='L. Shoulder' && needsReview('leftUpperArm')) && !(r.region==='R. Shoulder' && needsReview('rightUpperArm')) && !(r.region==='Knees' && (needsReview('leftKnee')||needsReview('rightKnee'))) && !(r.region==='Hips' && needsReview('hipFlexion')) && !(r.region.endsWith('Back') && needsReview('trunkFlexion')) && !(task?.seatedSupport && (r.region === 'Knees' || r.region === 'Hips')) && !(task && task.loadWeight === 0 && task.repRate <= 1 && r.region.endsWith('Elbow'))).sort((a,b) => b.score-a.score);
 }
 
 // ─── AI RECOMMENDATIONS GENERATOR ────────────────────────────────────────────
@@ -1370,6 +1374,9 @@ export function summarizeSession(
   }
   const sustainedPeakRula = sustainedPeak(snapshots.map(s => s.rula.score));
   const sustainedPeakReba = sustainedPeak(snapshots.map(s => s.reba.score));
+  const reviewed=snapshots.filter(s=>s.jointEvidence);
+  const maxBound=(method:'rula'|'reba',i:0|1)=>snapshots.reduce((m,s)=>Math.max(m,s[method].reviewRange?.[i]??s[method].score),0);
+  const scoreReview=reviewed.length ? {rula:[maxBound('rula',0),maxBound('rula',1)] as [number,number],reba:[maxBound('reba',0),maxBound('reba',1)] as [number,number],reviewSamples:reviewed.filter(s=>Object.values(s.jointEvidence??{}).some(q=>q.review)).length,handMatches:{left:reviewed.filter(s=>s.jointEvidence?.leftWrist?.source==='hand').length,right:reviewed.filter(s=>s.jointEvidence?.rightWrist?.source==='hand').length},sampleCount:reviewed.length} : undefined;
 
   return {
     id: `ERG-${Date.now().toString(36).toUpperCase()}`,
@@ -1396,12 +1403,12 @@ export function summarizeSession(
     thumbnailDataUrl: meta?.thumbnailDataUrl,
     // FIX 3: Pass the peak RULA snapshot so recommendations and actions reference
     // the worst-posture frame, not clip averages.
-    actions: trackingQuality === 'poor' || trackingCoveragePct < 80
-      ? [{id:'ACT-'+Date.now().toString(36)+'-verify',description:'Review source footage and rerun analysis; incomplete coverage prevents definitive corrective actions. Investigate observed high-risk postures independently.',category:'administrative',priority:'high',status:'open',riskDriver:'Incomplete tracking'}]
+    actions: trackingQuality === 'poor' || trackingCoveragePct < 80 || !!scoreReview
+      ? [{id:'ACT-'+Date.now().toString(36)+'-verify',description:scoreReview?'Verify joint evidence and RULA/REBA worksheet inputs; estimated scores are provisional. Independently investigate observed demanding postures.':'Review source footage and rerun analysis; incomplete coverage prevents definitive corrective actions. Investigate observed high-risk postures independently.',category:'administrative',priority:'high',status:'open',riskDriver:scoreReview?'Unverified measurement / worksheet inputs':'Incomplete tracking'}]
       : generateActions(snapshots,task,snapshots[peakRulaFrame]),
     bodyRegions: buildBodyRegions(filteredSnapshots,task),
-    recommendations: trackingQuality === 'poor' || trackingCoveragePct < 80
-      ? ['Provisional assessment: review source footage and repeat analysis. Missing samples may contain additional risk; investigate observed high-risk posture independently.']
+    recommendations: trackingQuality === 'poor' || trackingCoveragePct < 80 || !!scoreReview
+      ? [scoreReview?'Provisional screening: verify wrist plane/twist, head orientation, support, shoulder adjustments, load and activity before selecting controls. Investigate demanding postures independently.':'Provisional assessment: review source footage and repeat analysis. Missing samples may contain additional risk; investigate observed high-risk posture independently.']
       : generateRecommendations(snapshots,task,snapshots[peakRulaFrame]),
     avgAngles: snapshots.length ? {
       neckFlexion: Math.round(avg(s => s.angles.neckFlexion) * 10) / 10,
@@ -1425,6 +1432,7 @@ export function summarizeSession(
       rightUpperArm: Math.round((snapshots[peakRulaFrame]?.angles.rightUpperArm ?? 0) * 10) / 10,
       leftLowerArm: Math.round(snapshots[peakRulaFrame].angles.leftLowerArm*10)/10,
       rightLowerArm: Math.round(snapshots[peakRulaFrame].angles.rightLowerArm*10)/10,
+      ...(snapshots[peakRulaFrame].angles._p2s?.headPitchVertical !== undefined ? {headPitchVertical:Math.round(snapshots[peakRulaFrame].angles._p2s!.headPitchVertical!*10)/10,headPitchRelative:Math.round(snapshots[peakRulaFrame].angles._p2s!.headPitchRelative!*10)/10}:{}),
       ...(snapshots[peakRulaFrame].angles._p2s?.neckVertical !== undefined ? {neckVertical: Math.round(snapshots[peakRulaFrame].angles._p2s!.neckVertical!*10)/10} : {}),
       ...(snapshots[peakRulaFrame].angles._p2s?.neckRelativeSigned !== undefined ? {neckRelativeSigned: Math.round(snapshots[peakRulaFrame].angles._p2s!.neckRelativeSigned!*10)/10} : {}),
       leftWrist:     Math.round((snapshots[peakRulaFrame]?.angles.leftWrist     ?? 0) * 10) / 10,
@@ -1440,7 +1448,7 @@ export function summarizeSession(
     motionProfileKey,
     trackingQuality,
     kneeConvention: 'flexion-v1', attemptedSamples, trackingCoveragePct,
-    analysisVersion: 'field-qa-v3', provisional: trackingQuality === 'poor' || trackingCoveragePct < 80,
+    analysisVersion: scoreReview?'field-qa-v4':'field-qa-v3', scoreReview, provisional: trackingQuality === 'poor' || trackingCoveragePct < 80 || !!scoreReview,
     trackingDiagnostics: meta?.trackingDiagnostics,
     peakThumbnailVerified: meta?.peakThumbnailVerified,
   };
