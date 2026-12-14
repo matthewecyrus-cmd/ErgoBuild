@@ -37,6 +37,7 @@ if (process.argv[2] === 'prepare') {
     for (const ext of ['js','wasm']) if (!assets['/mediapipe/wasm/vision_wasm_'+suffix+'.'+ext]) throw Error('Missing MediaPipe runtime '+suffix+'.'+ext);
   }
   add('/mediapipe/models/pose_landmarker_lite.task','application/octet-stream');
+  add('/mediapipe/models/pose_landmarker_full.task','application/octet-stream');
   let html=asset('index.html').toString('utf8');
   const escScript=s=>s.replace(/<\/script/gi,'<\\/script');
   const escStyle=s=>s.replace(/<\/style/gi,'<\\/style');

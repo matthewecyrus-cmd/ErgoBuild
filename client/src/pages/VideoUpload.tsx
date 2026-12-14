@@ -1,37 +1,4 @@
-/**
- * VideoUpload — ErgoKit
- * =====================
- * Architecture:
- *
- * 1. MediaPipe runs in VIDEO mode with timestamps (not IMAGE mode).
- *    detectForVideo(video, timestampMs) is called with the actual video timestamp.
- *    This gives MediaPipe temporal context for better tracking continuity.
- *
- * 2. Overlay rendering is driven by requestVideoFrameCallback (rVFC) where
- *    available, with requestAnimationFrame as fallback. This ties the canvas
- *    redraw to the actual decoded video frame — no arbitrary seek delays.
- *
- * 3. Two separate loops:
- *    - OVERLAY loop (rVFC/rAF): runs every decoded frame, draws skeleton on canvas.
- *      Stores latest landmarks in a ref. Does NOT update React state.
- *    - REPORT loop (setInterval, 500ms): reads the latest landmarks ref,
- *      runs ergo scoring, pushes to snapshots array. Updates React state
- *      (liveScores, progress) at most every 500ms.
- *
- * 4. Skeleton visual weight:
- *    - lineWidth: 1.5px (scaled by canvas width, max 2px)
- *    - joint radius: 2.5px max
- *    - NO white halo rings
- *    - Default: single clean cyan (#06b6d4) skeleton
- *    - Risk colors: optional toggle, off by default
- *
- * 5. React state updates are throttled — no setState per frame.
- *
- * CANVAS SIZING:
- *   canvas.width = canvas.offsetWidth (CSS px, no DPR multiply)
- *   Letterbox: scale = min(W/vW, H/vH), drawX/Y = centered offset
- *   Landmark mapping: px = drawX + lm.x * drawW
- */
+/** Uploaded video analysis: sequential, independent full-model inference at a fixed 3 Hz grid. Each sample uses the actual decoded image; decoding/inference failures are counted as missing coverage. */
 import { useRef, useState, useCallback, useContext, useEffect, startTransition } from 'react';
 import { useLocation } from 'wouter';
 import {
@@ -48,12 +15,13 @@ import { Slider } from '@/components/ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { useSession, SessionContext } from '@/contexts/SessionContext';
-import { EMAFilter, computeSnapshot, riskLabel, summarizeSession, extractAngles, resetAngleState, normalizeMediaPipeWorld, validateAngles, MOTION_PROFILES, inferMotionProfile } from '@/lib/ergo-engine';
+import { computeSnapshot, riskLabel, summarizeSession, extractAngles, resetAngleState, normalizeMediaPipeWorld, validateAngles, MOTION_PROFILES, inferMotionProfile } from '@/lib/ergo-engine';
 import type { TaskProfile, ErgoSnapshot, SessionSource, SessionRecord, BodyAngles, MotionProfileKey } from '@/lib/ergo-engine';
 import { saveVideo } from '@/lib/video-store';
+import { sampleCount, sampleTime, seekDecodedFrame } from '@/lib/video-sampling';
 
 const MEDIAPIPE_CDN = '/mediapipe/wasm';
-const MODEL_URL = '/mediapipe/models/pose_landmarker_lite.task';
+const MODEL_URL = '/mediapipe/models/pose_landmarker_full.task';
 
 type AnalysisState = 'idle' | 'loading-model' | 'analyzing' | 'done' | 'error';
 
@@ -294,24 +262,14 @@ export default function VideoUpload() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const poseLandmarkerRef = useRef<any>(null);
-  // EMA alpha 0.45: responsive enough to track normal movement, but with velocity clamping
-  // in EMAFilter to prevent landmark jump artifacts during fast motion
-  // Overlay (image) smoothing 0.6 = responsive tracking of fast motion;
-  // scoring (world) stays 0.45 for stability. These are independent streams.
-  const emaRef = useRef(new EMAFilter(0.6));
-  const emaWorldRef = useRef(new EMAFilter(0.45));
-  const latestWorldLandmarksRef = useRef<any[] | null>(null);
-  const latestHasWorldRef = useRef<boolean>(false);
+  const runIdRef = useRef(0);
   const taskProfileRef = useRef<TaskProfile>(taskProfile);
 
   // Refs for the overlay loop — no React state updates per frame
   const latestLandmarksRef = useRef<any[] | null>(null);
   const latestSegColorsRef = useRef<SegColors | null>(null);
-  const rVFCHandleRef = useRef<number | null>(null);
-  const rAFHandleRef = useRef<number | null>(null);
   const snapshotsRef = useRef<ErgoSnapshot[]>([]);
   const diagnosticRef = useRef({ attempts: 0, detected: 0, lowVisibility: 0, rejected: 0, inferenceErrors: 0, lastInvalid: '', lastError: '' });
-  const lastInferenceTimeRef = useRef(-1);
   const thumbnailDataUrlRef = useRef<string | undefined>(undefined);
   // Capture the peak RULA image during the exact sampled frame.
   const peakThumbScoreRef = useRef(-1);
@@ -389,7 +347,7 @@ export default function VideoUpload() {
     const vision = await FilesetResolver.forVisionTasks(MEDIAPIPE_CDN);
     const base = { modelAssetPath: MODEL_URL };
     const opts = {
-      runningMode: 'VIDEO' as const,
+      runningMode: 'IMAGE' as const,
       numPoses: 1,
       minPoseDetectionConfidence: 0.3,
       minPosePresenceConfidence: 0.3,
@@ -408,17 +366,7 @@ export default function VideoUpload() {
 
   const stopLoops = useCallback(() => {
     isRunningRef.current = false;
-    if (rVFCHandleRef.current !== null) {
-      const v = videoRef.current;
-      if (v && 'cancelVideoFrameCallback' in v) {
-        (v as any).cancelVideoFrameCallback(rVFCHandleRef.current);
-      }
-      rVFCHandleRef.current = null;
-    }
-    if (rAFHandleRef.current !== null) {
-      cancelAnimationFrame(rAFHandleRef.current);
-      rAFHandleRef.current = null;
-    }
+    runIdRef.current++;
   }, []);
 
   const sessionCtx = useContext(SessionContext);
@@ -447,7 +395,7 @@ export default function VideoUpload() {
     }
 
     const record = summarizeSession(
-      snapshots, taskProfileRef.current, Math.round(video.currentTime || 0),
+      snapshots, taskProfileRef.current, Math.round(Math.min(video.duration || 0, (lastSampleBucketRef.current + 1) / 3)),
       'video-upload' as SessionSource,
       {
         assessor: assessor || undefined,
@@ -456,7 +404,7 @@ export default function VideoUpload() {
         notes: notes || undefined,
         thumbnailDataUrl: thumbnailDataUrlRef.current,
         peakThumbnailVerified: !!thumbnailDataUrlRef.current,
-        attemptedSamples: Math.max(lastSampleBucketRef.current + 1, Math.ceil(video.currentTime * 3)),
+        attemptedSamples: lastSampleBucketRef.current + 1,
         motionProfileKey: motionProfileKeyRef.current,
       },
     );
@@ -466,6 +414,8 @@ export default function VideoUpload() {
     // SessionReport will call loadVideo(session.id) to get a fresh Object URL.
     (record as any).videoUrl = undefined;
 
+    const d = diagnosticRef.current;
+    if (record.trackingQuality === 'poor') toast.warning('Incomplete analysis', { description: `Accepted ${snapshots.length}/${lastSampleBucketRef.current + 1} scheduled samples. No pose: ${d.attempts - d.detected - d.inferenceErrors}; low visibility: ${d.lowVisibility}; rejected: ${d.rejected}; processing errors: ${d.inferenceErrors}. ${d.lastInvalid || d.lastError}`, duration: 12000 });
     addSession(record);
     setResultId(record.id);
     setAnalysisState('done');
@@ -518,162 +468,75 @@ export default function VideoUpload() {
     });
   }, [stopLoops, assessor, department, workLocation, notes, baselineId, videoFile, addSession, navigate]);
 
-  const startOverlayLoop = useCallback((video: HTMLVideoElement, canvas: HTMLCanvasElement) => {
+  const analyzeFrames = useCallback(async (video: HTMLVideoElement, canvas: HTMLCanvasElement, runId: number) => {
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    // Schedule the next frame. CRITICAL: this runs after EVERY drawFrame (via
-    // the finally below), even when a frame is skipped because the canvas isn't
-    // laid out yet. Previously the early "return" on an unsized canvas bailed
-    // BEFORE the (end-of-function) scheduling, so on a slower machine the loop
-    // died on the first not-yet-ready frame — no landmarks were produced, so
-    // scoring saw nothing ("no pose detected") and the overlay only appeared late.
-    function scheduleNext() {
-      if (!isRunningRef.current) return;
-      if ('requestVideoFrameCallback' in video) {
-        rVFCHandleRef.current = (video as any).requestVideoFrameCallback(
-          (_: DOMHighResTimeStamp, meta: { mediaTime: number }) => {
-            if (isRunningRef.current) drawFrame(meta.mediaTime * 1000);
-          }
-        );
-      } else {
-        rAFHandleRef.current = requestAnimationFrame(() => {
-          if (isRunningRef.current) drawFrame(performance.now());
-        });
-      }
-    }
-
-    function drawFrame(_timestampMs: number) {
-      if (!isRunningRef.current) return;
+    const count = sampleCount(video.duration);
+    if (!ctx || !count) throw new Error('Video has no decodable duration or drawing context.');
+    const active = () => isRunningRef.current && runIdRef.current === runId;
+    for (let i = 0; i < count && active(); i++) {
+      const time = sampleTime(i, video.duration);
+      lastSampleBucketRef.current = i;
+      const d = diagnosticRef.current;
+      d.attempts++;
       try {
-        // Re-size canvas to the video's rendered rect × DPR each frame
-        // (handles window resize, zoom, and initial layout settling).
+        await seekDecodedFrame(video, time);
+        if (!active()) return;
+        // Separate inference per decoded frame: no wall-clock frame dropping,
+        // no stale tracking state, and no blending across disjoint postures.
+        const result = poseLandmarkerRef.current.detect(video);
+        const raw = result?.landmarks?.[0];
+        const worldRaw = result?.worldLandmarks?.[0];
+        if (!raw?.length) continue;
+        d.detected++;
+        const visibility = [11,12,23,24,25,26].reduce((n,j) => n + (raw[j]?.visibility ?? 0), 0) / 6;
+        if (visibility < 0.35) { d.lowVisibility++; continue; }
+        // World landmarks are required for quantitative scoring. Do not treat
+        // normalized image depth as metric 3-D data.
+        if (!worldRaw?.length) { d.rejected++; d.lastInvalid = 'world landmarks unavailable'; continue; }
+        const world = normalizeMediaPipeWorld(worldRaw);
+        const snap = computeSnapshot(world, taskProfileRef.current, MOTION_PROFILES[motionProfileKeyRef.current], true);
         const sized = sizeCanvasToVideoRect();
-        if (!sized) return; // not laid out yet — finally reschedules, so retry
-        const { w: W, h: H, dpr } = sized;
-
-      // Work in CSS pixels — scale the context by DPR once per frame
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, W, H);
-
-      let fresh = false;
-      // Run MediaPipe VIDEO mode with actual video timestamp
-      if (poseLandmarkerRef.current && !video.paused && !video.ended) {
-        try {
-          diagnosticRef.current.attempts++;
-           const inferenceTime = Math.max(performance.now(), lastInferenceTimeRef.current + 0.01);
-           lastInferenceTimeRef.current = inferenceTime;
-           const result = poseLandmarkerRef.current.detectForVideo(video, inferenceTime);
-          if (result?.landmarks?.length > 0) {
-             diagnosticRef.current.detected++;
-            const raw = result.landmarks[0];
-            const worldRaw = result.worldLandmarks?.[0];
-            const hasWorld = !!worldRaw;
-
-            // Confidence gating: compute average visibility of key structural landmarks
-            // (shoulders, hips, knees — indices 11,12,23,24,25,26)
-            // If confidence is too low, the tracking has lost the person (fast motion artifact)
-            // Keep the last valid landmarks rather than updating with garbage data
-            const KEY_LM = [11, 12, 23, 24, 25, 26];
-            const avgConf = KEY_LM.reduce((sum, i) => sum + (raw[i]?.visibility ?? 0), 0) / KEY_LM.length;
-
-            if (avgConf >= 0.35) {
-              // Image landmarks → overlay position + replay. Smooth and keep.
-              const smoothed = emaRef.current.smooth(raw);
-              latestLandmarksRef.current = smoothed;
-              // World landmarks → validated scoring engine. Smooth separately.
-              const smoothedWorld = hasWorld ? normalizeMediaPipeWorld(emaWorldRef.current.smooth(worldRaw)) : smoothed;
-              latestWorldLandmarksRef.current = smoothedWorld;
-              latestHasWorldRef.current = hasWorld;
-              // Segment colors from the validated (world-space) angles so the
-              // overlay coloring matches the scored risk.
-              const { angles } = extractAngles(smoothedWorld, hasWorld);
-              latestSegColorsRef.current = getSegmentColors(angles);
-              // Mark this inference as fresh for scoring.
-              fresh = true;
-             } else { diagnosticRef.current.lowVisibility++; }
-            // else: low confidence (fast motion / occlusion) — keep last valid
-            // landmarks for the OVERLAY only (visual continuity). No score is
-            // recorded unless the current frame was freshly tracked.
-          } else {
-            latestLandmarksRef.current = null;
-            latestWorldLandmarksRef.current = null;
-            latestSegColorsRef.current = null;
-            emaRef.current.reset(); emaWorldRef.current.reset(); // Do not blend stale poses when tracking resumes
-          }
-        } catch (error) { diagnosticRef.current.inferenceErrors++; diagnosticRef.current.lastError = error instanceof Error ? error.message : String(error); }
-      }
-
-      // Draw skeleton overlay (canvas is transparent, video shows through)
-      // Guard: only draw if video has decoded dimensions (readyState >= 2 = HAVE_CURRENT_DATA)
-      const lm = latestLandmarksRef.current;
-      if (lm && lm.length > 0 && video.readyState >= 2 && video.videoWidth > 0) {
-        drawSkeleton(ctx, W, H, lm, riskColorsRef.current, latestSegColorsRef.current, videoRef.current);
-      }
-
-      // Score exactly the freshly inferred frame, on a video-time grid, rather
-      // than sampling held landmarks from an independent wall-clock timer.
-      const bucket = Math.floor(video.currentTime * 3);
-      if (bucket > lastSampleBucketRef.current && !video.paused && !video.ended) {
-        lastSampleBucketRef.current = bucket;
-        const world = latestWorldLandmarksRef.current;
-        const snap = fresh && lm && world ? computeSnapshot(world, taskProfileRef.current, MOTION_PROFILES[motionProfileKeyRef.current], latestHasWorldRef.current) : null;
-        if (fresh && world && !snap) {
-           diagnosticRef.current.rejected++;
-           const rawAngles = extractAngles(world, latestHasWorldRef.current).angles;
-           const invalid = validateAngles(rawAngles).implausibleJoints;
-           diagnosticRef.current.lastInvalid = invalid.map(j => j + '=' + Number((rawAngles as unknown as Record<string, number>)[j]).toFixed(1) + '°').join(', ') || 'insufficient visibility or invalid coordinates';
-         }
-         if (snap && lm) {
-          snapshotsRef.current.push({ ...snap, timestamp: video.currentTime * 1000, landmarks: lm });
-          startTransition(() => {
-            setFramesAnalyzed(n => n + 1);
-            setLiveScores({ rula: snap.rula.score, reba: snap.reba.score });
-            if (video.duration > 0) setProgress(Math.round(video.currentTime / video.duration * 100));
-          });
-          // Same strict > tie rule as summarizeSession. Capture now, before the
-          // next frame is decoded; if capture fails, don't retain an older image.
-          if (snap.rula.score > peakThumbScoreRef.current) {
-            peakThumbScoreRef.current = snap.rula.score;
-            thumbnailDataUrlRef.current = undefined;
+        if (sized) {
+          ctx.setTransform(sized.dpr, 0, 0, sized.dpr, 0, 0);
+          ctx.clearRect(0, 0, sized.w, sized.h);
+          const colors = snap ? getSegmentColors(snap.angles) : null;
+          drawSkeleton(ctx, sized.w, sized.h, raw, !!snap && riskColorsRef.current, colors, video);
+        }
+        if (!snap) {
+          d.rejected++;
+          const angles = extractAngles(world, true).angles;
+          d.lastInvalid = validateAngles(angles).implausibleJoints.map(j => j + '=' + Number((angles as unknown as Record<string, number>)[j]).toFixed(1) + '°').join(', ') || 'insufficient visibility or invalid coordinates';
+          continue;
+        }
+        latestLandmarksRef.current = raw;
+        latestSegColorsRef.current = getSegmentColors(snap.angles);
+        snapshotsRef.current.push({ ...snap, timestamp: time * 1000, landmarks: raw, sampleIndex: i } as ErgoSnapshot);
+        startTransition(() => { setFramesAnalyzed(n => n + 1); setLiveScores({ rula: snap.rula.score, reba: snap.reba.score }); });
+        if (snap.rula.score > peakThumbScoreRef.current) {
+          peakThumbScoreRef.current = snap.rula.score;
+          thumbnailDataUrlRef.current = undefined;
           try {
-          const rawW2 = video.videoWidth  || W;
-          const rawH2 = video.videoHeight || H;
-          const displayAR2 = W / H;
-          const rawAR2 = rawW2 / rawH2;
-          const isRotated2 = Math.abs(displayAR2 - rawAR2) > 0.3 && Math.abs(displayAR2 - (1 / rawAR2)) < 0.3;
-          const effW2 = isRotated2 ? rawH2 : rawW2;
-          const effH2 = isRotated2 ? rawW2 : rawH2;
-          const lb2 = letterboxRect(W, H, effW2, effH2);
-          const THUMB_DPR = window.devicePixelRatio || 1;
-          const thumb = document.createElement('canvas');
-          thumb.width  = Math.round(lb2.w * THUMB_DPR);
-          thumb.height = Math.round(lb2.h * THUMB_DPR);
-          const tCtx = thumb.getContext('2d')!;
-          tCtx.scale(THUMB_DPR, THUMB_DPR);
-          // Draw video frame cropped to the letterbox rect (no black bars)
-          tCtx.drawImage(video, 0, 0, lb2.w, lb2.h);
-          // Composite skeleton overlay: source from the overlay canvas cropped to lb rect
-          tCtx.drawImage(canvas,
-            lb2.x * THUMB_DPR, lb2.y * THUMB_DPR,
-            lb2.w * THUMB_DPR, lb2.h * THUMB_DPR,
-            0, 0, lb2.w, lb2.h);
-          thumbnailDataUrlRef.current = thumb.toDataURL('image/jpeg', 0.97);
-        } catch { /* no verified thumbnail */ }
-          }
+            const thumb = document.createElement('canvas');
+            thumb.width = video.videoWidth; thumb.height = video.videoHeight;
+            const t = thumb.getContext('2d');
+            if (t) {
+              t.drawImage(video, 0, 0);
+              drawSkeleton(t, thumb.width, thumb.height, raw, riskColorsRef.current, latestSegColorsRef.current);
+              thumbnailDataUrlRef.current = thumb.toDataURL('image/jpeg', 0.93);
+            }
+          } catch { /* no verified thumbnail */ }
+        }
+      } catch (error) {
+        d.inferenceErrors++;
+        d.lastError = error instanceof Error ? error.message : String(error);
+      } finally {
+        if (active()) {
+          setProgress(Math.round(100 * (i + 1) / count));
+          await new Promise<void>(resolve => setTimeout(resolve, 0));
         }
       }
-
-      } catch {
-        /* never let a single frame's error kill the loop */
-      } finally {
-        scheduleNext();
-      }
     }
-
-    // Kick off the loop.
-    scheduleNext();
-  }, []);
+  }, [sizeCanvasToVideoRect]);
 
   const analyzeVideo = useCallback(async () => {
     if (!videoFile || !videoUrl) return;
@@ -703,7 +566,7 @@ export default function VideoUpload() {
     }
 
     try { await loadModel(); } catch {
-      setErrorMsg('Failed to load pose detection model. Check your internet connection.');
+      setErrorMsg('Failed to load the local full pose model. Check the browser console or use a complete offline build.');
       setAnalysisState('error');
       return;
     }
@@ -715,33 +578,24 @@ export default function VideoUpload() {
     // Canvas sizing is handled by sizeCanvasToVideoRect() inside startOverlayLoop
     // on every frame — no need to pre-size here.
 
-    emaRef.current.reset();
-    emaWorldRef.current.reset();
     latestLandmarksRef.current = null;
-    latestWorldLandmarksRef.current = null;
     latestSegColorsRef.current = null;
     resetAngleState(); // clear hold-last-valid state from any previous session
     isRunningRef.current = true;
     setAnalysisState('analyzing');
 
-    // Start video playback at reduced speed so per-frame pose detection keeps
-    // pace with the frames being shown — at 1× the detector falls behind and the
-    // skeleton trails the body.
-    video.currentTime = 0;
-    video.playbackRate = 0.6;
-    try { await video.play(); } catch { /* autoplay may be blocked */ }
-
-    // Start overlay loop (tied to video frames)
-    startOverlayLoop(video, canvas);
-
-
-    // Listen for video end
-    const onEnded = () => {
-      video.removeEventListener('ended', onEnded);
-      finishAnalysis();
-    };
-    video.addEventListener('ended', onEnded);
-  }, [videoFile, videoUrl, loadModel, startOverlayLoop, finishAnalysis]);
+    video.pause();
+    const runId = ++runIdRef.current;
+    try {
+      await analyzeFrames(video, canvas, runId);
+      if (isRunningRef.current && runIdRef.current === runId) finishAnalysis();
+    } catch (error) {
+      if (runIdRef.current !== runId) return;
+      stopLoops();
+      setErrorMsg(error instanceof Error ? error.message : String(error));
+      setAnalysisState('error');
+    }
+  }, [videoFile, videoUrl, loadModel, analyzeFrames, finishAnalysis, stopLoops]);
 
   const stopAnalysis = useCallback(() => {
     finishAnalysis();
