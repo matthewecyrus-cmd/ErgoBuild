@@ -53,6 +53,30 @@ describe('Audit remediation: geometry and report consistency', () => {
     }
     expect(extractAngles(normalizeMediaPipeWorld(raw), true).angles.trunkRotation).toBeCloseTo(30, 3);
   });
+  it('measures hip bend separately from trunk inclination',()=>{
+    const lm=upright();
+    for(const [side,x] of [[0,-.2],[1,.2]]) {
+      lm[25+side]={x,y:1,z:.5,visibility:1};
+      lm[27+side]={x,y:.5,z:.5,visibility:1};
+    }
+    const {angles}=extractAngles(lm,true);
+    expect(angles.trunkFlexion).toBeLessThan(1);
+    expect(angles.hipFlexion).toBeCloseTo(90,2);
+    const seated=computeSnapshot(lm,{...task,seatedSupport:true},undefined,true)!;
+    const standing=computeSnapshot(lm,task,undefined,true)!;
+    expect(seated.reba.components.legs).toBeLessThan(standing.reba.components.legs);
+    expect(buildBodyRegions([seated],{...task,seatedSupport:true}).some(r=>r.region==='Knees')).toBe(false);
+  });
+  it('does not report sustained scores across missing source-time samples',()=>{
+    const snap=computeSnapshot(upright(),task,undefined,true)!;
+    const sparse=[0,2,4].map(i=>({...snap,timestamp:i*1000/3,sampleIndex:i}));
+    const record=summarizeSession(sparse,task,6,'video-upload',{attemptedSamples:18});
+    expect(record.sustainedPeakRula).toBeNull();
+    expect(record.sustainedPeakReba).toBeNull();
+    expect(record.provisional).toBe(true);
+    expect(record.peakAngles?.leftLowerArm).toBeDefined();
+    expect(record.actions).toHaveLength(1);
+  });
   it('does not clamp unexpected genuine knee flexion into a task band', () => {
     const { angles } = extractAngles(upright(), true);
     expect(validateAngles({ ...angles, leftKnee: 100 }, MOTION_PROFILES['standing-carry']).angles.leftKnee).toBe(100);

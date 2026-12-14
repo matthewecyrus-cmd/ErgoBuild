@@ -92,6 +92,7 @@ export interface ErgoSnapshot {
   overallScore: number;
   /** Raw smoothed landmarks — stored for video replay overlay */
   landmarks?: Landmark[];
+  sampleIndex?: number;
 }
 
 export interface BodyAngles {
@@ -149,6 +150,8 @@ export interface TaskProfile {
   duration: 'short' | 'moderate' | 'long';
   /** dominant side for RSI */
   dominantSide: 'left' | 'right' | 'bilateral';
+  /** Explicit assessor confirmation, never inferred from knee bend. */
+  seatedSupport?: boolean;
 }
 
 export const DEFAULT_TASK_PROFILE: TaskProfile = {
@@ -285,7 +288,7 @@ export const ANATOMICAL_LIMITS: Record<Exclude<keyof BodyAngles, '_p2s'>, { min:
   rightWrist:            { min: 0,   max: 90  },
   leftKnee:              { min: 0,   max: 150 },
   rightKnee:             { min: 0,   max: 150 },
-  hipFlexion:            { min: 0,   max: 120 },
+  hipFlexion:            { min: 0,   max: 180 }, // geometric trunk-thigh angle
   leftShoulderAbduction: { min: 0,   max: 180 },
   rightShoulderAbduction:{ min: 0,   max: 180 },
   leftForearmCross:      { min: 0,   max: 90  },
@@ -498,6 +501,43 @@ export function extractAngles(lm: Landmarks, isWorld: boolean = false): { angles
   // does NOT use these mapped fields — calcRULA/calcREBA read angles._p2s — so
   // approximations here (boolean flags expanded to representative angles, hip
   // proxied by trunk) never affect RULA/REBA validity.
+  // Refine metric world-landmark geometry. The standalone legacy calculator
+  // remains available for parity tests; these estimates require field QA.
+  const mid = (a: Vec3, b: Vec3): Vec3 => ({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});
+  const shoulders=mid(lm[MP.LEFT_SHOULDER],lm[MP.RIGHT_SHOULDER]);
+  const hips=mid(lm[MP.LEFT_HIP],lm[MP.RIGHT_HIP]);
+  const torso=sub(shoulders,hips);
+  const ear=mid(lm[MP.LEFT_EAR],lm[MP.RIGHT_EAR]);
+  const head=sub(ear,shoulders);
+  if (isWorld) {
+    const forwardZ=lm[MP.NOSE].z-ear.z;
+    if (Math.abs(forwardZ)>0.02 && mag(torso)>0.05 && mag(head)>0.03) {
+      const f=Math.sign(forwardZ);
+      const delta=Math.atan2(f*head.z,head.y)-Math.atan2(f*torso.z,torso.y);
+      p.neckRelativeSigned=Math.atan2(Math.sin(delta),Math.cos(delta))*180/Math.PI;
+      p.nf=Math.abs(p.neckRelativeSigned);
+    }
+    // Two finger landmarks approximate a hand axis better than one curled
+    // index landmark. It is still a coarse bend, not radial/ulnar deviation.
+    const wristAxis=(elbow:number,wrist:number,index:number,pinky:number,old:number)=>{
+      const w=lm[wrist], i=lm[index], k=lm[pinky];
+      const a=mag(sub(i,w)), b=mag(sub(k,w));
+      if(Math.min(i.visibility??0,k.visibility??0,w.visibility??0)<0.5 ||
+         Math.min(a,b)<0.025 || Math.max(a,b)>0.25 || Math.max(a,b)/Math.min(a,b)>2.5) return old;
+      const center=mid(i,k);
+      return mag(sub(center,w))<0.025 ? old : -(180-angleBetween(lm[elbow],w,center));
+    };
+    p.joints.lWrist=wristAxis(MP.LEFT_ELBOW,MP.LEFT_WRIST,MP.LEFT_INDEX,MP.LEFT_PINKY,p.joints.lWrist);
+    p.joints.rWrist=wristAxis(MP.RIGHT_ELBOW,MP.RIGHT_WRIST,MP.RIGHT_INDEX,MP.RIGHT_PINKY,p.joints.rWrist);
+    p.wr=Math.max(Math.abs(p.joints.lWrist),Math.abs(p.joints.rWrist));
+    // Overall bend does not establish the extra deviation modifier.
+    // Explicitly require manual review of deviation and twist.
+    p.wrBent=false;
+  }
+  const hipBend=(h:number,k:number)=>{
+    const hip=lm[h];
+    return 180-angleBetween({x:hip.x+torso.x,y:hip.y+torso.y,z:hip.z+torso.z},hip,lm[k]);
+  };
   const angles: BodyAngles = {
     neckFlexion: p.nf,
     neckLateral: p.ns,
@@ -518,7 +558,7 @@ export function extractAngles(lm: Landmarks, isWorld: boolean = false): { angles
     // catastrophic bend. Store flexion directly.
     leftKnee: Math.abs(p.joints.lKnee),
     rightKnee: Math.abs(p.joints.rKnee),
-    hipFlexion: p.tf,
+    hipFlexion: Math.max(hipBend(MP.LEFT_HIP,MP.LEFT_KNEE),hipBend(MP.RIGHT_HIP,MP.RIGHT_KNEE)),
     leftShoulderAbduction: p.armAbducted ? 45 : 0,
     rightShoulderAbduction: p.armAbducted ? 45 : 0,
     leftForearmCross: p.laCross ? 16 : 0,
@@ -542,7 +582,7 @@ function taskToP2STi(task: TaskProfile): P2STaskInputs {
   const load = task.loadWeight >= 10 ? 2 : task.loadWeight >= 2 ? 1 : 0;
   const freq = (task.repRate >= 4 || task.duration !== 'short') ? 1 : 0;
   const grip = task.coupling === 'poor' ? 2 : task.coupling === 'fair' ? 1 : 0;
-  return { load, freq, grip };
+  return { load, freq, grip, seatedSupport: task.seatedSupport === true };
 }
 
 export function calcRULA(angles: BodyAngles, task: TaskProfile, confidence: number): ScoreResult {
@@ -984,12 +1024,12 @@ export interface SessionRecord {
    * at least 3 consecutive frames. Filters out single-frame spikes caused by
    * tracking artifacts. More actionable than the absolute peak for intervention planning.
    */
-  sustainedPeakRula: number;
+  sustainedPeakRula: number | null;
   /**
    * Sustained peak REBA score — the highest REBA score maintained for ≥3 consecutive
    * frames. Same rationale as sustainedPeakRula.
    */
-  sustainedPeakReba: number;
+  sustainedPeakReba: number | null;
   /**
    * Motion profile key used for this session's plausibility guard and tracking
    * quality thresholds. Persisted so the PDF badge is always reproducible.
@@ -1006,10 +1046,12 @@ export interface SessionRecord {
   trackingCoveragePct?: number;
   /** True only when the thumbnail was captured synchronously with peak RULA. */
   peakThumbnailVerified?: boolean;
+  analysisVersion?: 'field-qa-v3';
+  provisional?: boolean;
 }
 
 // ─── BODY REGION RISK BUILDER ────────────────────────────────────────────────
-export function buildBodyRegions(snapshots: ErgoSnapshot[]): BodyRegionRisk[] {
+export function buildBodyRegions(snapshots: ErgoSnapshot[], task?: TaskProfile): BodyRegionRisk[] {
   if (!snapshots.length) return [];
   const avgA = (fn: (s: ErgoSnapshot) => number) =>
     snapshots.reduce((s, x) => s + fn(x), 0) / snapshots.length;
@@ -1037,12 +1079,13 @@ export function buildBodyRegions(snapshots: ErgoSnapshot[]): BodyRegionRisk[] {
     { region: 'R. Shoulder', score: score(rUA, 90),               riskLevel: rl(score(rUA, 90)),               primaryAngles: `Elevation: ${rUA.toFixed(1)}°` },
     { region: 'L. Elbow',    score: score(Math.abs(lLA - 90), 90), riskLevel: rl(score(Math.abs(lLA - 90), 90)), primaryAngles: `Angle: ${lLA.toFixed(1)}°` },
     { region: 'R. Elbow',    score: score(Math.abs(rLA - 90), 90), riskLevel: rl(score(Math.abs(rLA - 90), 90)), primaryAngles: `Angle: ${rLA.toFixed(1)}°` },
-    { region: 'L. Wrist',    score: score(lWr, 40),               riskLevel: rl(score(lWr, 40)),               primaryAngles: `Deviation: ${lWr.toFixed(1)}°` },
-    { region: 'R. Wrist',    score: score(rWr, 40),               riskLevel: rl(score(rWr, 40)),               primaryAngles: `Deviation: ${rWr.toFixed(1)}°` },
+    { region: 'L. Wrist',    score: score(lWr, 40),               riskLevel: rl(score(lWr, 40)),               primaryAngles: `Estimated bend: ${lWr.toFixed(1)}°` },
+    { region: 'R. Wrist',    score: score(rWr, 40),               riskLevel: rl(score(rWr, 40)),               primaryAngles: `Estimated bend: ${rWr.toFixed(1)}°` },
     { region: 'Hips',        score: score(hip, 90),               riskLevel: rl(score(hip, 90)),               primaryAngles: `Flexion: ${hip.toFixed(1)}°` },
     { region: 'Knees',       score: score(knee, 90), riskLevel: rl(score(knee, 90)), primaryAngles: `Bend: ${knee.toFixed(1)}°` },
   ];
-  return regions.sort((a, b) => b.score - a.score);
+  // Heuristic posture indicators: omit context-inappropriate bars, not actual angles.
+  return regions.filter(r => !(task?.seatedSupport && r.region === 'Knees') && !(task && task.loadWeight === 0 && task.repRate <= 1 && r.region.endsWith('Elbow'))).sort((a,b) => b.score-a.score);
 }
 
 // ─── AI RECOMMENDATIONS GENERATOR ────────────────────────────────────────────
@@ -1079,25 +1122,27 @@ export function generateRecommendations(
 
   // For score-level recommendations, use peak scores (not averages)
   const peakRula = peakSnapshot ? peakSnapshot.rula.score : avgA(s => s.rula.score);
-  const peakReba = peakSnapshot ? peakSnapshot.reba.score : avgA(s => s.reba.score);
+  const peakReba = snapshots.reduce((max,s)=>Math.max(max,s.reba.score),0);
 
-  const nioshLI = task.loadWeight / Math.max(0.01, 23 * (task.horizontalDistance > 0 ? Math.min(1, 25 / task.horizontalDistance) : 1));
+  const nioshResult=calcNIOSH(task,1);
 
   const qualifier = usePeak ? 'at peak posture' : 'on average';
 
-  if (neckFlex > 20) recs.push(`Neck flexion ${qualifier}: ${neckFlex.toFixed(0)}°. Raise the work surface or monitor to bring the head to a neutral position (0–10°).`);
+  const signedNeck=angles?._p2s?.neckRelativeSigned;
+  if(neckFlex>20 || (signedNeck!==undefined && signedNeck < -2)) recs.push(`Estimated neck angle ${qualifier}: ${neckFlex.toFixed(0)}°${signedNeck===undefined?' (direction unverified)':signedNeck < -2?' toward extension':' toward flexion'}. Verify head and trunk alignment before choosing viewing or working height.`);
   if (trunkFlex > 20) recs.push(`Trunk flexion ${qualifier}: ${trunkFlex.toFixed(0)}°. Adjust workstation height to allow an upright posture. Consider a height-adjustable table.`);
   if (trunkRot > 15) recs.push(`Trunk rotation ${qualifier}: ${trunkRot.toFixed(0)}°. Reposition materials to the front of the worker to eliminate twisting.`);
-  if (maxUA > 45) recs.push(`Shoulder elevation ${qualifier}: ${maxUA.toFixed(0)}°. Lower the work surface or use a tool with an extended handle to reduce overhead reach.`);
-  if (maxWr > 15) recs.push(`Wrist deviation ${qualifier}: ${maxWr.toFixed(0)}°. Use a neutral-grip tool or reorient the work piece to straighten the wrist.`);
+  if (maxUA > 45) recs.push(`Upper-arm angle relative to torso ${qualifier}: ${maxUA.toFixed(0)}°. Verify reach direction and support; select work height based on whether the reach is upward, forward or downward.`);
+  if (maxWr > 15) recs.push(`Estimated wrist bend ${qualifier}: ${maxWr.toFixed(0)}°. Verify hand landmarks and wrist direction manually before recommending changes; pose-only landmarks cannot establish deviation or twist.`);
   if (task.repRate > 10) recs.push(`Repetition rate of ${task.repRate} reps/min is high. Introduce job rotation every 30–60 minutes to distribute exposure.`);
-  if (task.loadWeight > 15) recs.push(`Load weight of ${task.loadWeight} kg exceeds recommended limits. Use a mechanical assist (hoist, lift table, or cart) for loads above 15 kg.`);
-  if (nioshLI > 1) recs.push(`NIOSH Lifting Index of ${nioshLI.toFixed(2)} indicates risk. Reduce load, shorten horizontal reach, or raise the lift origin height.`);
+  if (task.loadWeight > 15) recs.push(`Review handling of the ${task.loadWeight} kg load, reach, frequency, grip and mechanical assistance.`);
+  if (!nioshResult.notApplicable && nioshResult.score > 1) recs.push(`Estimated NIOSH Lifting Index of ${nioshResult.score.toFixed(2)}; verify applicability and inputs before selecting controls.`);
+  if (nioshResult.notApplicable && task.loadWeight>0) recs.push('Verify lifting equation applicability and measured inputs; no valid lifting index is available.');
   if (peakRula >= 5) recs.push(`Peak RULA score of ${peakRula} requires prompt investigation. Conduct a detailed ergonomics review with a qualified ergonomist.`);
   if (peakReba >= 8) recs.push(`Peak REBA score of ${peakReba} indicates high whole-body risk. Prioritize engineering controls before administrative measures.`);
   if (task.duration === 'long' && task.repRate > 4) recs.push('Long-duration repetitive task. Schedule mandatory micro-breaks every 20–30 minutes and provide stretching guidance.');
 
-  if (recs.length === 0) recs.push('Posture and task parameters are within acceptable limits. Continue to monitor and reassess if the task changes.');
+  if (recs.length === 0) recs.push('No additional posture flags from accepted samples. This does not establish task safety; verify actual exposure and task conditions.');
   return recs;
 }
 
@@ -1115,7 +1160,7 @@ export function generateActions(snapshots: ErgoSnapshot[], task: TaskProfile, pe
     description: rec,
     category: rec.includes('mechanical') || rec.includes('height') || rec.includes('tool') ? 'engineering' :
                rec.includes('rotation') || rec.includes('break') ? 'administrative' : 'engineering',
-    priority: (peakRula >= 6 || peakReba >= 10) ? 'critical' : (peakRula >= 4 || peakReba >= 7) ? 'high' : 'medium',
+    priority: rec.startsWith('Peak RULA') ? (peakRula >= 7 ? 'critical' : 'high') : rec.startsWith('Peak REBA') ? (peakReba >= 11 ? 'critical' : 'high') : 'medium',
     status: 'open',
     riskDriver: rec.split('.')[0],
   }));
@@ -1202,18 +1247,22 @@ export function summarizeSession(
   // ── Sustained peak scores (≥3 consecutive frames at that level) ──────────
   // Sliding-window: find the highest score that appears in any run of ≥3
   // consecutive frames. Falls back to the absolute peak if no run exists.
-  function sustainedPeak(scores: number[]): number {
-    if (scores.length < 3) return 0;
+  function sustainedPeak(scores: number[]): number | null {
+    if (scores.length < 3) return null;
     let best = 0;
     for (let i = 0; i <= scores.length - 3; i++) {
       const maxGap = source === 'camera' ? 3000 : 500;
-      if (snapshots[i + 1].timestamp - snapshots[i].timestamp > maxGap || snapshots[i + 2].timestamp - snapshots[i + 1].timestamp > maxGap) continue;
+      const consecutive=(a:ErgoSnapshot,b:ErgoSnapshot)=>{
+        const gap=b.timestamp-a.timestamp;
+        return gap>0 && gap<=maxGap && (a.sampleIndex===undefined || b.sampleIndex===undefined || b.sampleIndex===a.sampleIndex+1);
+      };
+      if(!consecutive(snapshots[i],snapshots[i+1]) || !consecutive(snapshots[i+1],snapshots[i+2])) continue;
       const window = [scores[i], scores[i + 1], scores[i + 2]];
       const windowMin = Math.min(...window);
       if (windowMin > best) best = windowMin;
     }
     // If no 3-frame run found (all windows have variance), fall back to absolute peak
-    return best;
+    return best>0 ? best : null;
   }
   const sustainedPeakRula = sustainedPeak(snapshots.map(s => s.rula.score));
   const sustainedPeakReba = sustainedPeak(snapshots.map(s => s.reba.score));
@@ -1243,14 +1292,20 @@ export function summarizeSession(
     thumbnailDataUrl: meta?.thumbnailDataUrl,
     // FIX 3: Pass the peak RULA snapshot so recommendations and actions reference
     // the worst-posture frame, not clip averages.
-    actions: generateActions(filteredSnapshots, task, snapshots[peakRulaFrame]),
-    bodyRegions: buildBodyRegions(filteredSnapshots),
-    recommendations: generateRecommendations(filteredSnapshots, task, snapshots[peakRulaFrame]),
+    actions: trackingQuality === 'poor' || trackingCoveragePct < 80
+      ? [{id:'ACT-'+Date.now().toString(36)+'-verify',description:'Review source footage and rerun analysis; incomplete coverage prevents definitive corrective actions. Investigate observed high-risk postures independently.',category:'administrative',priority:'high',status:'open',riskDriver:'Incomplete tracking'}]
+      : generateActions(snapshots,task,snapshots[peakRulaFrame]),
+    bodyRegions: buildBodyRegions(filteredSnapshots,task),
+    recommendations: trackingQuality === 'poor' || trackingCoveragePct < 80
+      ? ['Provisional assessment: review source footage and repeat analysis. Missing samples may contain additional risk; investigate observed high-risk posture independently.']
+      : generateRecommendations(snapshots,task,snapshots[peakRulaFrame]),
     avgAngles: snapshots.length ? {
       neckFlexion: Math.round(avg(s => s.angles.neckFlexion) * 10) / 10,
       trunkFlexion: Math.round(avg(s => s.angles.trunkFlexion) * 10) / 10,
       leftUpperArm: Math.round(avg(s => s.angles.leftUpperArm) * 10) / 10,
       rightUpperArm: Math.round(avg(s => s.angles.rightUpperArm) * 10) / 10,
+      leftLowerArm: Math.round(avg(s => s.angles.leftLowerArm)*10)/10,
+      rightLowerArm: Math.round(avg(s => s.angles.rightLowerArm)*10)/10,
       leftWrist: Math.round(avg(s => s.angles.leftWrist) * 10) / 10,
       rightWrist: Math.round(avg(s => s.angles.rightWrist) * 10) / 10,
       hipFlexion: Math.round(avg(s => s.angles.hipFlexion) * 10) / 10,
@@ -1264,6 +1319,9 @@ export function summarizeSession(
       trunkFlexion:  Math.round((snapshots[peakRulaFrame]?.angles.trunkFlexion  ?? 0) * 10) / 10,
       leftUpperArm:  Math.round((snapshots[peakRulaFrame]?.angles.leftUpperArm  ?? 0) * 10) / 10,
       rightUpperArm: Math.round((snapshots[peakRulaFrame]?.angles.rightUpperArm ?? 0) * 10) / 10,
+      leftLowerArm: Math.round(snapshots[peakRulaFrame].angles.leftLowerArm*10)/10,
+      rightLowerArm: Math.round(snapshots[peakRulaFrame].angles.rightLowerArm*10)/10,
+      ...(snapshots[peakRulaFrame].angles._p2s?.neckRelativeSigned !== undefined ? {neckRelativeSigned: Math.round(snapshots[peakRulaFrame].angles._p2s!.neckRelativeSigned!*10)/10} : {}),
       leftWrist:     Math.round((snapshots[peakRulaFrame]?.angles.leftWrist     ?? 0) * 10) / 10,
       rightWrist:    Math.round((snapshots[peakRulaFrame]?.angles.rightWrist    ?? 0) * 10) / 10,
       hipFlexion:    Math.round((snapshots[peakRulaFrame]?.angles.hipFlexion    ?? 0) * 10) / 10,
@@ -1277,6 +1335,7 @@ export function summarizeSession(
     motionProfileKey,
     trackingQuality,
     kneeConvention: 'flexion-v1', attemptedSamples, trackingCoveragePct,
+    analysisVersion: 'field-qa-v3', provisional: trackingQuality === 'poor' || trackingCoveragePct < 80,
     peakThumbnailVerified: meta?.peakThumbnailVerified,
   };
 }

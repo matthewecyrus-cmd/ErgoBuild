@@ -57,6 +57,7 @@ export default function TaskSetup() {
               placeholder="e.g. Assembly Line Station 3"
             />
           </div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.seatedSupport === true} onChange={e => update('seatedSupport',e.target.checked)} /> Seated with feet supported (assessor confirmed)</label>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Dominant Side</Label>

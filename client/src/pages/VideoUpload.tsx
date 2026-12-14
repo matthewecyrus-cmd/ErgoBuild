@@ -326,8 +326,9 @@ export default function VideoUpload() {
     setResultId(null);
     setErrorMsg(null);
     setLiveScores(null);
+    const resetSupport={...taskProfileRef.current,seatedSupport:false}; taskProfileRef.current=resetSupport; setTaskProfile(resetSupport);
     setProtocolAcknowledged(false); // require re-acknowledgement for each new video
-  }, [videoUrl]);
+  }, [videoUrl, setTaskProfile]);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -510,7 +511,7 @@ export default function VideoUpload() {
         }
         latestLandmarksRef.current = raw;
         latestSegColorsRef.current = getSegmentColors(snap.angles);
-        snapshotsRef.current.push({ ...snap, timestamp: time * 1000, landmarks: raw, sampleIndex: i } as ErgoSnapshot);
+        snapshotsRef.current.push({ ...snap, timestamp: time * 1000, landmarks: raw, sampleIndex: i });
         startTransition(() => { setFramesAnalyzed(n => n + 1); setLiveScores({ rula: snap.rula.score, reba: snap.reba.score }); });
         if (snap.rula.score > peakThumbScoreRef.current) {
           peakThumbScoreRef.current = snap.rula.score;
@@ -853,7 +854,8 @@ export default function VideoUpload() {
                     min={1} max={60} step={1} className="py-1" />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Motion Profile</Label>
+                  <label className="flex items-center gap-2 text-xs mb-3"><input type="checkbox" checked={taskProfile.seatedSupport === true} onChange={e => updateProfile({seatedSupport:e.target.checked})} disabled={isAnalyzing} /> Seated with feet supported (confirm for this task)</label>
+                   <Label className="text-xs">Motion Profile</Label>
                   <Select value={motionProfileKey} onValueChange={v => {
                     const k = v as MotionProfileKey;
                     setMotionProfileKey(k);

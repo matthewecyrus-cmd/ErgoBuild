@@ -38,7 +38,7 @@ function p2sFix(raw: number, offset: number, mult: number): number {
   return a < -180 ? a + 360 : a;
 }
 
-export interface P2STaskInputs { load: number; freq: number; grip: number }
+export interface P2STaskInputs { load: number; freq: number; grip: number; seatedSupport?: boolean }
 
 export interface P2SAngles {
   tf: number; ts: number; trunkRot: number; nf: number; ns: number;
@@ -50,6 +50,7 @@ export interface P2SAngles {
     rWrist: number; lWrist: number; rKnee: number; lKnee: number;
   };
   isWorld: boolean;
+  neckRelativeSigned?: number;
 }
 
 export interface P2SRulaResult {
@@ -164,11 +165,11 @@ export function calcRULA(ang: P2SAngles, ti: P2STaskInputs = { load: 0, freq: 1,
   const muscleUse = ti.freq >= 1 ? 1 : 0;
   const force = ti.load === 0 ? 0 : ti.load === 1 ? 1 : 2;
   const wristArmScore = Math.min(poseScoreA + muscleUse + force, 8);
-  let nk = ang.nf <= 10 ? 1 : ang.nf <= 20 ? 2 : ang.nf <= 30 ? 3 : 4;
+  let nk = ang.neckRelativeSigned !== undefined ? (ang.neckRelativeSigned < -2 ? 4 : ang.nf <= 10 ? 1 : ang.nf <= 20 ? 2 : 3) : (ang.nf <= 10 ? 1 : ang.nf <= 20 ? 2 : ang.nf <= 30 ? 3 : 4);
   if (ang.ns > 15) nk++;
   let tr = ang.tf <= 0 ? 1 : ang.tf <= 20 ? 2 : ang.tf <= 60 ? 3 : 4;
   if (ang.ts > 10 || ang.trunkRot > 20) tr++;
-  const lg = ang.bilateral ? 1 : 2;
+  const lg = ti.seatedSupport || ang.bilateral ? 1 : 2;
   const tableB = [[1, 2, 3, 5, 7, 8], [2, 3, 4, 6, 7, 8], [3, 3, 5, 7, 8, 8], [5, 5, 6, 7, 8, 8], [7, 7, 7, 8, 8, 8], [8, 8, 8, 8, 8, 9]];
   const nkIdx = Math.min(Math.max(nk, 1), 6) - 1, trIdx = Math.min(Math.max(tr, 1), 6) - 1;
   const poseScoreB = Math.min(tableB[nkIdx][trIdx] + (lg - 1), 9);
@@ -180,13 +181,15 @@ export function calcRULA(ang: P2SAngles, ti: P2STaskInputs = { load: 0, freq: 1,
 
 /** Verbatim port of calcREBA(ang, ti) — exact worksheet Table A/B/C lookups. */
 export function calcREBA(ang: P2SAngles, ti: P2STaskInputs = { load: 0, freq: 1, grip: 0 }): P2SRebaResult {
-  let nk = ang.nf <= 20 ? 1 : 2;
+  let nk = (ang.neckRelativeSigned !== undefined && ang.neckRelativeSigned < -2) || ang.nf > 20 ? 2 : 1;
   if (ang.ns > 15) nk++;
   let tr = ang.tf <= 5 ? 1 : ang.tf <= 20 ? 2 : ang.tf <= 60 ? 3 : 4;
   if (ang.ts > 10 || ang.trunkRot > 20) tr++;
-  let lg = ang.bilateral ? 1 : 2;
-  if (ang.kneeFlex > 30 && ang.kneeFlex <= 60) lg++;
-  else if (ang.kneeFlex > 60) lg += 2;
+  let lg = ti.seatedSupport || ang.bilateral ? 1 : 2;
+  if (!ti.seatedSupport) {
+    if (ang.kneeFlex > 30 && ang.kneeFlex <= 60) lg++;
+    else if (ang.kneeFlex > 60) lg += 2;
+  }
   const rebaTableA = [
     [[1, 2, 3, 4], [1, 2, 3, 4], [3, 3, 5, 6]], [[2, 3, 4, 5], [3, 4, 5, 6], [4, 5, 6, 7]],
     [[2, 4, 5, 6], [4, 5, 6, 7], [5, 6, 7, 8]], [[3, 5, 6, 7], [5, 6, 7, 8], [6, 7, 8, 9]],
