@@ -51,6 +51,7 @@ export interface P2SAngles {
   };
   isWorld: boolean;
   neckRelativeSigned?: number;
+  neckVertical?: number;
 }
 
 export interface P2SRulaResult {

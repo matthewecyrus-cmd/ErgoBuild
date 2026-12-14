@@ -138,17 +138,17 @@ function AngleTable({ angles }: { angles: Record<string, number> }) {
     leftKnee: [0, 30], rightKnee: [0, 30], hipFlexion: [0, 20],
   };
   const LABELS: Record<string, string> = {
-    neckFlexion: 'Neck Flexion', trunkFlexion: 'Trunk Flexion',
+    neckFlexion: 'Neck angle (estimate)', neckRelativeSigned:'Neck vs torso (+flex/-ext)', neckVertical:'Neck vs vertical', trunkFlexion: 'Trunk Flexion',
     leftUpperArm: 'L. Upper Arm Elevation', rightUpperArm: 'R. Upper Arm Elevation',
     leftLowerArm: 'L. Elbow Angle', rightLowerArm: 'R. Elbow Angle',
-    leftWrist: 'L. Wrist Deviation', rightWrist: 'R. Wrist Deviation',
-    leftKnee: 'L. Knee Bend', rightKnee: 'R. Knee Bend', hipFlexion: 'Hip Flexion',
+    leftWrist: 'L. Wrist bend (est.)', rightWrist: 'R. Wrist bend (est.)',
+    leftKnee: 'L. Knee Bend', rightKnee: 'R. Knee Bend', hipFlexion: 'Hip bend (proxy)',
   };
   return (
     <table className="w-full text-sm border-collapse">
       <thead>
         <tr style={{ background: BRAND.navy }}>
-          {['Joint / Region', 'Measured (°)', 'Safe Range (°)', 'Status'].map(h => (
+          {['Joint / Region', 'Measured (°)', 'Screening band (°)', 'Status'].map(h => (
             <th key={h} className={cn('px-3 py-2 text-white font-semibold', h === 'Joint / Region' ? 'text-left' : h === 'Status' ? 'text-center' : 'text-right')}
               style={{ fontFamily: BRAND.font }}>{h}</th>
           ))}
@@ -156,17 +156,16 @@ function AngleTable({ angles }: { angles: Record<string, number> }) {
       </thead>
       <tbody>
         {Object.entries(angles).map(([key, val], i) => {
-          const range = SAFE_RANGES[key];
+          const range = /Wrist|LowerArm|hipFlexion|neckVertical|neckRelativeSigned/.test(key) ? undefined : SAFE_RANGES[key];
           const label = LABELS[key] ?? key;
           const inRange = range ? val >= range[0] && val <= range[1] : true;
           return (
             <tr key={key} style={{ background: i % 2 === 0 ? '#F9FAFB' : '#FFFFFF' }}>
               <td className="px-3 py-2 font-medium" style={{ fontFamily: BRAND.fontBody }}>{label}</td>
-              <td className="px-3 py-2 text-right font-mono font-bold" style={{ color: inRange ? '#16A34A' : '#DC2626' }}>{val.toFixed(1)}°</td>
+              <td className="px-3 py-2 text-right font-mono font-bold" style={{ color: !range ? '#64748B' : inRange ? '#16A34A' : '#DC2626' }}>{val.toFixed(1)}°</td>
               <td className="px-3 py-2 text-right text-gray-500" style={{ fontFamily: BRAND.fontBody }}>{range ? `${range[0]}–${range[1]}°` : '—'}</td>
               <td className="px-3 py-2 text-center">
-                {inRange
-                  ? <CheckCircle2 className="w-4 h-4 inline" style={{ color: '#16A34A' }} />
+                {!range ? 'Review' : inRange ? <CheckCircle2 className="w-4 h-4 inline" style={{ color: '#16A34A' }} />
                   : <AlertTriangle className="w-4 h-4 inline" style={{ color: '#DC2626' }} />}
               </td>
             </tr>

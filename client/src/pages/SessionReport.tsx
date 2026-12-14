@@ -8,7 +8,7 @@
  *   2. Plain-English Summary — "What does this mean?" for non-ergonomists
  *   3. Score Cards — RULA, REBA, NIOSH LI, RSI with full layperson explanations
  *   4. Video Replay — original video with live skeleton overlay (video-upload sessions)
- *   5. Body Region Risk Map — color-coded bar chart
+ *   5. Body-region posture indicators — color-coded bar chart
  *   6. Average Joint Angles — with safe-range annotations
  *   7. Risk Score Timeline — recharts line chart
  *   8. AI-Generated Recommendations — plain-language, numbered
@@ -104,13 +104,17 @@ const SCORE_EXPLAINERS = {
 } as const;
 
 const BASE_ANGLE_SAFE_RANGES: Record<string, { safe: [number, number]; label: string }> = {
-  neckFlexion:   { safe: [-20, 20],  label: 'Neck Flexion' },
+  neckFlexion: {safe:[0,20],label:'Neck angle magnitude (estimate)'},
+  neckVertical: {safe:[0,20],label:'Neck axis vs vertical (reference)'},
+  neckRelativeSigned: {safe:[0,20],label:'Neck axis vs torso (+flex / -ext)'},
+  leftLowerArm: {safe:[60,100],label:'L. Elbow flexion'},
+  rightLowerArm: {safe:[60,100],label:'R. Elbow flexion'},
   trunkFlexion:  { safe: [-20, 20],  label: 'Trunk Flexion' },
   leftUpperArm:  { safe: [0, 20],    label: 'L. Shoulder Elevation' },
   rightUpperArm: { safe: [0, 20],    label: 'R. Shoulder Elevation' },
-  leftWrist:     { safe: [-15, 15],  label: 'L. Wrist Deviation' },
-  rightWrist:    { safe: [-15, 15],  label: 'R. Wrist Deviation' },
-  hipFlexion:    { safe: [-30, 30],  label: 'Hip Flexion' },
+  leftWrist:     { safe: [-15, 15],  label: 'L. Wrist bend (estimate)' },
+  rightWrist:    { safe: [-15, 15],  label: 'R. Wrist bend (estimate)' },
+  hipFlexion:    { safe: [-30, 30],  label: 'Hip bend (trunk–thigh proxy)' },
   // Knee safe ranges are OVERRIDDEN per motion profile — see getAngleSafeRanges()
   leftKnee:      { safe: [0, 30], label: 'L. Knee Bend' },
   rightKnee:     { safe: [0, 30], label: 'R. Knee Bend' },
@@ -840,8 +844,9 @@ function AngleRow({ angleKey, value, lowConf, motionProfile }: { angleKey: strin
   const ranges = getAngleSafeRanges(motionProfile);
   const info = ranges[angleKey];
   if (!info) return null;
-  const risk = lowConf ? 'safe' : getAngleRisk(angleKey, value, motionProfile);
-  const color = lowConf ? '#94a3b8' : angleColor(risk);
+  const reviewOnly = /Wrist|LowerArm|hipFlexion|neckVertical|neckRelativeSigned/.test(angleKey);
+  const risk = lowConf || reviewOnly ? 'safe' : getAngleRisk(angleKey, value, motionProfile);
+  const color = lowConf || reviewOnly ? '#64748b' : angleColor(risk);
   const [lo, hi] = info.safe;
   const maxRange = Math.max(Math.abs(lo), Math.abs(hi)) * 2.5;
   const pct = Math.min(100, (Math.abs(value) / maxRange) * 100);
@@ -850,7 +855,7 @@ function AngleRow({ angleKey, value, lowConf, motionProfile }: { angleKey: strin
       <div className="flex items-center justify-between text-xs">
         <span className="font-medium">{info.label}</span>
         <div className="flex items-center gap-2">
-          <span className="text-muted-foreground text-[10px]">Screening band: {lo}° to {hi}°</span>
+          <span className="text-muted-foreground text-[10px]">{reviewOnly ? 'Review manually' : `Screening band: ${lo}° to ${hi}°`}</span>
           <span className="font-bold" style={{ color }}>{value.toFixed(1)}°</span>
           {lowConf ? (
             <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-300">
@@ -896,15 +901,15 @@ function AngleSection({ session, motionProfile }: { session: SessionRecord; moti
           Peak-Posture Frame Angles
         </CardTitle>
         <p className="text-xs text-muted-foreground">
-          Joint angles at the {frameLabel} — the evidence that justifies the headline score.
-          Red values are outside the screening band; confirm exposure and task context before interpreting risk.
+          Joint angles at the {frameLabel} — estimates from peak RULA, not necessarily peak REBA.
+          Red values are outside a screening band, not a diagnosis. Wrist bend does not establish deviation or twist.
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
         {hasPeak && (
           <div className="space-y-3">
             {Object.entries(session.peakAngles!).map(([key, value]) => (
-              <AngleRow key={key} angleKey={key} value={value} motionProfile={motionProfile} />
+              <AngleRow key={key} angleKey={key} value={value} motionProfile={motionProfile} lowConf={session.provisional || session.trackingQuality==='poor'} />
             ))}
           </div>
         )}
@@ -1003,7 +1008,7 @@ export default function SessionReport() {
   });
 
   // Body regions
-  const bodyRegions = session.bodyRegions?.length ? session.bodyRegions : buildBodyRegions(session.snapshots);
+  const bodyRegions = session.bodyRegions?.length ? session.bodyRegions : buildBodyRegions(session.snapshots, session.taskProfile);
   const regionData = bodyRegions.map(r => ({ name: r.region, score: r.score, fill: riskColor(r.riskLevel) }));
 
   // Recommendations
@@ -1015,11 +1020,14 @@ export default function SessionReport() {
   // Summary verdict
   const isHighRisk = session.peakRisk === 'high' || session.peakRisk === 'very-high';
   const isMedRisk = session.peakRisk === 'medium';
-  const summaryText = isHighRisk
-    ? "This assessment found serious ergonomic risks that require immediate attention. The worker's posture during this task puts them at significant risk of a musculoskeletal injury — the kind that can cause chronic pain, lost work time, or a workers' compensation claim. The scores below are not just numbers; they represent real injury risk that can be reduced with the right changes."
+  const provisional = session.provisional === true || session.trackingQuality === 'poor' || (session.trackingCoveragePct !== undefined && session.trackingCoveragePct < 80);
+  const summaryText = provisional
+    ? "Incomplete assessment: scores describe accepted samples only. Unobserved portions may contain additional risk. Review the source and repeat analysis before drawing conclusions."
+    : isHighRisk
+    ? "High screening scores were observed in accepted samples. Verify posture, exposure and worksheet inputs before selecting controls."
     : isMedRisk
-    ? "This assessment found moderate ergonomic risks. The worker's posture is not immediately dangerous, but continued exposure without changes will likely lead to discomfort or injury over time. The recommendations below outline practical steps to reduce this risk."
-    : "This assessment found low ergonomic risk. The worker's posture during this task is generally acceptable. Minor improvements may still be beneficial for long-term comfort, but no urgent action is required.";
+    ? "Moderate screening scores were observed. Verify task exposure and posture measurements before selecting changes."
+    : "Low screening scores were observed in accepted samples. This does not establish task safety.";
 
   const openActions = actions.filter(a => a.status === 'open' || a.status === 'in-progress');
   const doneActions = actions.filter(a => a.status === 'completed' || a.status === 'verified');
@@ -1138,7 +1146,8 @@ export default function SessionReport() {
         );
       })()}
 
-      {/* Plain-English Summary */}
+      {session.trackingDiagnostics && <div className="text-xs border rounded-lg p-3 text-muted-foreground">Sample diagnostics: {session.trackingDiagnostics.attempts} attempted; {session.trackingDiagnostics.detected} detected; {session.trackingDiagnostics.lowVisibility} low visibility; {session.trackingDiagnostics.rejected} rejected; {session.trackingDiagnostics.inferenceErrors} processing errors. {session.trackingDiagnostics.lastInvalid && `Last rejection: ${session.trackingDiagnostics.lastInvalid}`}</div>}
+       {/* Plain-English Summary */}
       <Card className={`border-l-4 ${isHighRisk ? 'border-l-red-500 bg-red-50/40' : isMedRisk ? 'border-l-amber-500 bg-amber-50/40' : 'border-l-green-500 bg-green-50/40'}`}>
         <CardContent className="p-5">
           <div className="flex items-start gap-3">
@@ -1147,9 +1156,10 @@ export default function SessionReport() {
             </div>
             <div className="flex-1">
               <h2 className="font-bold text-foreground mb-1">
-                {isHighRisk ? 'Action Required — High Ergonomic Risk Detected' : isMedRisk ? 'Moderate Risk — Changes Recommended' : 'Low Risk — Acceptable Posture'}
+                {provisional ? 'Provisional assessment — insufficient coverage' : isHighRisk ? 'High observed screening risk' : isMedRisk ? 'Moderate Risk — Changes Recommended' : 'Low observed screening risk'}
               </h2>
               <p className="text-sm text-foreground/80 leading-relaxed">{summaryText}</p>
+              <p className="text-xs mt-2 text-muted-foreground">Automated screening estimates only. Verify wrist plane/twist, support, load, repetition and worksheet inputs manually. {session.taskProfile.seatedSupport ? 'Seated support confirmed by assessor.' : 'Seated support not confirmed.'}</p>
               <div className="flex flex-wrap gap-3 mt-3 text-xs text-muted-foreground">
                 <span>⏱ Duration: <strong className="text-foreground">{session.duration}s</strong></span>
                 <span>📊 Frames: <strong className="text-foreground">{session.snapshots.length}</strong></span>
@@ -1169,55 +1179,13 @@ export default function SessionReport() {
           <span className="text-xs font-normal text-muted-foreground ml-1">Click "What does this score mean?" on any card to learn more</span>
         </h2>
 
-        {/* Sustained Peak Summary Row */}
-        {(session.sustainedPeakRula != null || session.sustainedPeakReba != null) && (
-          <div className="mb-4 flex flex-wrap gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
-            <div className="flex items-center gap-1.5 text-sm">
-              <TrendingUp className="w-4 h-4 text-slate-500" />
-              <span className="font-semibold text-slate-700">Sustained Peak</span>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button className="text-muted-foreground hover:text-foreground">
-                    <HelpCircle className="w-3.5 h-3.5" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="top" className="max-w-xs">
-                  <p className="text-xs">The highest score maintained for at least 3 consecutive frames. Unlike the absolute peak (which may be a single-frame tracking artifact), the sustained peak represents a genuine posture held long enough to cause injury. Use this value for intervention planning.</p>
-                </TooltipContent>
-              </Tooltip>
-            </div>
-            <div className="flex gap-4 ml-1">
-              {session.sustainedPeakRula != null && (
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs text-muted-foreground">RULA</span>
-                  <span className="text-lg font-black leading-none" style={{ color: riskColor(session.sustainedPeakRula >= 7 ? 'very-high' : session.sustainedPeakRula >= 5 ? 'high' : session.sustainedPeakRula >= 3 ? 'medium' : 'low') }}>
-                    {session.sustainedPeakRula}
-                  </span>
-                  <span className="text-xs text-muted-foreground">/7</span>
-                  {session.sustainedPeakRula < peakRula && (
-                    <span className="text-[10px] px-1.5 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-full">
-                      {peakRula - session.sustainedPeakRula} below abs. peak
-                    </span>
-                  )}
-                </div>
-              )}
-              {session.sustainedPeakReba != null && (
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs text-muted-foreground">REBA</span>
-                  <span className="text-lg font-black leading-none" style={{ color: riskColor(session.sustainedPeakReba >= 11 ? 'very-high' : session.sustainedPeakReba >= 8 ? 'high' : session.sustainedPeakReba >= 4 ? 'medium' : session.sustainedPeakReba >= 2 ? 'low' : 'negligible') }}>
-                    {session.sustainedPeakReba}
-                  </span>
-                  <span className="text-xs text-muted-foreground">/15</span>
-                  {session.sustainedPeakReba < peakReba && (
-                    <span className="text-[10px] px-1.5 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-full">
-                      {peakReba - session.sustainedPeakReba} below abs. peak
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
+        {/* Sustained peak: missing data must not become zero. */}
+        <div className="mb-4 flex flex-wrap gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
+          <span className="font-semibold text-sm text-slate-700">Sustained peak (3 consecutive samples)</span>
+          <span className="text-sm">RULA: <strong>{session.sustainedPeakRula != null && session.sustainedPeakRula > 0 ? session.sustainedPeakRula : 'N/A'}</strong></span>
+          <span className="text-sm">REBA: <strong>{session.sustainedPeakReba != null && session.sustainedPeakReba > 0 ? session.sustainedPeakReba : 'N/A'}</strong></span>
+          <span className="text-xs text-muted-foreground">N/A means insufficient consecutive accepted samples; not a duration or injury prediction.</span>
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <ScoreCard type="rula" score={peakRula} riskLevel={rulaRisk} isPeak />
@@ -1231,11 +1199,11 @@ export default function SessionReport() {
       {/* Video Replay */}
       <VideoReplay session={session} />
 
-      {/* Body Region Risk Map */}
+      {/* Body-region posture indicators */}
       {regionData.length > 0 && (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm flex items-center gap-2"><Shield className="w-4 h-4 text-sky-500" />Body Region Risk Map</CardTitle>
+            <CardTitle className="text-sm flex items-center gap-2"><Shield className="w-4 h-4 text-sky-500" />Body-region posture indicators</CardTitle>
             <p className="text-xs text-muted-foreground">Which parts of the body are under the most stress? Red bars indicate areas that need attention.</p>
           </CardHeader>
           <CardContent>
@@ -1272,7 +1240,7 @@ export default function SessionReport() {
                 <YAxis domain={[0, 'auto']} tick={{ fontSize: 10 }} unit="°" />
                 <ReTooltip contentStyle={{ fontSize: 12 }} formatter={(v: number, name: string) => [`${v}°`, name]} />
                 {/* Safe-range reference lines */}
-                <ReferenceLine y={20} stroke="#f59e0b" strokeDasharray="4 2" label={{ value: 'Neck safe limit', fontSize: 9, fill: '#f59e0b', position: 'insideTopRight' }} />
+                <ReferenceLine y={20} stroke="#f59e0b" strokeDasharray="4 2" label={{ value: 'Neck screening threshold', fontSize: 9, fill: '#f59e0b', position: 'insideTopRight' }} />
                 <ReferenceLine y={45} stroke="#ef4444" strokeDasharray="4 2" label={{ value: 'Shoulder risk', fontSize: 9, fill: '#ef4444', position: 'insideTopRight' }} />
                 <Line type="monotone" dataKey="Neck" stroke="#06b6d4" strokeWidth={1.5} dot={false} />
                 <Line type="monotone" dataKey="Trunk" stroke="#8b5cf6" strokeWidth={1.5} dot={false} />

@@ -406,6 +406,7 @@ export default function VideoUpload() {
         thumbnailDataUrl: thumbnailDataUrlRef.current,
         peakThumbnailVerified: !!thumbnailDataUrlRef.current,
         attemptedSamples: lastSampleBucketRef.current + 1,
+        trackingDiagnostics: {...diagnosticRef.current},
         motionProfileKey: motionProfileKeyRef.current,
       },
     );
@@ -416,7 +417,7 @@ export default function VideoUpload() {
     (record as any).videoUrl = undefined;
 
     const d = diagnosticRef.current;
-    if (record.trackingQuality === 'poor') toast.warning('Incomplete analysis', { description: `Accepted ${snapshots.length}/${lastSampleBucketRef.current + 1} scheduled samples. No pose: ${d.attempts - d.detected - d.inferenceErrors}; low visibility: ${d.lowVisibility}; rejected: ${d.rejected}; processing errors: ${d.inferenceErrors}. ${d.lastInvalid || d.lastError}`, duration: 12000 });
+    if (record.trackingQuality === 'poor') toast.warning('Incomplete analysis', { description: `Accepted ${snapshots.length}/${lastSampleBucketRef.current + 1} scheduled samples. No pose: ${Math.max(0,d.attempts - d.detected - d.inferenceErrors)}; low visibility: ${d.lowVisibility}; rejected: ${d.rejected}; processing errors: ${d.inferenceErrors}. ${d.lastInvalid || d.lastError}`, duration: 12000 });
     addSession(record);
     setResultId(record.id);
     setAnalysisState('done');

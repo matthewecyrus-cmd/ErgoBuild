@@ -289,7 +289,7 @@ export async function exportComparisonPdf(sessions: SessionRecord[]): Promise<vo
     const clampedFrames = s.clampedFrames ?? 0;
     const totalFrames = s.snapshots.length;
     const clampedPct = totalFrames > 0 ? Math.round((clampedFrames / totalFrames) * 100) : 0;
-    doc.text(`Tracking: ${tqSessLabel} (${clampedPct}% clamped)`, MARGIN + 51, y + 5);
+    doc.text(`Tracking: ${tqSessLabel}; ${s.trackingCoveragePct ?? 'unknown'}% coverage${s.provisional || tqSess==='poor' ? ' - PROVISIONAL' : ''}`, MARGIN + 51, y + 5);
     y += 14;
 
     // Score cards — 2×2 grid
@@ -300,8 +300,8 @@ export async function exportComparisonPdf(sessions: SessionRecord[]): Promise<vo
 
     const peakRula = s.peakRula ?? Math.round(s.avgRula);
     const peakReba = s.peakReba ?? Math.round(s.avgReba);
-    const sustainedRula = (s as any).sustainedPeakRula ?? peakRula;
-    const sustainedReba = (s as any).sustainedPeakReba ?? peakReba;
+    const sustainedRula = s.sustainedPeakRula && s.sustainedPeakRula>0 ? s.sustainedPeakRula : null;
+    const sustainedReba = s.sustainedPeakReba && s.sustainedPeakReba>0 ? s.sustainedPeakReba : null;
     const nioshNA = s.snapshots[0]?.niosh.notApplicable ?? (s.avgNiosh === 0 && s.taskProfile?.loadWeight === 0);
     const rsiNA = s.avgRsi === 0 && (s.taskProfile?.repRate ?? 0) < 2;
 
@@ -361,8 +361,7 @@ export async function exportComparisonPdf(sessions: SessionRecord[]): Promise<vo
           doc.text('Sustained (>=3 fr.):', cx + 7, y + 27.5);
           setFont(7, 'bold');
           setColor(susr, susg, susb);
-          doc.text(String(sc.sustained), cx + 44, y + 27.5);
-        }
+          doc.text(String(sc.sustained), cx+44,y+27.5); } else if(sc.label==='RULA' || sc.label==='REBA') { setFont(6); setColor(100,116,139); doc.text('Sustained: N/A',cx+7,y+27.5); }
 
         const barX = cx + 7;
         const barY = y + cardH - 2;
@@ -476,15 +475,15 @@ export async function exportComparisonPdf(sessions: SessionRecord[]): Promise<vo
   // RULA bars (blue) + REBA bars (coral)
   const rulaPoints: [number, number][] = [];
   const rebaPoints: [number, number][] = [];
-  const rulaSustPoints: [number, number][] = [];
-  const rebaSustPoints: [number, number][] = [];
+  const rulaSustPoints: ([number, number] | null)[] = [];
+  const rebaSustPoints: ([number, number] | null)[] = [];
 
   sorted.forEach((s, i) => {
     const cx = CHART_X + i * barGroupW + barGroupW / 2;
     const peakRula = s.peakRula ?? Math.round(s.avgRula);
     const peakReba = s.peakReba ?? Math.round(s.avgReba);
-    const sustRula = (s as any).sustainedPeakRula ?? peakRula;
-    const sustReba = (s as any).sustainedPeakReba ?? peakReba;
+    const sustRula = s.sustainedPeakRula && s.sustainedPeakRula>0 ? s.sustainedPeakRula : null;
+    const sustReba = s.sustainedPeakReba && s.sustainedPeakReba>0 ? s.sustainedPeakReba : null;
 
     // RULA bar (navy blue)
     const rulaBarX = cx - barW - 1;
@@ -506,8 +505,8 @@ export async function exportComparisonPdf(sessions: SessionRecord[]): Promise<vo
 
     rulaPoints.push([cx - barW / 2 - 0.5, rulaTop]);
     rebaPoints.push([cx + barW / 2 + 0.5, rebaTop]);
-    rulaSustPoints.push([cx - barW / 2 - 0.5, yScale(sustRula)]);
-    rebaSustPoints.push([cx + barW / 2 + 0.5, yScale(sustReba)]);
+    rulaSustPoints.push(sustRula == null ? null : [cx-barW/2-0.5,yScale(sustRula)]);
+    rebaSustPoints.push(sustReba == null ? null : [cx+barW/2+0.5,yScale(sustReba)]);
   });
 
   // Draw trend lines (peak — solid)
@@ -524,13 +523,14 @@ export async function exportComparisonPdf(sessions: SessionRecord[]): Promise<vo
   }
 
   // Draw sustained lines (dashed — approximate with short segments)
-  const drawDashed = (points: [number, number][], r: number, g: number, b: number) => {
+  const drawDashed = (points: ([number, number] | null)[], r: number, g: number, b: number) => {
     if (points.length < 2) return;
     setDraw(r, g, b);
     doc.setLineWidth(0.4);
     for (let i = 1; i < points.length; i++) {
-      const [x1, y1] = points[i - 1];
-      const [x2, y2] = points[i];
+      const a=points[i-1], b=points[i];
+      if (!a || !b) continue;
+      const [x1,y1]=a, [x2,y2]=b;
       const dx = x2 - x1; const dy = y2 - y1;
       const dist = Math.sqrt(dx * dx + dy * dy);
       const dashLen = 2; const gapLen = 1.5;
@@ -611,8 +611,8 @@ export async function exportComparisonPdf(sessions: SessionRecord[]): Promise<vo
 
     const peakRula = s.peakRula ?? Math.round(s.avgRula);
     const peakReba = s.peakReba ?? Math.round(s.avgReba);
-    const sustRula = (s as any).sustainedPeakRula ?? peakRula;
-    const sustReba = (s as any).sustainedPeakReba ?? peakReba;
+    const sustRula = s.sustainedPeakRula && s.sustainedPeakRula>0 ? s.sustainedPeakRula : null;
+    const sustReba = s.sustainedPeakReba && s.sustainedPeakReba>0 ? s.sustainedPeakReba : null;
     const [rr, rg, rb] = riskRgb(normalizeRisk(s.peakRisk));
     const taskShort = s.taskName.length > 26 ? s.taskName.slice(0, 24) + '…' : s.taskName;
 
@@ -629,10 +629,10 @@ export async function exportComparisonPdf(sessions: SessionRecord[]): Promise<vo
     doc.text(String(peakReba), tColX[4] + 1, y + 5);
     setColor(rr, rg, rb);
     doc.text(riskLabel(normalizeRisk(s.peakRisk)), tColX[5] + 1, y + 5);
-    setColor(...riskRgb(scoreRulaRisk(sustRula)));
-    doc.text(String(sustRula), tColX[6] + 1, y + 5);
-    setColor(...riskRgb(scoreRebaRisk(sustReba)));
-    doc.text(String(sustReba), tColX[7] + 1, y + 5);
+    setColor(...(sustRula==null ? [100,116,139] as [number,number,number] : riskRgb(scoreRulaRisk(sustRula))));
+    doc.text(sustRula==null ? 'N/A' : String(sustRula), tColX[6] + 1, y + 5);
+    setColor(...(sustReba==null ? [100,116,139] as [number,number,number] : riskRgb(scoreRebaRisk(sustReba))));
+    doc.text(sustReba==null ? 'N/A' : String(sustReba), tColX[7] + 1, y + 5);
 
     y += 7;
   });

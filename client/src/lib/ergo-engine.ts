@@ -510,6 +510,7 @@ export function extractAngles(lm: Landmarks, isWorld: boolean = false): { angles
   const ear=mid(lm[MP.LEFT_EAR],lm[MP.RIGHT_EAR]);
   const head=sub(ear,shoulders);
   if (isWorld) {
+    p.neckVertical=p.nf;
     const forwardZ=lm[MP.NOSE].z-ear.z;
     if (Math.abs(forwardZ)>0.02 && mag(torso)>0.05 && mag(head)>0.03) {
       const f=Math.sign(forwardZ);
@@ -1048,6 +1049,7 @@ export interface SessionRecord {
   peakThumbnailVerified?: boolean;
   analysisVersion?: 'field-qa-v3';
   provisional?: boolean;
+  trackingDiagnostics?: {attempts:number; detected:number; lowVisibility:number; rejected:number; inferenceErrors:number; lastInvalid:string; lastError:string};
 }
 
 // ─── BODY REGION RISK BUILDER ────────────────────────────────────────────────
@@ -1170,7 +1172,7 @@ export function summarizeSession(
   task: TaskProfile,
   durationSec: number,
   source: SessionSource = 'camera',
-  meta?: { assessor?: string; department?: string; location?: string; notes?: string; thumbnailDataUrl?: string; motionProfileKey?: MotionProfileKey; attemptedSamples?: number; peakThumbnailVerified?: boolean },
+  meta?: { assessor?: string; department?: string; location?: string; notes?: string; thumbnailDataUrl?: string; motionProfileKey?: MotionProfileKey; attemptedSamples?: number; peakThumbnailVerified?: boolean; trackingDiagnostics?: SessionRecord['trackingDiagnostics'] },
 ): SessionRecord {
   // Outlier filtering: remove snapshots where REBA is a statistical outlier
   // (>2.5 std deviations from median) — these are tracking artifact frames from fast motion
@@ -1321,6 +1323,7 @@ export function summarizeSession(
       rightUpperArm: Math.round((snapshots[peakRulaFrame]?.angles.rightUpperArm ?? 0) * 10) / 10,
       leftLowerArm: Math.round(snapshots[peakRulaFrame].angles.leftLowerArm*10)/10,
       rightLowerArm: Math.round(snapshots[peakRulaFrame].angles.rightLowerArm*10)/10,
+      ...(snapshots[peakRulaFrame].angles._p2s?.neckVertical !== undefined ? {neckVertical: Math.round(snapshots[peakRulaFrame].angles._p2s!.neckVertical!*10)/10} : {}),
       ...(snapshots[peakRulaFrame].angles._p2s?.neckRelativeSigned !== undefined ? {neckRelativeSigned: Math.round(snapshots[peakRulaFrame].angles._p2s!.neckRelativeSigned!*10)/10} : {}),
       leftWrist:     Math.round((snapshots[peakRulaFrame]?.angles.leftWrist     ?? 0) * 10) / 10,
       rightWrist:    Math.round((snapshots[peakRulaFrame]?.angles.rightWrist    ?? 0) * 10) / 10,
@@ -1336,6 +1339,7 @@ export function summarizeSession(
     trackingQuality,
     kneeConvention: 'flexion-v1', attemptedSamples, trackingCoveragePct,
     analysisVersion: 'field-qa-v3', provisional: trackingQuality === 'poor' || trackingCoveragePct < 80,
+    trackingDiagnostics: meta?.trackingDiagnostics,
     peakThumbnailVerified: meta?.peakThumbnailVerified,
   };
 }
