@@ -26,7 +26,8 @@ import {
 import {candidateRula,candidateReba,type WorksheetContext} from './worksheet-adapter';
 import {calculateLift,type LiftDraft} from './rnle';
 import {revisedStrainIndex,type RevisedStrainInputs,type ObservedPosture} from './worksheet-scoring';
-import {headPitch,poseEvidence,validManual,type FrameEvidence,type JointEvidence,type ManualAngles} from './joint-evidence';
+import {measureSegments,type SegmentAngles,type Estimate} from './segment-kinematics';
+import {poseEvidence,validManual,type FrameEvidence,type JointEvidence,type ManualAngles} from './joint-evidence';
 
 // ─── MediaPipe landmark indices (BlazePose 33-point model) ───────────────────
 export const MP = {
@@ -95,6 +96,8 @@ export interface ErgoSnapshot {
   landmarks?: Landmark[];
   sampleIndex?: number;
   jointEvidence?: JointEvidence;
+  /** Unrounded segment geometry; independent of manual scoring overrides. */
+  segmentAngles?: SegmentAngles;
 }
 
 export interface BodyAngles {
@@ -286,9 +289,9 @@ export function inferMotionProfile(taskName: string): MotionProfileKey {
 export const ANATOMICAL_LIMITS: Record<Exclude<keyof BodyAngles, '_p2s'>, { min: number; max: number }> = {
   neckFlexion:           { min: 0,   max: 80  },
   neckLateral:           { min: 0,   max: 45  },
-  trunkFlexion:          { min: 0,   max: 90  },
-  trunkLateral:          { min: 0,   max: 45  },
-  trunkRotation:         { min: 0,   max: 45  },
+  trunkFlexion:          { min: 0,   max: 180 },
+  trunkLateral:          { min: 0,   max: 90  },
+  trunkRotation:         { min: 0,   max: 180 },
   leftUpperArm:          { min: 0,   max: 180 },
   rightUpperArm:         { min: 0,   max: 180 },
   leftLowerArm:          { min: 0,   max: 150 },
@@ -583,7 +586,7 @@ export function extractAngles(lm: Landmarks, isWorld: boolean = false): { angles
 /** Same-side scoring, leaving the historical direct calculator callable. */
 function sideAngles(p:P2SAngles,side:'left'|'right'):P2SAngles{
   const left=side==='left';
-  return {...p,ua:Math.abs(left?p.joints.lShoulder:p.joints.rShoulder),la:Math.abs(left?p.joints.lElbow:p.joints.rElbow),wr:Math.abs(left?p.joints.lWrist:p.joints.rWrist),armAbducted:!!(left?p.leftAbducted:p.rightAbducted),laCross:!!(left?p.leftCross:p.rightCross)};
+  return {...p,upperSigned:left?p.leftUpperSigned:p.rightUpperSigned,ua:Math.abs(left?p.joints.lShoulder:p.joints.rShoulder),la:Math.abs(left?p.joints.lElbow:p.joints.rElbow),wr:Math.abs(left?p.joints.lWrist:p.joints.rWrist),armAbducted:!!(left?p.leftAbducted:p.rightAbducted),laCross:!!(left?p.leftCross:p.rightCross)};
 }
 /** Sensitivity to selected unresolved inputs, not statistical or complete bounds.
  * Assessor-confirmed static posture overrides are not varied.
@@ -595,7 +598,7 @@ export function conditionalScoreRange(p:P2SAngles,task:TaskProfile,q:JointEviden
     const wrist=q[side==='left'?'leftWrist':'rightWrist'];
     const wrists=m?.wrist!==undefined?[m.wrist]:wrist?.source==='manual'?[a.wr]:[0,10,30,a.wr];
     const necks=m?.neck!==undefined?[m.neck]:q.neckFlexion?.source==='manual'?[a.neckRelativeSigned??a.nf]:[-25,0,15,30,a.neckRelativeSigned??a.nf];
-    const upper=m?.upper!==undefined?[m.upper]:q[side==='left'?'leftUpperArm':'rightUpperArm']?.review?[-30,0,30,70,110,a.ua]:[a.ua];
+    const upper=m?.upper!==undefined?[m.upper]:q[side==='left'?'leftUpperArm':'rightUpperArm']?.review?[-30,0,30,70,110,a.upperSigned??a.ua]:[a.upperSigned??a.ua];
     const lower=m?.elbow!==undefined?[m.elbow]:q[side==='left'?'leftLowerArm':'rightLowerArm']?.review?[30,80,a.la]:[a.la];
     const options=(v:boolean|undefined)=>v===undefined?[false,true]:[v];
     let rmin=7,rmax=1,bmin=15,bmax=1;
@@ -773,18 +776,46 @@ export function computeSnapshot(
   if (smoothedLandmarks.length < 33 || smoothedLandmarks.some(l => !l || ![l.x, l.y, l.z].every(Number.isFinite))) return null;
   const { angles: rawAngles, avgConfidence } = extractAngles(smoothedLandmarks, isWorld);
   const quality=evidence ? poseEvidence(evidence.image ?? smoothedLandmarks,isWorld) : undefined;
+  const segments=evidence&&isWorld?measureSegments(smoothedLandmarks):undefined;
   if(evidence && quality && rawAngles._p2s){
     const p=rawAngles._p2s;
-    const pitch=isWorld ? headPitch(smoothedLandmarks) : undefined;
-    if(pitch){
-      p.headPitchVertical=pitch.vertical;
-      p.headPitchRelative=pitch.relative;
-      // Facial axis and neck translation are different observables. Use the
-      // facial estimate as a candidate; never call it calibrated cervical ROM.
-      p.neckRelativeSigned=pitch.relative; p.nf=Math.abs(pitch.relative);
-      rawAngles.neckFlexion=p.nf;
-    }
-    quality.neckFlexion={source:pitch?'pose':'unavailable',visibility:pitch?.visibility,review:true,reason:pitch?'Uncalibrated facial-axis pitch proxy; verify cervical angle':'Facial geometry unavailable; shoulder-ear estimate only'};
+    const mark=(key:string,estimate:Estimate|undefined)=>{
+      const previous=quality[key];
+      const v=estimate?Math.min(estimate.visibility,previous?.visibility??1):previous?.visibility;
+      quality[key]=estimate?{source:'pose',visibility:v,review:estimate.review||!!previous?.review||(v??0)<.65,reason:estimate.reason}:{source:'unavailable',visibility:v,review:true,reason:'Segment geometry unavailable; legacy magnitude is an unverified fallback'};
+    };
+    const set=(key:keyof BodyAngles,estimate:Estimate|undefined,apply:(d:number)=>void)=>{
+      mark(key,estimate);if(estimate)apply(estimate.degrees);
+    };
+    set('trunkFlexion',segments?.trunkPitch,d=>{p.trunkPitchSigned=d;p.tf=rawAngles.trunkFlexion=Math.abs(d);});
+    set('trunkLateral',segments?.trunkSide,d=>{p.ts=rawAngles.trunkLateral=Math.abs(d);});
+    set('trunkRotation',segments?.trunkTwist,d=>{p.trunkRot=rawAngles.trunkRotation=Math.abs(d);});
+    set('neckFlexion',segments?.headPitch,d=>{p.headPitchRelative=d;p.neckRelativeSigned=d;p.nf=rawAngles.neckFlexion=Math.abs(d);});
+    if(segments?.headPitchVertical)p.headPitchVertical=segments.headPitchVertical.degrees;
+    if(!segments?.headPitch)delete p.neckRelativeSigned; // no unverified direction from nose depth
+    set('neckLateral',segments?.headSide,d=>{p.ns=rawAngles.neckLateral=Math.abs(d);});
+    mark('headTwist',segments?.headTwist);
+    if(segments?.headTwist)p.headTwistSigned=segments.headTwist.degrees;
+    const mapSide=(side:'left'|'right')=>{
+      const left=side==='left',upper=left?'leftUpperArm':'rightUpperArm',elbow=left?'leftLowerArm':'rightLowerArm',knee=left?'leftKnee':'rightKnee',ab=left?'leftShoulderAbduction':'rightShoulderAbduction';
+      set(upper,segments?.[left?'leftUpper':'rightUpper'],d=>{rawAngles[upper]=Math.abs(d);if(left){p.leftUpperSigned=d;p.joints.lShoulder=d;}else{p.rightUpperSigned=d;p.joints.rShoulder=d;}});
+      // Pure coronal reach has no well-defined sagittal projection; keep a
+      // reviewable elevation fallback rather than silently calling it neutral.
+      if(!segments?.[left?'leftUpper':'rightUpper']&&segments?.[left?'leftElevation':'rightElevation']){
+        const d=segments[left?'leftElevation':'rightElevation']!.degrees;
+        rawAngles[upper]=d;if(left)p.joints.lShoulder=d;else p.joints.rShoulder=d;
+      }
+      set(elbow,segments?.[left?'leftElbow':'rightElbow'],d=>{rawAngles[elbow]=d;if(left)p.joints.lElbow=d;else p.joints.rElbow=d;});
+      set(knee,segments?.[left?'leftKnee':'rightKnee'],d=>{rawAngles[knee]=d;if(left)p.joints.lKnee=d;else p.joints.rKnee=d;});
+      set(ab,segments?.[left?'leftAbduction':'rightAbduction'],d=>{rawAngles[ab]=Math.abs(d);if(left)p.leftAbducted=d>20;else p.rightAbducted=d>20;});
+      const crossed=segments?.[left?'leftCross':'rightCross'];
+      if(left){p.leftCross=crossed??false;rawAngles.leftForearmCross=crossed?16:0;}else{p.rightCross=crossed??false;rawAngles.rightForearmCross=crossed?16:0;}
+    };
+    mapSide('left');mapSide('right');
+    p.kneeFlex=Math.max(rawAngles.leftKnee,rawAngles.rightKnee);
+    // Ankle heights alone cannot determine load distribution or support.
+    quality.legSupport={source:'unavailable',review:true,reason:'Weight distribution and support require assessor confirmation'};
+    quality.hipFlexion={source:'pose',review:true,reason:'Trunk-thigh geometry is not isolated hip-joint flexion'};
     for(const side of ['left','right'] as const){
       const key=side==='left'?'leftWrist':'rightWrist';
       const hand=evidence.hands?.[side];
@@ -801,6 +832,7 @@ export function computeSnapshot(
         rawAngles[key]=value;
         const joint=({leftWrist:'lWrist',rightWrist:'rWrist',leftLowerArm:'lElbow',rightLowerArm:'rElbow',leftUpperArm:'lShoulder',rightUpperArm:'rShoulder'} as const)[key];
         p.joints[joint]=key.includes('Wrist')?-value:value;
+        if(key==='leftUpperArm')p.leftUpperSigned=value;if(key==='rightUpperArm')p.rightUpperSigned=value;
         quality[key]={source:'manual',review:key.includes('Wrist'),reason:key.includes('Wrist')?'Assessor-confirmed bend; deviation/twist still unverified':'Assessor-confirmed static angle'};
       }
     }
@@ -812,17 +844,6 @@ export function computeSnapshot(
     // Unverified worksheet modifiers are explored in a conditional range.
     p.independentSides=true;
     p.shoulderRaised=false;
-    const left=smoothedLandmarks[11],right=smoothedLandmarks[12];
-    const up=sub({x:(left.x+right.x)/2,y:(left.y+right.y)/2,z:(left.z+right.z)/2},{x:(smoothedLandmarks[23].x+smoothedLandmarks[24].x)/2,y:(smoothedLandmarks[23].y+smoothedLandmarks[24].y)/2,z:(smoothedLandmarks[23].z+smoothedLandmarks[24].z)/2});
-    const sideAxis=norm(projectOntoPlane(sub(right,left),up));
-    for(const side of ['left','right'] as const){
-      const i=side==='left'?11:12;
-      const upper=norm(sub(smoothedLandmarks[i+2],smoothedLandmarks[i]));
-      const abduction=Math.asin(Math.min(1,Math.abs(dot(upper,sideAxis))))*180/Math.PI;
-      const crossBody=dot(sub(smoothedLandmarks[i+4],smoothedLandmarks[i]),sideAxis)*(side==='left'?1:-1)>.15;
-      if(side==='left'){p.leftAbducted=abduction>20;p.leftCross=crossBody;rawAngles.leftShoulderAbduction=abduction;}
-      else {p.rightAbducted=abduction>20;p.rightCross=crossBody;rawAngles.rightShoulderAbduction=abduction;}
-    }
   }
   if (!Number.isFinite(avgConfidence) || avgConfidence < 0.3) return null; // not enough body visible
 
@@ -848,7 +869,7 @@ export function computeSnapshot(
   return {
     timestamp: Date.now(),
     rula, reba, niosh, rsi,
-    angles, overallRisk, overallScore, jointEvidence:quality,
+    angles, overallRisk, overallScore, jointEvidence:quality,segmentAngles:segments,
   };
 }
 
@@ -991,7 +1012,7 @@ export interface SessionRecord {
   trackingCoveragePct?: number;
   /** True only when the thumbnail was captured synchronously with peak RULA. */
   peakThumbnailVerified?: boolean;
-  analysisVersion?: 'field-qa-v3'|'field-qa-v4'|'field-qa-v5'|'field-qa-v6';
+  analysisVersion?: 'field-qa-v3'|'field-qa-v4'|'field-qa-v5'|'field-qa-v6'|'field-qa-v7';
   /** Conditional peak sensitivity to selected unresolved inputs, not statistical bounds. */
   scoreReview?: {rula:[number,number];reba:[number,number];reviewSamples:number;handMatches:{left:number;right:number};sampleCount:number};
   provisional?: boolean;
@@ -1273,6 +1294,10 @@ export function summarizeSession(
       rightUpperArm: Math.round((snapshots[peakRulaFrame]?.angles.rightUpperArm ?? 0) * 10) / 10,
       leftLowerArm: Math.round(snapshots[peakRulaFrame].angles.leftLowerArm*10)/10,
       rightLowerArm: Math.round(snapshots[peakRulaFrame].angles.rightLowerArm*10)/10,
+      ...(snapshots[peakRulaFrame].angles._p2s?.trunkPitchSigned!==undefined?{trunkPitchSigned:snapshots[peakRulaFrame].angles._p2s!.trunkPitchSigned!}:{}),
+      ...(snapshots[peakRulaFrame].angles._p2s?.leftUpperSigned!==undefined?{leftUpperSigned:snapshots[peakRulaFrame].angles._p2s!.leftUpperSigned!}:{}),
+      ...(snapshots[peakRulaFrame].angles._p2s?.rightUpperSigned!==undefined?{rightUpperSigned:snapshots[peakRulaFrame].angles._p2s!.rightUpperSigned!}:{}),
+      ...(snapshots[peakRulaFrame].angles._p2s?.headTwistSigned!==undefined?{headTwistSigned:snapshots[peakRulaFrame].angles._p2s!.headTwistSigned!}:{}),
       ...(snapshots[peakRulaFrame].angles._p2s?.headPitchVertical !== undefined ? {headPitchVertical:Math.round(snapshots[peakRulaFrame].angles._p2s!.headPitchVertical!*10)/10,headPitchRelative:Math.round(snapshots[peakRulaFrame].angles._p2s!.headPitchRelative!*10)/10}:{}),
       ...(snapshots[peakRulaFrame].angles._p2s?.neckVertical !== undefined ? {neckVertical: Math.round(snapshots[peakRulaFrame].angles._p2s!.neckVertical!*10)/10} : {}),
       ...(snapshots[peakRulaFrame].angles._p2s?.neckRelativeSigned !== undefined ? {neckRelativeSigned: Math.round(snapshots[peakRulaFrame].angles._p2s!.neckRelativeSigned!*10)/10} : {}),
@@ -1289,7 +1314,7 @@ export function summarizeSession(
     motionProfileKey,
     trackingQuality,
     kneeConvention: 'flexion-v1', attemptedSamples, trackingCoveragePct,
-    analysisVersion: 'field-qa-v6', scoreReview, provisional: true,
+    analysisVersion: snapshots.some(s=>s.segmentAngles)?'field-qa-v7':'field-qa-v6', scoreReview, provisional: true,
     trackingDiagnostics: meta?.trackingDiagnostics,
     peakThumbnailVerified: meta?.peakThumbnailVerified,
   };
