@@ -13,7 +13,10 @@ function upright(): Landmarks {
   return lm;
 }
 const task = { ...DEFAULT_TASK_PROFILE, loadWeight: 10, verticalOrigin: 75, verticalDestination: 100 };
-const ni = (patch: Partial<typeof task>) => calcNIOSH({ ...task, ...patch }, .95);
+const ni = (patch: Partial<typeof task>) => {
+ const t={...task,...patch};
+ return calcNIOSH({...t,rnle:{applicability:'confirmed',significantControl:true,loadKg:t.loadWeight,origin:{horizontalCm:t.horizontalDistance,verticalCm:t.verticalOrigin,asymmetryDeg:t.asymmetryAngle},destination:{horizontalCm:25,verticalCm:t.verticalDestination,asymmetryDeg:0},frequency:t.repRate,coupling:t.coupling,periods:[{workMinutes:t.duration==='short'?45:t.duration==='moderate'?90:180}],standardRestConfirmed:true}},.95);
+};
 
 describe('Audit remediation: geometry and report consistency', () => {
   it('uses knee flexion 0 for straight legs under every profile', () => {
@@ -125,7 +128,7 @@ describe('Audit remediation: geometry and report consistency', () => {
 
 describe('RNLE 2021 manual: Tables 5 and 7, boundary checks', () => {
   it('uses all six frequency columns and the 75 cm boundary', () => {
-    expect(ni({ repRate: 13, verticalOrigin: 50 }).components.FM).toBe(0);
+    expect(ni({ repRate: 13, verticalOrigin: 50 }).components.originFM).toBe(0);
     expect(ni({ repRate: 13, verticalOrigin: 75 }).components.FM).toBe(.34);
     expect(ni({ repRate: 11, duration: 'moderate', verticalOrigin: 50 }).components.FM).toBe(0);
     expect(ni({ repRate: 11, duration: 'moderate' }).components.FM).toBe(.23);
@@ -134,7 +137,7 @@ describe('RNLE 2021 manual: Tables 5 and 7, boundary checks', () => {
     expect(ni({ repRate: 5.5 }).components.FM).toBeCloseTo(.775, 5);
   });
   it('uses the correct coupling and distance multipliers', () => {
-    expect(ni({ coupling: 'fair', verticalOrigin: 50 }).components.CM).toBe(.95);
+    expect(ni({ coupling: 'fair', verticalOrigin: 50 }).components.originCM).toBe(.95);
     expect(ni({ coupling: 'fair', verticalOrigin: 75 }).components.CM).toBe(1);
     expect(ni({ verticalDestination: 85 }).components.DM).toBe(1);
     expect(ni({ asymmetryAngle: -30 }).components.AM).toBeCloseTo(.904, 5);
