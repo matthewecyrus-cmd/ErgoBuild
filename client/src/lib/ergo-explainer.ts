@@ -136,17 +136,15 @@ export const METHOD_EXPLANATIONS: Record<string, MethodExplanation> = {
     purpose: "Developed by the National Institute for Occupational Safety and Health (NIOSH), this equation calculates the maximum safe weight for a specific lifting task. It is the gold standard for evaluating manual material handling.",
   },
   RSI: {
-    name: "Repetitive Strain Index",
+    name: "Revised Strain Index (2017)",
     acronym: "RSI",
-    measures: "The cumulative stress on muscles and tendons from doing the same motion over and over",
-    scale: "Scored 0–100+. Lower is safer. Scores above 20 indicate meaningful repetitive strain risk.",
+    measures: "Distal upper-extremity exposure using independently assessed effort intensity, frequency, duration, wrist posture and daily hours.",
+    scale: "Unbounded index; the proposed threshold is 10. Not a percentage.",
     thresholds: [
-      { max: 10, label: "0–10 · Low Strain", meaning: "The repetition rate and force are within comfortable limits." },
-      { max: 20, label: "11–20 · Moderate Strain", meaning: "Repetitive motions are accumulating. Breaks and job rotation are recommended." },
-      { max: 40, label: "21–40 · High Strain", meaning: "The worker is at real risk of repetitive strain injuries like tendinitis or carpal tunnel syndrome." },
-      { max: 9999, label: "40+ · Very High Strain", meaning: "Serious cumulative trauma risk. Engineering controls — such as tool changes or task redesign — are needed immediately." },
+      { max: 10, label: "At or below threshold", meaning: "Does not establish safety." },
+      { max: Infinity, label: "Above threshold", meaning: "Investigate exposure and controls." },
     ],
-    purpose: "The RSI captures what RULA and REBA miss: the damage that builds up over time from doing the same motion hundreds of times per shift, even if each individual motion looks fine.",
+    purpose: "Evaluate hand-intensive work using measured or assessor-confirmed exposure inputs."
   },
 };
 
@@ -254,7 +252,7 @@ export function generatePlainSummary(
   if (rulaScore >= 5) concerns.push(`Upper body stress (RULA ${rulaScore.toFixed(1)}/7): The worker's arms, shoulders, or neck are in positions that cause strain.`);
   if (rebaScore >= 8) concerns.push(`Whole-body risk (REBA ${rebaScore.toFixed(1)}/15): Multiple body parts are under significant load simultaneously.`);
   if (nioshLI > 1) concerns.push(`Lifting load (NIOSH LI ${nioshLI.toFixed(1)}): The weight being handled exceeds safe limits for this task setup.`);
-  if (rsiScore > 20) concerns.push(`Repetitive strain (RSI ${rsiScore.toFixed(0)}): The task is performed so frequently that cumulative damage is building up.`);
+  if (rsiScore > 10) concerns.push(`RSI ${rsiScore.toFixed(2)}: above proposed threshold; investigate independently assessed exposure.`);
 
   if (concerns.length === 0) {
     concerns.push("No significant risk factors detected in this session.");
