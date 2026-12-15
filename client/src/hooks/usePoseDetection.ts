@@ -10,6 +10,7 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
 import type { Landmarks, ErgoSnapshot } from '@/lib/ergo-engine';
 import { EMAFilter, computeSnapshot, DEFAULT_TASK_PROFILE, resetAngleState, normalizeMediaPipeWorld } from '@/lib/ergo-engine';
+import {SegmentCalibration} from '@/lib/skeletal-calibration';
 import type { TaskProfile } from '@/lib/ergo-engine';
 
 // MediaPipe assets — served LOCALLY from the app bundle (no internet).
@@ -40,6 +41,7 @@ export interface PoseDetectionControls {
   startCamera: () => Promise<void>;
   stopCamera: () => void;
   setTaskProfile: (profile: TaskProfile) => void;
+  resetCalibration: () => void;
 }
 
 export function usePoseDetection(
@@ -58,7 +60,8 @@ export function usePoseDetection(
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
   const emaFilterRef = useRef(new EMAFilter(0.25));
-  const emaWorldFilterRef = useRef(new EMAFilter(0.25));
+  const calibrationRef=useRef(new SegmentCalibration());
+  const lastWorldTimeRef=useRef<number|undefined>(undefined);
   const taskProfileRef = useRef<TaskProfile>(DEFAULT_TASK_PROFILE);
   const fpsCounterRef = useRef({ frames: 0, lastTime: performance.now() });
   const runningRef = useRef(false);
@@ -147,10 +150,16 @@ export function usePoseDetection(
       // Image landmarks drive the overlay (normalised [0,1]); smooth them for
       // stable rendering. World landmarks drive the validated scoring engine.
       const smoothed = emaFilterRef.current.smooth(raw);
-      const smoothedWorld = hasWorld ? normalizeMediaPipeWorld(emaWorldFilterRef.current.smooth(world)) : smoothed;
-
-      // Compute ergonomic snapshot from WORLD landmarks (validated path).
-      const snap = computeSnapshot(smoothedWorld, taskProfileRef.current, undefined, hasWorld,{image:smoothed});
+      // Raw world geometry drives scoring. EMA is overlay-only; smoothing joint
+      // coordinates before angle calculation can suppress transient peaks.
+      let snap:ErgoSnapshot|null=null;
+      if(hasWorld){
+        if(lastWorldTimeRef.current!==undefined&&now-lastWorldTimeRef.current>2000)calibrationRef.current.reset();
+        lastWorldTimeRef.current=now;
+        const metric=normalizeMediaPipeWorld(world);
+        const skeletal=calibrationRef.current.observe(metric,now,raw);
+        snap=computeSnapshot(metric,taskProfileRef.current,undefined,true,{image:raw,skeletal});
+      }
 
       setLandmarks(smoothed);
       setWorldLandmarks(world);
@@ -167,7 +176,7 @@ export function usePoseDetection(
       drawSkeleton(canvas, video, smoothed, snap);
     } else {
       setSnapshot(null); setAvgConfidence(0);
-      emaFilterRef.current.reset(); emaWorldFilterRef.current.reset();
+      emaFilterRef.current.reset();
       setStatus('no-person');
       // Clear canvas
       const ctx = canvas.getContext('2d');
@@ -196,7 +205,7 @@ export function usePoseDetection(
         await video.play();
       }
       emaFilterRef.current.reset();
-      emaWorldFilterRef.current.reset();
+      calibrationRef.current.reset(); lastWorldTimeRef.current=undefined;
       lastVideoTimeRef.current = -1;
       resetAngleState(); // clear hold-last-valid state from any previous session
       runningRef.current = true;
@@ -218,12 +227,13 @@ export function usePoseDetection(
     const video = videoRef.current;
     if (video) { video.srcObject = null; }
     emaFilterRef.current.reset();
-    emaWorldFilterRef.current.reset();
+    calibrationRef.current.reset(); lastWorldTimeRef.current=undefined;
     setStatus('idle');
     setLandmarks(null);
     setSnapshot(null);
   }, [videoRef]);
 
+  const resetCalibration=useCallback(()=>{calibrationRef.current.reset();lastWorldTimeRef.current=undefined;setSnapshot(null);},[]);
   const setTaskProfile = useCallback((profile: TaskProfile) => {
     taskProfileRef.current = profile;
   }, []);
@@ -239,7 +249,7 @@ export function usePoseDetection(
 
   return [
     { status, error, landmarks, worldLandmarks, snapshot, fps, avgConfidence },
-    { startCamera, stopCamera, setTaskProfile },
+    { startCamera, stopCamera, setTaskProfile, resetCalibration },
   ];
 }
 
