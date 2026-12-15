@@ -119,3 +119,35 @@ export function skeletalReviewReason(q:SkeletalQuality,key:string):string|undefi
  if(!bad.length)return;
  return 'Segment-length QA: '+bad.map(k=>k+' '+q.edges[k].status).join(', ')+'. Model-derived reference, not anatomical calibration.';
 }
+
+/** Analytic two-link inverse-kinematics diagnostic. Fix measured root and tip,
+ * enforce both reference lengths, choose the nearest feasible middle joint.
+ * With noisy or occluded input there is no uniquely correct bend plane; refuse
+ * ambiguous, infeasible or excessive-displacement fits. No scoring use.
+ */
+export function fitObservedLimbs(p:Point[],q:SkeletalQuality){
+ const points=p.map(x=>({...x})),applied:Edge[]=[];
+ const chains=[['leftUpper','leftForearm'],['rightUpper','rightForearm'],['leftThigh','leftShank'],['rightThigh','rightShank']] as const;
+ const plus=(a:V,b:V):V=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z});
+ const minus=(a:V,b:V):V=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
+ const mul=(a:V,k:number):V=>({x:a.x*k,y:a.y*k,z:a.z*k});
+ const dot=(a:V,b:V)=>a.x*b.x+a.y*b.y+a.z*b.z;
+ const mag=(a:V)=>Math.hypot(a.x,a.y,a.z);
+ for(const [first,second] of chains){
+  const a=q.edges[first],b=q.edges[second];
+  if(![a,b].every(x=>(x.status==='consistent'||x.status==='review')&&x.reference!==undefined&&x.relativeDeviation!==undefined&&x.relativeDeviation<=.30))continue;
+  const [root,middle]=EDGES[first],tip=EDGES[second][1];
+  const v=minus(p[tip],p[root]),d=mag(v),l1=a.reference!,l2=b.reference!;
+  if(d<.03||d>l1+l2+1e-8||d<Math.abs(l1-l2)-1e-8)continue;
+  const u=mul(v,1/d);
+  const axial=(l1*l1-l2*l2+d*d)/(2*d),radius=Math.sqrt(Math.max(0,l1*l1-axial*axial));
+  const center=plus(p[root],mul(u,axial));
+  const relative=minus(p[middle],center),radial=minus(relative,mul(u,dot(relative,u))),r=mag(radial);
+  if(radius>.002&&r<.01)continue;
+  const fitted=radius<=.002?center:plus(center,mul(radial,radius/r));
+  if(distance(fitted,p[middle])>QUALITY_CONFIG.maxDisplacement)continue;
+  if(Math.abs(distance(fitted,p[root])-l1)>1e-5||Math.abs(distance(fitted,p[tip])-l2)>1e-5)continue;
+  points[middle]={...p[middle],...fitted};applied.push(first,second);
+ }
+ return {points,applied,maximumDisplacement:Math.max(0,...points.map((x,i)=>distance(x,p[i])))};
+}
