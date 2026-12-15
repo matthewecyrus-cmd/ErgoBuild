@@ -12,3 +12,6 @@ export function peakEvidence(s:SessionRecord){
    return [{method:method.toUpperCase(),index,score:score.score,side:score.selectedSide??'not specified',range:score.reviewRange,components:score.components,evidence:frame.jointEvidence??{},timestamp:frame.timestamp,angles:frame.angles}];
  });
 }
+
+/** Historical RSI was a different, normalized index; do not present it as 2017 RSI. */
+export function hasRevisedRsi(s:SessionRecord):boolean{return s.analysisVersion==='field-qa-v5'&&Number.isFinite(s.avgRsi)&&s.snapshots.some(x=>!x.rsi.notApplicable&&typeof x.rsi.components.IM==='number');}
