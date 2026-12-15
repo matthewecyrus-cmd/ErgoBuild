@@ -51,6 +51,10 @@ export interface P2SAngles {
   };
   isWorld: boolean;
   neckRelativeSigned?: number;
+  /** v7 signed segment projections, distinct from legacy magnitude. */
+  trunkPitchSigned?:number;
+  leftUpperSigned?:number;rightUpperSigned?:number;upperSigned?:number;
+  headTwistSigned?:number;
   neckVertical?: number;
   headPitchVertical?: number;
   headPitchRelative?: number;
