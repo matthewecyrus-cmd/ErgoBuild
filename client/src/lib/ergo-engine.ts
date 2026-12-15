@@ -816,6 +816,9 @@ export function computeSnapshot(
     // Ankle heights alone cannot determine load distribution or support.
     quality.legSupport={source:'unavailable',review:true,reason:'Weight distribution and support require assessor confirmation'};
     quality.hipFlexion={source:'pose',review:true,reason:'Trunk-thigh geometry is not isolated hip-joint flexion'};
+    // Preserve the old unsigned display only as a candidate; support and axial rotation are not verified.
+    quality.leftForearmCross={source:segments?.leftCross===undefined?'unavailable':'pose',review:true,reason:'Forearm crossing/outside-body estimate; confirm worksheet modifier'};
+    quality.rightForearmCross={source:segments?.rightCross===undefined?'unavailable':'pose',review:true,reason:'Forearm crossing/outside-body estimate; confirm worksheet modifier'};
     for(const side of ['left','right'] as const){
       const key=side==='left'?'leftWrist':'rightWrist';
       const hand=evidence.hands?.[side];
@@ -829,7 +832,7 @@ export function computeSnapshot(
       if(!validManual(key,value))continue;
       if(key==='neckRelativeSigned'){p.neckRelativeSigned=value;p.nf=Math.abs(value);rawAngles.neckFlexion=p.nf;quality.neckFlexion={source:'manual',review:false,reason:'Assessor-confirmed static cervical angle'};}
       else if(key==='leftWrist'||key==='rightWrist'||key==='leftLowerArm'||key==='rightLowerArm'||key==='leftUpperArm'||key==='rightUpperArm'){
-        rawAngles[key]=value;
+        rawAngles[key]=Math.abs(value);
         const joint=({leftWrist:'lWrist',rightWrist:'rWrist',leftLowerArm:'lElbow',rightLowerArm:'rElbow',leftUpperArm:'lShoulder',rightUpperArm:'rShoulder'} as const)[key];
         p.joints[joint]=key.includes('Wrist')?-value:value;
         if(key==='leftUpperArm')p.leftUpperSigned=value;if(key==='rightUpperArm')p.rightUpperSigned=value;
@@ -1055,7 +1058,7 @@ export function buildBodyRegions(snapshots: ErgoSnapshot[], task?: TaskProfile):
   ];
   // Heuristic posture indicators: omit context-inappropriate bars, not actual angles.
   const needsReview=(key:string)=>snapshots.some(s=>s.jointEvidence?.[key]?.review);
-  return regions.filter(r => !(r.region==='L. Wrist' && needsReview('leftWrist')) && !(r.region==='R. Wrist' && needsReview('rightWrist')) && !(r.region==='Neck' && needsReview('neckFlexion')) && !(r.region==='L. Shoulder' && needsReview('leftUpperArm')) && !(r.region==='R. Shoulder' && needsReview('rightUpperArm')) && !(r.region==='Knees' && (needsReview('leftKnee')||needsReview('rightKnee'))) && !(r.region==='Hips' && needsReview('hipFlexion')) && !(r.region.endsWith('Back') && needsReview('trunkFlexion')) && !(task?.seatedSupport && (r.region === 'Knees' || r.region === 'Hips')) && !(task && task.loadWeight === 0 && task.repRate <= 1 && r.region.endsWith('Elbow'))).sort((a,b) => b.score-a.score);
+  return regions.filter(r => !(r.region==='L. Wrist' && needsReview('leftWrist')) && !(r.region==='R. Wrist' && needsReview('rightWrist')) && !(r.region==='Neck' && needsReview('neckFlexion')) && !(r.region==='L. Shoulder' && (needsReview('leftUpperArm')||needsReview('leftShoulderAbduction'))) && !(r.region==='R. Shoulder' && (needsReview('rightUpperArm')||needsReview('rightShoulderAbduction'))) && !(r.region==='Knees' && (needsReview('leftKnee')||needsReview('rightKnee'))) && !(r.region==='Hips' && needsReview('hipFlexion')) && !(r.region.endsWith('Back') && (needsReview('trunkFlexion')||needsReview('trunkLateral')||needsReview('trunkRotation'))) && !(task?.seatedSupport && (r.region === 'Knees' || r.region === 'Hips')) && !(task && task.loadWeight === 0 && task.repRate <= 1 && r.region.endsWith('Elbow'))).sort((a,b) => b.score-a.score);
 }
 
 // ─── AI RECOMMENDATIONS GENERATOR ────────────────────────────────────────────
@@ -1298,7 +1301,8 @@ export function summarizeSession(
       ...(snapshots[peakRulaFrame].angles._p2s?.leftUpperSigned!==undefined?{leftUpperSigned:snapshots[peakRulaFrame].angles._p2s!.leftUpperSigned!}:{}),
       ...(snapshots[peakRulaFrame].angles._p2s?.rightUpperSigned!==undefined?{rightUpperSigned:snapshots[peakRulaFrame].angles._p2s!.rightUpperSigned!}:{}),
       ...(snapshots[peakRulaFrame].angles._p2s?.headTwistSigned!==undefined?{headTwistSigned:snapshots[peakRulaFrame].angles._p2s!.headTwistSigned!}:{}),
-      ...(snapshots[peakRulaFrame].angles._p2s?.headPitchVertical !== undefined ? {headPitchVertical:Math.round(snapshots[peakRulaFrame].angles._p2s!.headPitchVertical!*10)/10,headPitchRelative:Math.round(snapshots[peakRulaFrame].angles._p2s!.headPitchRelative!*10)/10}:{}),
+      ...(snapshots[peakRulaFrame].angles._p2s?.headPitchVertical !== undefined ? {headPitchVertical:Math.round(snapshots[peakRulaFrame].angles._p2s!.headPitchVertical!*10)/10}:{}),
+      ...(snapshots[peakRulaFrame].angles._p2s?.headPitchRelative !== undefined ? {headPitchRelative:Math.round(snapshots[peakRulaFrame].angles._p2s!.headPitchRelative!*10)/10}:{}),
       ...(snapshots[peakRulaFrame].angles._p2s?.neckVertical !== undefined ? {neckVertical: Math.round(snapshots[peakRulaFrame].angles._p2s!.neckVertical!*10)/10} : {}),
       ...(snapshots[peakRulaFrame].angles._p2s?.neckRelativeSigned !== undefined ? {neckRelativeSigned: Math.round(snapshots[peakRulaFrame].angles._p2s!.neckRelativeSigned!*10)/10} : {}),
       leftWrist:     Math.round((snapshots[peakRulaFrame]?.angles.leftWrist     ?? 0) * 10) / 10,
