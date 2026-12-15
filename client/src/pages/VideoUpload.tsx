@@ -338,7 +338,7 @@ export default function VideoUpload() {
     setResultId(null);
     setErrorMsg(null);
     setLiveScores(null);
-    const resetSupport={...taskProfileRef.current,seatedSupport:false,staticManualAngles:undefined,worksheet:undefined,rsiInputs:undefined,rnle:undefined}; taskProfileRef.current=resetSupport; setTaskProfile(resetSupport); setManualStatic(false);
+    const resetSupport={...taskProfileRef.current,seatedSupport:false,cameraRollDeg:0,staticManualAngles:undefined,worksheet:undefined,rsiInputs:undefined,rnle:undefined}; taskProfileRef.current=resetSupport; setTaskProfile(resetSupport); setManualStatic(false);
     setProtocolAcknowledged(false); // require re-acknowledgement for each new video
   }, [videoUrl, setTaskProfile, analysisState]);
 
@@ -419,7 +419,7 @@ export default function VideoUpload() {
     }
 
     const record = summarizeSession(
-      snapshots, analysisTaskRef.current, Math.round(Math.min(video.duration || 0, (lastSampleBucketRef.current + 1) / 3)),
+      snapshots, analysisTaskRef.current, Math.round(Math.min(video.duration || 0, (lastSampleBucketRef.current + 1) / (analysisTaskRef.current.videoSampleRate??3))),
       'video-upload' as SessionSource,
       {
         assessor: assessor || undefined,
@@ -429,6 +429,8 @@ export default function VideoUpload() {
         thumbnailDataUrl: thumbnailDataUrlRef.current,
         peakThumbnailVerified: !!thumbnailDataUrlRef.current,
         attemptedSamples: lastSampleBucketRef.current + 1,
+        sampleRate:analysisTaskRef.current.videoSampleRate??3,
+        exposureDurationSec:Math.min(video.duration,(lastSampleBucketRef.current+1)/(analysisTaskRef.current.videoSampleRate??3)),
         trackingDiagnostics: {...diagnosticRef.current},
         motionProfileKey: motionProfileKeyRef.current,
       },
@@ -495,11 +497,12 @@ export default function VideoUpload() {
 
   const analyzeFrames = useCallback(async (video: HTMLVideoElement, canvas: HTMLCanvasElement, runId: number) => {
     const ctx = canvas.getContext('2d');
-    const count = sampleCount(video.duration);
+    const rate=analysisTaskRef.current.videoSampleRate??3;
+    const count = sampleCount(video.duration,rate);
     if (!ctx || !count) throw new Error('Video has no decodable duration or drawing context.');
     const active = () => isRunningRef.current && runIdRef.current === runId;
     for (let i = 0; i < count && active(); i++) {
-      const time = sampleTime(i, video.duration);
+      const time = sampleTime(i, video.duration,rate);
       lastSampleBucketRef.current = i;
       const d = diagnosticRef.current;
       d.attempts++;
@@ -518,7 +521,7 @@ export default function VideoUpload() {
         // World landmarks are required for quantitative scoring. Do not treat
         // normalized image depth as metric 3-D data.
         if (!worldRaw?.length) { d.rejected++; d.lastInvalid = 'world landmarks unavailable'; continue; }
-        const world = normalizeMediaPipeWorld(worldRaw);
+        const world = normalizeMediaPipeWorld(worldRaw,analysisTaskRef.current.cameraRollDeg??0);
         const skeletal=calibrationRef.current.observe(world,time*1000,raw);
         let hands:Partial<Record<Side,HandMeasurement>>={};
         if(handLandmarkerRef.current){
@@ -934,6 +937,7 @@ export default function VideoUpload() {
                 </div>
                 <p className="text-xs text-muted-foreground">Hand model: {handStatus==='ready'?'loaded locally':handStatus==='unavailable'?'unavailable — wrist review required':'loads when analysis starts'}. Pose coverage does not guarantee reliable wrist or head angles.</p>
                 <details className="border rounded-md p-2 text-xs"><summary className="cursor-pointer font-medium">Optional manual angle overrides — static clips only</summary><label className="flex gap-2 items-center mt-2"><input type="checkbox" checked={manualStatic} onChange={e=>{setManualStatic(e.target.checked);if(!e.target.checked)updateProfile({staticManualAngles:undefined});}} /> I confirm this is a single unchanging posture; entered values apply to every sampled frame.</label>{manualStatic&&<div className="grid grid-cols-2 gap-2 mt-2">{([['leftWrist','L wrist bend'],['rightWrist','R wrist bend'],['neckRelativeSigned','Neck (+flex/-ext)'],['leftLowerArm','L elbow flexion'],['rightLowerArm','R elbow flexion'],['leftUpperArm','L upper arm (+flex/-ext)'],['rightUpperArm','R upper arm (+flex/-ext)']] as [keyof ManualAngles,string][]).map(([key,label])=><label key={key}>{label}<Input type="number" step="0.1" value={taskProfile.staticManualAngles?.[key]??''} placeholder="Auto" onChange={e=>{const next={...taskProfileRef.current.staticManualAngles};const n=Number(e.target.value);if(e.target.value==='')delete next[key];else if(validManual(key,n))next[key]=n;else return;updateProfile({staticManualAngles:next});}} /></label>)}</div>}<p className="mt-2 text-muted-foreground">Blank means automatic. Use independently measured angles only. Overrides do not confirm wrist deviation, twist, support or exposure.</p></details>
+                <details className="border rounded-md p-2 text-xs" open><summary className="font-medium cursor-pointer">Analysis quality</summary><div className="grid grid-cols-2 gap-2 mt-2"><label>Sampling frequency<select className="w-full border rounded p-1 mt-1" value={taskProfile.videoSampleRate??3} onChange={e=>updateProfile({videoSampleRate:Number(e.target.value) as 3|6|10})}><option value={3}>3 Hz · Standard</option><option value={6}>6 Hz · Moving tasks</option><option value={10}>10 Hz · Fast tasks</option></select></label><label>Measured camera roll (°)<Input type="number" min={-45} max={45} step="0.1" value={taskProfile.cameraRollDeg??0} onChange={e=>updateProfile({cameraRollDeg:Math.max(-45,Math.min(45,Number(e.target.value)||0))})}/></label></div><p className="text-muted-foreground mt-2">Use a level camera; positive roll means a true vertical line leans right at the top. Higher sampling takes more processing and storage. Brief movements can still be missed.</p></details>
                 <RnleInputs profile={taskProfile} onChange={updateProfile}/>
                 <WorksheetInputs profile={taskProfile} onChange={updateProfile} allowStatic={manualStatic}/>
               </fieldset>
