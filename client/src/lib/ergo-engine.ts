@@ -26,6 +26,7 @@ import {
 import {candidateRula,candidateReba,type WorksheetContext} from './worksheet-adapter';
 import {calculateLift,type LiftDraft} from './rnle';
 import {revisedStrainIndex,type RevisedStrainInputs,type ObservedPosture} from './worksheet-scoring';
+import {skeletalReviewReason,projectStableLimbs,type SkeletalQuality,type Edge,type CalibrationProfile} from './skeletal-calibration';
 import {measureSegments,type SegmentAngles,type Estimate} from './segment-kinematics';
 import {poseEvidence,validManual,type FrameEvidence,type JointEvidence,type ManualAngles} from './joint-evidence';
 
@@ -100,6 +101,7 @@ export interface ErgoSnapshot {
   segmentAngles?: SegmentAngles;
   /** Retained in the saved record for method peak frames only, for local QA. */
   geometryLandmarks?: Landmark[];
+  skeletalQuality?: {phase:SkeletalQuality['phase'];flagged:Edge[];severe:Edge[];references?:CalibrationProfile;edges?:SkeletalQuality['edges'];projection?:{applied:Edge[];maximumDisplacement:number}};
 }
 
 export interface BodyAngles {
@@ -841,6 +843,15 @@ export function computeSnapshot(
         quality[key]={source:'manual',review:key.includes('Wrist'),reason:key.includes('Wrist')?'Assessor-confirmed bend; deviation/twist still unverified':'Assessor-confirmed static angle'};
       }
     }
+    // Length consistency is a separate diagnostic. Do not replace raw angles
+    // or erase demanding postures on a length anomaly; mark dependent evidence.
+    if(evidence.skeletal){
+      for(const [key,q] of Object.entries(quality)){
+        if(q.source==='manual')continue;
+        const reason=skeletalReviewReason(evidence.skeletal,key);
+        if(reason)quality[key]={...q,review:true,reason:q.reason+'; '+reason};
+      }
+    }
     p.wr=Math.max(rawAngles.leftWrist,rawAngles.rightWrist);
     p.ua=Math.max(rawAngles.leftUpperArm,rawAngles.rightUpperArm);
     p.la=(rawAngles.leftLowerArm+rawAngles.rightLowerArm)/2;
@@ -871,11 +882,14 @@ export function computeSnapshot(
   // RSI posture and exertion are independently assessor-supplied; CV visibility is not an RSI input.
   const { overallRisk, overallScore } = aggregateRisk([rula, reba, niosh, rsi]);
 
+  const q=evidence?.skeletal;
+  const projection=q?projectStableLimbs(smoothedLandmarks,q):undefined;
   return {
     timestamp: Date.now(),
     rula, reba, niosh, rsi,
     angles, overallRisk, overallScore, jointEvidence:quality,segmentAngles:segments,
     geometryLandmarks:segments?smoothedLandmarks.map(l=>({...l,visibility:l.visibility??0})):undefined,
+    skeletalQuality:q?{phase:q.phase,flagged:q.flagged,severe:q.severe,references:q.references,edges:q.edges,projection:projection?{applied:projection.applied,maximumDisplacement:projection.maximumDisplacement}:undefined}:undefined,
   };
 }
 
@@ -1018,9 +1032,10 @@ export interface SessionRecord {
   trackingCoveragePct?: number;
   /** True only when the thumbnail was captured synchronously with peak RULA. */
   peakThumbnailVerified?: boolean;
-  analysisVersion?: 'field-qa-v3'|'field-qa-v4'|'field-qa-v5'|'field-qa-v6'|'field-qa-v7';
+  analysisVersion?: 'field-qa-v3'|'field-qa-v4'|'field-qa-v5'|'field-qa-v6'|'field-qa-v7'|'field-qa-v8';
   /** Conditional peak sensitivity to selected unresolved inputs, not statistical bounds. */
   scoreReview?: {rula:[number,number];reba:[number,number];reviewSamples:number;handMatches:{left:number;right:number};sampleCount:number};
+  skeletalSummary?: {samples:number;ready:number;flagged:number;severe:number;references:CalibrationProfile;byEdge:Partial<Record<Edge,number>>};
   provisional?: boolean;
   trackingDiagnostics?: {attempts:number; detected:number; lowVisibility:number; rejected:number; inferenceErrors:number; lastInvalid:string; lastError:string};
 }
@@ -1246,12 +1261,14 @@ export function summarizeSession(
   const maxBound=(method:'rula'|'reba',i:0|1)=>snapshots.reduce((m,s)=>Math.max(m,s[method].reviewRange?.[i]??s[method].score),0);
   const scoreReview=reviewed.length ? {rula:[maxBound('rula',0),maxBound('rula',1)] as [number,number],reba:[maxBound('reba',0),maxBound('reba',1)] as [number,number],reviewSamples:reviewed.filter(s=>Object.values(s.jointEvidence??{}).some(q=>q.review)).length,handMatches:{left:reviewed.filter(s=>s.jointEvidence?.leftWrist?.source==='hand').length,right:reviewed.filter(s=>s.jointEvidence?.rightWrist?.source==='hand').length},sampleCount:reviewed.length} : undefined;
 
+  const calibrated=snapshots.filter(s=>s.skeletalQuality);
+  const skeletalSummary:SessionRecord['skeletalSummary']=calibrated.length?{samples:calibrated.length,ready:calibrated.filter(s=>s.skeletalQuality?.phase==='ready').length,flagged:calibrated.filter(s=>s.skeletalQuality!.flagged.length>0).length,severe:calibrated.filter(s=>s.skeletalQuality!.severe.length>0).length,references:calibrated[calibrated.length-1].skeletalQuality?.references??{},byEdge:calibrated.reduce<Partial<Record<Edge,number>>>((acc,s)=>{for(const k of s.skeletalQuality!.flagged)acc[k]=(acc[k]??0)+1;return acc;},{})}:undefined;
   return {
     id: `ERG-${Date.now().toString(36).toUpperCase()}`,
     taskName: task.taskName,
     date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
     duration: durationSec,
-    snapshots:snapshots.map((s,i)=>i===peakRulaFrame||i===peakRebaFrame?s:{...s,geometryLandmarks:undefined}),
+    snapshots:snapshots.map((s,i)=>i===peakRulaFrame||i===peakRebaFrame?s:{...s,geometryLandmarks:undefined,skeletalQuality:s.skeletalQuality?{phase:s.skeletalQuality.phase,flagged:s.skeletalQuality.flagged,severe:s.skeletalQuality.severe}:undefined}),
     avgRula: Math.round(avg(s => s.rula.score) * 10) / 10,
     avgReba: Math.round(avg(s => s.reba.score) * 10) / 10,
     avgNiosh: calcNIOSH(task,1).score,
@@ -1321,7 +1338,7 @@ export function summarizeSession(
     motionProfileKey,
     trackingQuality,
     kneeConvention: 'flexion-v1', attemptedSamples, trackingCoveragePct,
-    analysisVersion: snapshots.some(s=>s.segmentAngles)?'field-qa-v7':'field-qa-v6', scoreReview, provisional: true,
+    analysisVersion: calibrated.length?'field-qa-v8':snapshots.some(s=>s.segmentAngles)?'field-qa-v7':'field-qa-v6', scoreReview, skeletalSummary, provisional: true,
     trackingDiagnostics: meta?.trackingDiagnostics,
     peakThumbnailVerified: meta?.peakThumbnailVerified,
   };
