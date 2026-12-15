@@ -17,6 +17,7 @@ import { Slider } from '@/components/ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { useSession, SessionContext } from '@/contexts/SessionContext';
+import { SegmentCalibration } from '@/lib/skeletal-calibration';
 import { computeSnapshot, riskLabel, summarizeSession, extractAngles, resetAngleState, normalizeMediaPipeWorld, validateAngles, MOTION_PROFILES, inferMotionProfile } from '@/lib/ergo-engine';
 import type { TaskProfile, ErgoSnapshot, SessionSource, SessionRecord, BodyAngles, MotionProfileKey } from '@/lib/ergo-engine';
 import { saveVideo } from '@/lib/video-store';
@@ -278,6 +279,7 @@ export default function VideoUpload() {
   const latestLandmarksRef = useRef<any[] | null>(null);
   const latestSegColorsRef = useRef<SegColors | null>(null);
   const snapshotsRef = useRef<ErgoSnapshot[]>([]);
+  const calibrationRef=useRef(new SegmentCalibration());
   const diagnosticRef = useRef({ attempts: 0, detected: 0, lowVisibility: 0, rejected: 0, inferenceErrors: 0, lastInvalid: '', lastError: '' });
   const thumbnailDataUrlRef = useRef<string | undefined>(undefined);
   // Capture the peak RULA image during the exact sampled frame.
@@ -517,6 +519,7 @@ export default function VideoUpload() {
         // normalized image depth as metric 3-D data.
         if (!worldRaw?.length) { d.rejected++; d.lastInvalid = 'world landmarks unavailable'; continue; }
         const world = normalizeMediaPipeWorld(worldRaw);
+        const skeletal=calibrationRef.current.observe(world,time*1000,raw);
         let hands:Partial<Record<Side,HandMeasurement>>={};
         if(handLandmarkerRef.current){
           try {
@@ -524,7 +527,7 @@ export default function VideoUpload() {
             hands=matchHands(handResult,raw,worldRaw,video.videoWidth,video.videoHeight);
           } catch(error){console.warn('Hand inference failed for sample',i,error);}
         }
-        const snap = computeSnapshot(world, analysisTaskRef.current, MOTION_PROFILES[motionProfileKeyRef.current], true,{hands,image:raw,manual:analysisTaskRef.current.staticManualAngles});
+        const snap = computeSnapshot(world, analysisTaskRef.current, MOTION_PROFILES[motionProfileKeyRef.current], true,{hands,image:raw,skeletal,manual:analysisTaskRef.current.staticManualAngles});
         const sized = sizeCanvasToVideoRect();
         if (sized) {
           ctx.setTransform(sized.dpr, 0, 0, sized.dpr, 0, 0);
@@ -577,6 +580,7 @@ export default function VideoUpload() {
     setProgress(0);
     setFramesAnalyzed(0);
     snapshotsRef.current = [];
+    calibrationRef.current.reset();
      diagnosticRef.current = { attempts: 0, detected: 0, lowVisibility: 0, rejected: 0, inferenceErrors: 0, lastInvalid: '', lastError: '' };
     peakThumbScoreRef.current = -1;
     lastSampleBucketRef.current = -1;
