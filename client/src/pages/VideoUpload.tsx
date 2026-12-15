@@ -6,6 +6,7 @@ import {
   Settings2, ChevronRight, X, FileVideo, ChevronDown, ChevronUp,
   Pause, Square, StopCircle, ShieldAlert, Eye, Ruler, User
 } from 'lucide-react';
+import { RnleInputs } from '@/components/RnleInputs';
 import { WorksheetInputs } from '@/components/WorksheetInputs';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -335,7 +336,7 @@ export default function VideoUpload() {
     setResultId(null);
     setErrorMsg(null);
     setLiveScores(null);
-    const resetSupport={...taskProfileRef.current,seatedSupport:false,staticManualAngles:undefined,worksheet:undefined,rsiInputs:undefined}; taskProfileRef.current=resetSupport; setTaskProfile(resetSupport); setManualStatic(false);
+    const resetSupport={...taskProfileRef.current,seatedSupport:false,staticManualAngles:undefined,worksheet:undefined,rsiInputs:undefined,rnle:undefined}; taskProfileRef.current=resetSupport; setTaskProfile(resetSupport); setManualStatic(false);
     setProtocolAcknowledged(false); // require re-acknowledgement for each new video
   }, [videoUrl, setTaskProfile, analysisState]);
 
@@ -929,6 +930,7 @@ export default function VideoUpload() {
                 </div>
                 <p className="text-xs text-muted-foreground">Hand model: {handStatus==='ready'?'loaded locally':handStatus==='unavailable'?'unavailable — wrist review required':'loads when analysis starts'}. Pose coverage does not guarantee reliable wrist or head angles.</p>
                 <details className="border rounded-md p-2 text-xs"><summary className="cursor-pointer font-medium">Optional manual angle overrides — static clips only</summary><label className="flex gap-2 items-center mt-2"><input type="checkbox" checked={manualStatic} onChange={e=>{setManualStatic(e.target.checked);if(!e.target.checked)updateProfile({staticManualAngles:undefined});}} /> I confirm this is a single unchanging posture; entered values apply to every sampled frame.</label>{manualStatic&&<div className="grid grid-cols-2 gap-2 mt-2">{([['leftWrist','L wrist bend'],['rightWrist','R wrist bend'],['neckRelativeSigned','Neck (+flex/-ext)'],['leftLowerArm','L elbow flexion'],['rightLowerArm','R elbow flexion'],['leftUpperArm','L upper arm'],['rightUpperArm','R upper arm']] as [keyof ManualAngles,string][]).map(([key,label])=><label key={key}>{label}<Input type="number" step="0.1" value={taskProfile.staticManualAngles?.[key]??''} placeholder="Auto" onChange={e=>{const next={...taskProfileRef.current.staticManualAngles};const n=Number(e.target.value);if(e.target.value==='')delete next[key];else if(validManual(key,n))next[key]=n;else return;updateProfile({staticManualAngles:next});}} /></label>)}</div>}<p className="mt-2 text-muted-foreground">Blank means automatic. Use independently measured angles only. Overrides do not confirm wrist deviation, twist, support or exposure.</p></details>
+                <RnleInputs profile={taskProfile} onChange={updateProfile}/>
                 <WorksheetInputs profile={taskProfile} onChange={updateProfile} allowStatic={manualStatic}/>
               </fieldset>
               </CardContent>
