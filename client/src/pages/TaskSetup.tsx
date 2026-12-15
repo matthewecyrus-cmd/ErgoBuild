@@ -124,47 +124,12 @@ export default function TaskSetup() {
         </CardContent>
       </Card>
 
-      {/* NIOSH parameters */}
+      {/* Generic grip applies to candidate REBA only. RNLE uses its own measured inputs. */}
       <Card className="shadow-sm border-border">
         <CardHeader className="pb-3">
-          <div className="flex items-center gap-2">
-            <CardTitle className="text-sm font-semibold" style={{ fontFamily: "'DM Sans', sans-serif" }}>NIOSH Lifting Parameters</CardTitle>
-            <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">Revised Lifting Equation</span>
-          </div>
+          <CardTitle className="text-sm font-semibold">General task coupling (REBA)</CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
-          <SliderField
-            label="Horizontal Distance"
-            unit="cm"
-            value={form.horizontalDistance}
-            min={10} max={80} step={1}
-            onChange={v => update('horizontalDistance', v)}
-            hint="Distance from body midpoint to load (horizontal)"
-          />
-          <SliderField
-            label="Vertical Origin Height"
-            unit="cm"
-            value={form.verticalOrigin}
-            min={0} max={180} step={1}
-            onChange={v => update('verticalOrigin', v)}
-            hint="Height of load at start of lift"
-          />
-          <SliderField
-            label="Vertical Destination Height"
-            unit="cm"
-            value={form.verticalDestination}
-            min={0} max={180} step={1}
-            onChange={v => update('verticalDestination', v)}
-            hint="Height of load at end of lift"
-          />
-          <SliderField
-            label="Asymmetry Angle"
-            unit="°"
-            value={form.asymmetryAngle}
-            min={0} max={135} step={5}
-            onChange={v => update('asymmetryAngle', v)}
-            hint="Angle of trunk rotation from sagittal plane"
-          />
           <div>
             <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Coupling Quality</Label>
             <Select value={form.coupling} onValueChange={v => update('coupling', v as TaskProfile['coupling'])}>
