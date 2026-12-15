@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { Settings2, ArrowRight, Info } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { WorksheetInputs } from '@/components/WorksheetInputs';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
@@ -17,7 +18,7 @@ import { toast } from 'sonner';
 
 export default function TaskSetup() {
   const { taskProfile, setTaskProfile } = useSession();
-  const [form, setForm] = useState<TaskProfile>({ ...taskProfile });
+  const [form, setForm] = useState<TaskProfile>({ ...taskProfile, staticManualAngles:undefined, worksheet:taskProfile.worksheet?{...taskProfile.worksheet,staticPosture:undefined}:undefined });
   const [, navigate] = useLocation();
 
   function update<K extends keyof TaskProfile>(key: K, value: TaskProfile[K]) {
@@ -179,6 +180,7 @@ export default function TaskSetup() {
         </CardContent>
       </Card>
 
+      <WorksheetInputs profile={form} onChange={patch=>setForm(prev=>({...prev,...patch}))}/>
       {/* Start button */}
       <div className="flex justify-end gap-3">
         <Button variant="outline" onClick={() => { setForm({ ...DEFAULT_TASK_PROFILE }); }}>
