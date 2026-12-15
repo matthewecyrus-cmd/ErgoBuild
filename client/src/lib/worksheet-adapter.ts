@@ -19,11 +19,11 @@ export function observedCandidate(p:P2SAngles,task:TaskInputs,side?:Side,extra?:
  // Unavailable modifiers are zero in the candidate; their uncertainty is
  // explicit in the result. Assessor overrides can supply signed angles.
  const estimated:ObservedPosture={
-  upper:Math.abs(p.ua),elbow:Math.abs(p.la),wrist:Math.abs(p.wr),
-  neck:p.neckRelativeSigned??Math.abs(p.nf),trunk:Math.abs(p.tf),knee:Math.abs(p.kneeFlex),
+  upper:p.upperSigned??Math.abs(p.ua),elbow:Math.abs(p.la),wrist:Math.abs(p.wr),
+  neck:p.neckRelativeSigned??Math.abs(p.nf),trunk:p.trunkPitchSigned??Math.abs(p.tf),knee:Math.abs(p.kneeFlex),
   shoulderRaised:p.shoulderRaised,armAbducted:p.armAbducted,armRotated:false,armSupported:false,gravityAssisted:false,
   forearmAcrossOrOutside:p.laCross,wristDeviated:p.wrBent,wristTwisted:false,wristEndRange:false,
-  neckTwisted:false,neckSideBent:Math.abs(p.ns)>15,trunkTwisted:Math.abs(p.trunkRot)>20,trunkSideBent:Math.abs(p.ts)>10,
+  neckTwisted:Math.abs(p.headTwistSigned??0)>20,neckSideBent:Math.abs(p.ns)>15,trunkTwisted:Math.abs(p.trunkRot)>20,trunkSideBent:Math.abs(p.ts)>10,
   seated:task.seatedSupport===true,trunkSupported:false,legsBalanced:task.seatedSupport===true||p.bilateral
  };
  const defined=(p:Partial<ObservedPosture>|undefined)=>Object.fromEntries(Object.entries(p??{}).filter(([,v])=>v!==undefined)) as Partial<ObservedPosture>;
