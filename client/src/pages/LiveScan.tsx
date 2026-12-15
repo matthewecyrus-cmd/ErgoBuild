@@ -88,10 +88,11 @@ export default function LiveScan() {
         });
       }
     } else {
+      poseControls.resetCalibration();
       startRecording();
       toast.info('Recording started', { description: 'ErgoKit is now logging ergonomic data.' });
     }
-  }, [isRecording, startRecording, stopRecording, navigate]);
+  }, [isRecording, startRecording, stopRecording, navigate,poseControls]);
 
   const snap = poseState.snapshot;
   const isActive = poseState.status === 'running' || poseState.status === 'no-person';
