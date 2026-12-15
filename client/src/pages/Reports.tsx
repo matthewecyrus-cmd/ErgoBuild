@@ -1,3 +1,4 @@
+import {hasRevisedRsi} from '@/lib/report-evidence';
 import {reviewSummary} from '@/lib/report-evidence';
 /**
  * Reports.tsx — ErgoKit Professional Reporting Module
@@ -276,10 +277,10 @@ function IndividualReport({ session }: { session: SessionRecord }) {
           riskLevel={session.avgNiosh >= 2 ? 'high' : session.avgNiosh >= 1 ? 'medium' : 'low'}
           actionLabel={session.avgNiosh >= 2 ? 'Redesign Required' : session.avgNiosh >= 1 ? 'Some Risk' : 'Acceptable'}
           actionColor={session.avgNiosh >= 2 ? '#DC2626' : session.avgNiosh >= 1 ? '#D97706' : '#22C55E'} />}
-        {session.snapshots[0]?.rsi.notApplicable ? <div className="rounded-lg border p-4 text-sm">RSI — N/A; verify task inputs</div> : <ScoreCard label="RSI" score={session.avgRsi} max={100}
-          riskLevel={session.avgRsi >= 70 ? 'very-high' : session.avgRsi >= 40 ? 'high' : session.avgRsi >= 20 ? 'medium' : 'low'}
-          actionLabel={session.avgRsi >= 40 ? 'High Strain' : 'Acceptable'}
-          actionColor={session.avgRsi >= 40 ? '#DC2626' : '#22C55E'} />}
+        {!hasRevisedRsi(session) ? <div className="rounded-lg border p-4 text-sm">RSI — N/A; verify task inputs</div> : <ScoreCard label="RSI" score={session.avgRsi} max={10}
+          riskLevel={session.avgRsi > 10 ? 'high' : 'low'}
+          actionLabel={session.avgRsi > 10 ? 'Investigate exposure' : 'At or below threshold'}
+          actionColor={session.avgRsi > 10 ? '#DC2626' : '#22C55E'} />}
       </div>
 
       {session.avgAngles && Object.keys(session.avgAngles).length > 0 && (
@@ -351,7 +352,7 @@ function BeforeAfterReport({ before, after }: { before: SessionRecord; after: Se
     { label: 'RULA', before: before.avgRula, after: after.avgRula },
     { label: 'REBA', before: before.avgReba, after: after.avgReba },
     ...((before.snapshots[0]?.niosh.notApplicable ?? before.taskProfile?.loadWeight === 0) || (after.snapshots[0]?.niosh.notApplicable ?? after.taskProfile?.loadWeight === 0) ? [] : [{ label: 'NIOSH LI', before: before.avgNiosh, after: after.avgNiosh }]),
-    { label: 'RSI', before: before.avgRsi, after: after.avgRsi },
+    ...(hasRevisedRsi(before)&&hasRevisedRsi(after)?[{ label: 'RSI', before: before.avgRsi, after: after.avgRsi }]:[]),
   ];
   const chartData = metrics.map(m => ({ name: m.label, Before: m.before, After: m.after }));
   return (
@@ -646,7 +647,7 @@ function TrendReport({ sessions }: { sessions: SessionRecord[] }) {
               <td className="px-3 py-2 font-bold text-center" style={{ color: BRAND.coral, fontFamily: BRAND.font }}>{s.avgRula.toFixed(1)}</td>
               <td className="px-3 py-2 font-bold text-center" style={{ color: BRAND.navy, fontFamily: BRAND.font }}>{s.avgReba.toFixed(1)}</td>
               <td className="px-3 py-2 text-center text-xs">{(s.snapshots[0]?.niosh.notApplicable ?? s.taskProfile?.loadWeight === 0) ? 'N/A' : s.avgNiosh.toFixed(2)}</td>
-              <td className="px-3 py-2 text-center text-xs">{s.avgRsi.toFixed(0)}</td>
+              <td className="px-3 py-2 text-center text-xs">{hasRevisedRsi(s)?s.avgRsi.toFixed(2):'N/A'}</td>
               <td className="px-3 py-2"><RiskBadge level={s.peakRisk} /></td>
               <td className="px-3 py-2 text-xs text-gray-600" style={{ fontFamily: BRAND.fontBody }}>{s.assessor ?? '—'}</td>
             </tr>
@@ -686,7 +687,7 @@ function ComplianceReport({ session }: { session: SessionRecord }) {
             ['Location', session.location ?? '—'],
             ['Assessor', session.assessor ?? '—'],
             ['Assessment Method', 'Automated video-based pose estimation (MediaPipe BlazePose GHUM)'],
-            ['Scoring Methods', 'RULA (McAtamney & Corlett, 1993), REBA (Hignett & McAtamney, 2000), NIOSH Lifting Equation (Waters et al., 1994), RSI (Moore & Garg, 1995)'],
+            ['Scoring Methods', 'RULA (McAtamney & Corlett, 1993), REBA (Hignett & McAtamney, 2000), NIOSH Lifting Equation (Waters et al., 1994), Revised Strain Index (Garg et al., 2017)'],
             ['Session Duration', formatDuration(session.duration)],
             ['Samples Collected', String(session.snapshots.length || '—')],
           ].map(([label, value], i) => (
