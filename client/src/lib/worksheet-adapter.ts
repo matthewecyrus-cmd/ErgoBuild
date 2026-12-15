@@ -26,7 +26,8 @@ export function observedCandidate(p:P2SAngles,task:TaskInputs,side?:Side,extra?:
   neckTwisted:false,neckSideBent:Math.abs(p.ns)>15,trunkTwisted:Math.abs(p.trunkRot)>20,trunkSideBent:Math.abs(p.ts)>10,
   seated:task.seatedSupport===true,trunkSupported:false,legsBalanced:task.seatedSupport===true||p.bilateral
  };
- return {...estimated,...(side?task.worksheet?.staticPosture?.[side]:undefined),...extra};
+ const defined=(p:Partial<ObservedPosture>|undefined)=>Object.fromEntries(Object.entries(p??{}).filter(([,v])=>v!==undefined)) as Partial<ObservedPosture>;
+ return {...estimated,...defined(side?task.worksheet?.staticPosture?.[side]:undefined),...defined(extra)};
 }
 export function candidateRula(p:P2SAngles,task:TaskInputs,side?:Side,extra?:Partial<ObservedPosture>){
  const w=task.worksheet??{};
