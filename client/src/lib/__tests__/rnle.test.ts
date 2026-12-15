@@ -49,7 +49,7 @@ describe('work/recovery classification — 2021 corrected recovery ratio',()=>{
  {p:[{workMinutes:120.01}],duration:'long',max:120.01},
  {p:[{workMinutes:480}],duration:'long',max:480}
  ])('duration $duration max $max',({p,duration,max})=>expect(classifyDuration(p)).toMatchObject({duration,maxBlock:max}));
- it.each([[],[{workMinutes:0}],[{workMinutes:481}],[{workMinutes:300,recoveryMinutes:300},{workMinutes:181}],[{workMinutes:30},{workMinutes:30}],[{workMinutes:30,recoveryMinutes:-1}]])('rejects missing or invalid schedules %#',p=>expect(()=>classifyDuration(p)).toThrow());
+ it.each([[],[{workMinutes:0}],[{workMinutes:481}],[{workMinutes:300,recoveryMinutes:300},{workMinutes:181}],[{workMinutes:30},{workMinutes:30}],[{workMinutes:30,recoveryMinutes:-1}]].map(p=>({p})))('rejects missing or invalid schedules %#',({p})=>expect(()=>classifyDuration(p)).toThrow());
 });
 const baseline:LiftInputs={applicability:'confirmed',significantControl:false,loadKg:10,origin:{horizontalCm:25,verticalCm:75,asymmetryDeg:0},destination:{verticalCm:100},coupling:'good',frequency:.2,periods:[{workMinutes:45}],standardRestConfirmed:true};
 describe('RNLE independent calculator and scope gates',()=>{
@@ -64,7 +64,12 @@ describe('RNLE independent calculator and scope gates',()=>{
   if(r.status!=='ok')throw Error(r.reason);
   expect(r.limiting).toBe('destination');
   expect(r.origin.LI).toBeCloseTo(.76,1);
-  expect(r.destination?.LI).toBeCloseTo(1.7,1);
+  // The published US worksheet rounds multipliers before multiplying and uses 51 lb.
+  // Verify its published answer independently, then the exact metric answer.
+  expect(Math.round(26/(51*.50*.78*.87*.88)*10)/10).toBe(1.7);
+  const exactMetric=26*.45359237/(23*(25/50.8)*(1-.003*(149.86-75))*(.82+4.5/93.98)*.88);
+  expect(r.destination?.LI).toBeCloseTo(exactMetric,10);
+  expect(r.destination?.LI).toBeCloseTo(1.75936,4);
   expect(r.origin.CM).toBe(.95);expect(r.destination?.CM).toBe(1);
  });
  it('uses worst required endpoint and same origin-based FM for both',()=>{
