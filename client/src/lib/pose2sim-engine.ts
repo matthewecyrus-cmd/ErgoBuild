@@ -38,7 +38,7 @@ function p2sFix(raw: number, offset: number, mult: number): number {
   return a < -180 ? a + 360 : a;
 }
 
-export interface P2STaskInputs { load: number; freq: number; grip: number; seatedSupport?: boolean }
+export interface P2STaskInputs { load: number; freq: number; grip: number; seatedSupport?: boolean; activity?: number }
 
 export interface P2SAngles {
   tf: number; ts: number; trunkRot: number; nf: number; ns: number;
@@ -161,24 +161,48 @@ export function calcRULA(ang: P2SAngles, ti: P2STaskInputs = { load: 0, freq: 1,
   if (ang.laCross) la++;
   let wr = ang.wr <= 0 ? 1 : ang.wr <= 15 ? 2 : 3;
   if (ang.wrBent) wr = Math.min(wr + 1, 4);
+  // RULA Table A — McAtamney & Corlett (1993), wrist twist = 1 (mid-range).
+  // Twist cannot be measured from monocular video; twist=1 is the standard
+  // assumption used by commercial tools. Verified against NC State Ergonomics
+  // Center Quick Reference Tables (2020) and Meat Institute RULA Documentation
+  // Tool. Dimensions: [upper_arm 1-6][lower_arm 1-3][wrist 1-4].
   const tableA2 = [
-    [[1, 2, 2, 2], [2, 2, 2, 3], [2, 3, 3, 3]], [[2, 2, 2, 3], [2, 3, 3, 3], [3, 3, 3, 4]],
-    [[3, 3, 3, 4], [3, 3, 3, 4], [3, 3, 4, 4]], [[3, 3, 4, 4], [3, 4, 4, 4], [4, 4, 4, 5]],
-    [[4, 4, 4, 5], [4, 4, 4, 5], [4, 4, 5, 5]], [[5, 5, 5, 6], [6, 6, 6, 7], [7, 7, 7, 8]],
+    [[1, 2, 2, 3], [2, 2, 3, 3], [2, 3, 3, 4]],  // UA=1
+    [[2, 3, 3, 4], [3, 3, 3, 4], [3, 4, 4, 5]],  // UA=2
+    [[3, 4, 4, 5], [3, 4, 4, 5], [4, 4, 4, 5]],  // UA=3
+    [[4, 4, 4, 5], [4, 4, 4, 5], [4, 4, 5, 6]],  // UA=4
+    [[5, 5, 5, 6], [5, 6, 6, 7], [6, 6, 7, 7]],  // UA=5
+    [[7, 7, 7, 8], [8, 8, 8, 9], [9, 9, 9, 9]],  // UA=6
   ];
   const uaIdx = Math.min(Math.max(ua, 1), 6) - 1, laIdx = Math.min(Math.max(la, 1), 3) - 1, wrIdx = Math.min(Math.max(wr, 1), 4) - 1;
   const poseScoreA = tableA2[uaIdx][Math.min(laIdx, 2)][wrIdx];
   const muscleUse = ti.freq >= 1 ? 1 : 0;
-  const force = ti.load === 0 ? 0 : ti.load === 1 ? 1 : 2;
+  // RULA force/load: <2kg=0, 2-10kg intermittent=+1, 2-10kg static/repeated=+2,
+  // >10kg or shock=+3 (McAtamney & Corlett 1993). The app cannot distinguish
+  // intermittent vs static for 2-10kg loads (would need a UI field), so load=1
+  // maps to +1 (intermittent assumed). load≥2 (>10kg) correctly maps to +3.
+  const force = ti.load === 0 ? 0 : ti.load === 1 ? 1 : 3;
   const wristArmScore = Math.min(poseScoreA + muscleUse + force, 8);
   let nk = ang.neckRelativeSigned !== undefined ? (ang.neckRelativeSigned < -2 ? 4 : ang.nf <= 10 ? 1 : ang.nf <= 20 ? 2 : 3) : (ang.nf <= 10 ? 1 : ang.nf <= 20 ? 2 : ang.nf <= 30 ? 3 : 4);
   if (ang.ns > 15) nk++;
   let tr = ang.tf <= 0 ? 1 : ang.tf <= 20 ? 2 : ang.tf <= 60 ? 3 : 4;
   if (ang.ts > 10 || ang.trunkRot > 20) tr++;
   const lg = ti.seatedSupport || ang.bilateral ? 1 : 2;
-  const tableB = [[1, 2, 3, 5, 7, 8], [2, 3, 4, 6, 7, 8], [3, 3, 5, 7, 8, 8], [5, 5, 6, 7, 8, 8], [7, 7, 7, 8, 8, 8], [8, 8, 8, 8, 8, 9]];
+  // RULA Table B — McAtamney & Corlett (1993). Full 3D table with independent
+  // Legs 1/Legs 2 values (the published table does NOT follow a simple +1 pattern).
+  // Verified against Meat Institute RULA Documentation Tool and NC State (2020).
+  // Dimensions: [neck 1-6][trunk 1-6][legs 1-2].
+  const tableB: number[][][] = [
+    [[1,3],[2,3],[3,4],[5,5],[6,6],[7,7]],  // Neck=1
+    [[2,3],[2,3],[4,5],[5,5],[6,7],[7,7]],  // Neck=2
+    [[3,3],[3,4],[4,5],[5,6],[6,7],[7,7]],  // Neck=3
+    [[5,5],[5,6],[6,7],[7,7],[7,7],[8,8]],  // Neck=4
+    [[7,7],[7,7],[7,8],[8,8],[8,8],[8,8]],  // Neck=5
+    [[8,8],[8,8],[8,8],[8,9],[9,9],[9,9]],  // Neck=6
+  ];
   const nkIdx = Math.min(Math.max(nk, 1), 6) - 1, trIdx = Math.min(Math.max(tr, 1), 6) - 1;
-  const poseScoreB = Math.min(tableB[nkIdx][trIdx] + (lg - 1), 9);
+  const lgIdx = Math.min(Math.max(lg, 1), 2) - 1;
+  const poseScoreB = tableB[nkIdx][trIdx][lgIdx];
   const neckTrunkLegScore = Math.min(poseScoreB + muscleUse + force, 9);
   const tableC = [[1, 2, 3, 3, 4, 5, 5], [2, 2, 3, 4, 4, 5, 5], [3, 3, 3, 4, 4, 5, 6], [3, 3, 3, 4, 5, 6, 6], [4, 4, 4, 5, 6, 7, 7], [4, 4, 5, 6, 6, 7, 7], [5, 5, 6, 6, 7, 7, 7], [5, 5, 6, 7, 7, 7, 7]];
   const fs = tableC[Math.min(Math.max(wristArmScore, 1), 8) - 1][Math.min(Math.max(neckTrunkLegScore, 1), 7) - 1];
@@ -217,14 +241,31 @@ export function calcREBA(ang: P2SAngles, ti: P2STaskInputs = { load: 0, freq: 1,
   const postureScoreB = rebaTableB[Math.min(Math.max(ua, 1), 6) - 1][Math.min(Math.max(la, 1), 2) - 1][Math.min(Math.max(wr, 1), 3) - 1];
   const coupling = ti.grip;
   const scoreB = Math.min(postureScoreB + coupling, 12);
+  // REBA Table C — Hignett & McAtamney (2000). Verified against Meat Institute
+  // REBA Documentation Tool and NC State Ergonomics Center worksheets.
+  // Fixed rows A=5,9,10,11 which had incorrect values in the original port.
   const rebaTableC = [
-    [1, 1, 1, 2, 3, 3, 4, 5, 6, 7, 7, 7], [1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 7, 8], [2, 3, 3, 3, 4, 5, 6, 7, 7, 8, 8, 8],
-    [3, 4, 4, 4, 5, 6, 7, 8, 8, 9, 9, 9], [4, 4, 4, 5, 6, 7, 8, 8, 9, 9, 10, 10], [6, 6, 6, 7, 8, 8, 9, 9, 10, 10, 10, 10],
-    [7, 7, 7, 8, 9, 9, 9, 10, 10, 11, 11, 11], [8, 8, 8, 9, 10, 10, 10, 10, 10, 11, 11, 11], [9, 9, 9, 9, 10, 10, 10, 11, 11, 12, 12, 12],
-    [10, 10, 10, 10, 10, 11, 11, 11, 12, 12, 12, 12], [11, 11, 11, 11, 11, 12, 12, 12, 12, 12, 12, 12], [12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12],
+    [1, 1, 1, 2, 3, 3, 4, 5, 6, 7, 7, 7],       // A=1
+    [1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 7, 8],       // A=2
+    [2, 3, 3, 3, 4, 5, 6, 7, 7, 8, 8, 8],       // A=3
+    [3, 4, 4, 4, 5, 6, 7, 8, 8, 9, 9, 9],       // A=4
+    [4, 4, 4, 5, 6, 7, 8, 8, 9, 9, 9, 9],       // A=5  (was: ...10,10)
+    [6, 6, 6, 7, 8, 8, 9, 9, 10, 10, 10, 10],   // A=6
+    [7, 7, 7, 8, 9, 9, 9, 10, 10, 11, 11, 11],  // A=7
+    [8, 8, 8, 9, 10, 10, 10, 10, 10, 11, 11, 11],// A=8
+    [9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12, 12],// A=9  (was: 9,9,9,9,...10,10,...)
+    [10, 10, 10, 11, 11, 11, 11, 12, 12, 12, 12, 12],// A=10 (was: ...10,10,...11,11,...)
+    [11, 11, 11, 11, 12, 12, 12, 12, 12, 12, 12, 12],// A=11 (was: ...11,...12,...)
+    [12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12],// A=12
   ];
   const rebaScore = rebaTableC[Math.min(Math.max(scoreA, 1), 12) - 1][Math.min(Math.max(scoreB, 1), 12) - 1];
-  const activity = ti.freq >= 1 ? 1 : 0;
+  // REBA activity score: 0-3 (Hignett & McAtamney 2000).
+  //   +1 if static posture held >1 min
+  //   +1 if action repeated >4×/min
+  //   +1 if posture causes rapid large changes or unstable base
+  // When ti.activity is provided (computed from TaskProfile), use it directly.
+  // Fall back to the legacy binary freq flag for backward compatibility.
+  const activity = ti.activity ?? (ti.freq >= 1 ? 1 : 0);
   const fs = Math.min(rebaScore + activity, 15);
   return { nk, tr, lg, ua, la, wr, scoreA, scoreB, postureScoreA, postureScoreB, fs };
 }

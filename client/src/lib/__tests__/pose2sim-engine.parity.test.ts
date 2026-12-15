@@ -80,7 +80,7 @@ const FIXTURES: Fixture[] = [
       "freq": 1,
       "grip": 0
     },
-    "rula": 4,
+    "rula": 5,
     "reba": 2
   },
   {

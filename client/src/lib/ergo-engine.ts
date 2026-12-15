@@ -618,9 +618,13 @@ export function conditionalScoreRange(p:P2SAngles,task:TaskProfile,q:JointEviden
  */
 function taskToP2STi(task: TaskProfile): P2STaskInputs {
   const load = task.loadWeight >= 10 ? 2 : task.loadWeight >= 2 ? 1 : 0;
+  // RULA muscle use: binary flag — +1 if static >10min OR repeated ≥4×/min
   const freq = (task.repRate >= 4 || task.duration !== 'short') ? 1 : 0;
   const grip = task.coupling === 'poor' ? 2 : task.coupling === 'fair' ? 1 : 0;
-  return { load, freq, grip, seatedSupport: task.seatedSupport === true };
+  // REBA activity: 0-3 (additive). +1 static >1min, +1 repeated ≥4×/min.
+  // "Rapid large changes" (+1 more) requires a UI field we don't have yet.
+  const activity = (task.duration !== 'short' ? 1 : 0) + (task.repRate >= 4 ? 1 : 0);
+  return { load, freq, grip, seatedSupport: task.seatedSupport === true, activity };
 }
 
 export function calcRULA(angles: BodyAngles, task: TaskProfile, confidence: number): ScoreResult {
