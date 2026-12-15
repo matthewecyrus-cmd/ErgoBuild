@@ -421,6 +421,10 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
     neckRelativeSigned: {safe:[0,20],label:'Candidate neck (+flex/-ext)'},
     headPitchVertical:{safe:[0,20],label:'Facial axis vs vertical'},
     headPitchRelative:{safe:[0,20],label:'Facial axis vs torso'},
+    trunkPitchSigned:{safe:[-20,20],label:'Trunk sagittal (+flex/-ext)'},
+    leftUpperSigned:{safe:[-20,20],label:'L arm sagittal (+flex/-ext)'},
+    rightUpperSigned:{safe:[-20,20],label:'R arm sagittal (+flex/-ext)'},
+    headTwistSigned:{safe:[-20,20],label:'Head axial orientation proxy'},
     leftLowerArm: {safe:[60,100],label:'L. Elbow Flexion'},
     rightLowerArm: {safe:[60,100],label:'R. Elbow Flexion'},
     trunkFlexion:  { safe: [0, 20],  label: 'Trunk Flexion' },
@@ -445,13 +449,13 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
 
     for (const [key, value] of Object.entries(displayAngles)) {
       const info = ANGLE_SAFE_RANGES[key];
-      if (!info || typeof value !== 'number') continue;
+      if (!info || typeof value !== 'number' || !Number.isFinite(value)) continue;
       checkPage(10);
 
       const [lo, hi] = info.safe;
       const inSafe = value >= lo && value <= hi;
       const risk: RiskLevel = inSafe ? 'low' : value > hi * 1.5 ? 'high' : 'medium';
-      const reviewOnly = /Wrist|LowerArm|hipFlexion|neckVertical|neckRelativeSigned|headPitch/.test(key) || session.trackingQuality==='poor' || session.snapshots[session.peakRulaFrame]?.jointEvidence?.[key]?.review || (session.taskProfile.seatedSupport && /Knee/.test(key));
+      const reviewOnly = /Wrist|LowerArm|hipFlexion|neckVertical|neckRelativeSigned|headPitch|Signed/.test(key) || session.trackingQuality==='poor' || session.snapshots[session.peakRulaFrame]?.jointEvidence?.[key]?.review || (session.taskProfile.seatedSupport && /Knee/.test(key));
       const [ar, ag, ab] = reviewOnly ? [100,116,139] : riskRgb(risk);
 
       setFont(8);
