@@ -6,7 +6,7 @@ export function reviewSummary(s:SessionRecord):string{
 }
 export function skeletalSummaryText(s:SessionRecord):string{
  const q=s.skeletalSummary;if(!q)return '';
- return 'Model-derived length consistency: '+q.ready+'/'+q.samples+' accepted samples fully calibrated; '+q.flagged+' reviewable, '+q.severe+' with severe length deviation. '+Object.keys(q.references).length+'/10 segment references available. Consistency is not measurement accuracy; raw candidate peaks are retained.';
+ return 'Model-derived length consistency: '+q.ready+'/'+q.samples+' accepted samples fully calibrated; '+q.flagged+' reviewable, '+q.severe+' with severe length deviation. '+Object.keys(q.references).length+'/10 segment references available. Consistency is not measurement accuracy; raw candidate peaks are retained. Bounded two-link fits, when feasible, are stored as diagnostic alternatives in peak QA data.';
 }
 export function peakEvidence(s:SessionRecord){
  return (['rula','reba'] as const).flatMap(method=>{
