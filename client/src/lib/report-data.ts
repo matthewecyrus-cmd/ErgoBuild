@@ -17,6 +17,7 @@
  */
 
 import type { SessionRecord, RiskLevel, BodyRegionRisk, CorrectiveAction } from './ergo-engine';
+import {hasMeasuredRnle} from './report-evidence';
 
 // ─── BRAND SYSTEM ────────────────────────────────────────────────────────────
 export const BRAND = {
@@ -66,8 +67,8 @@ export const REBA_ACTION_BANDS = [
 export const METHODOLOGY_TEXT = `
 RULA (Rapid Upper Limb Assessment): McAtamney L, Corlett EN. RULA: a survey method for the investigation of work-related upper limb disorders. Applied Ergonomics. 1993;24(2):91–99.
 REBA (Rapid Entire Body Assessment): Hignett S, McAtamney L. Rapid Entire Body Assessment (REBA). Applied Ergonomics. 2000;31(2):201–205.
-NIOSH Lifting Equation: Waters TR, Putz-Anderson V, Garg A. Applications Manual for the Revised NIOSH Lifting Equation. DHHS (NIOSH) Publication No. 94-110. 1994.
-RSI (Revised Strain Index): Moore JS, Garg A. The Strain Index: a proposed method to analyze jobs for risk of distal upper extremity disorders. American Industrial Hygiene Association Journal. 1995;56(5):443–458.
+NIOSH Lifting Equation: Waters TR, Putz-Anderson V, Garg A. Applications Manual for the Revised NIOSH Lifting Equation. DHHS (NIOSH) Publication No. 94-110, September 2021 revision.
+RSI (Revised Strain Index): Garg A, Moore JS, Kapellusch JM. The Revised Strain Index: an improved upper extremity exposure assessment model. Ergonomics. 2017;60(7):912–922.
 Pose Estimation: MediaPipe BlazePose GHUM (Bazarevsky et al., 2020). Landmark confidence threshold ≥ 0.65. EMA filter α = 0.45 with velocity clamp ≤ 0.18 normalized units/frame.
 `.trim();
 
@@ -409,7 +410,7 @@ export function buildRollupData(sessions: SessionRecord[]): RollupRow[] {
   for (const s of sessions) {
     const key = `${s.department ?? 'Unknown'}::${s.taskName}`;
     const existing = map.get(key);
-    const validNiosh = !(s.snapshots[0]?.niosh.notApplicable ?? s.taskProfile?.loadWeight === 0);
+    const validNiosh = hasMeasuredRnle(s);
     const openActions = s.actions.filter(a => a.status === 'open' || a.status === 'in-progress').length;
     if (existing) {
       const n = existing.sessionCount;
