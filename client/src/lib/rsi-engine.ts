@@ -8,8 +8,9 @@
  *
  * RSI = IM × EM × DM × PM × HM
  *
- * Each multiplier is computed by linear interpolation between published
- * anchor points from the RSI Assessment Worksheet.
+ * Each multiplier is computed using the closed-form continuous equations
+ * published in the paper (Equations 2–6). The appendix tables (A1–A5)
+ * list sample values that agree with these equations.
  *
  * Risk classification:
  *   RSI ≤ 10 → job is probably safe
@@ -17,69 +18,64 @@
  */
 
 // ═══════════════════════════════════════════════════════════════════════════
-// PUBLISHED MULTIPLIER TABLES — Garg, Moore & Kapellusch (2017)
-// ═══════════════════════════════════════════════════════════════════════════
-
-/** IM (Intensity Multiplier) — by Borg CR-10 perceived exertion (0-10). */
-const IM_TABLE: [number, number][] = [
-  [0, 0.40], [1, 1.57], [2, 2.62], [3, 3.71], [4, 5.02],
-  [5, 6.70], [6, 8.79], [7, 11.51], [8, 15.08], [9, 19.70], [10, 25.61],
-];
-
-/** EM (Efforts/Minute Multiplier) — by efforts per minute (0-100). */
-const EM_TABLE: [number, number][] = [
-  [0, 0.10], [10, 2.60], [20, 5.10], [30, 7.60], [40, 10.10],
-  [50, 12.60], [60, 15.10], [70, 17.60], [80, 20.10], [90, 22.60], [100, 27.78],
-];
-
-/** DM (Duration per Exertion Multiplier) — by seconds per exertion (0-100). */
-const DM_TABLE: [number, number][] = [
-  [0, 0.45], [10, 3.55], [20, 6.65], [30, 9.75], [40, 12.85],
-  [50, 15.95], [60, 19.05], [70, 22.00], [80, 24.56], [90, 26.82], [100, 28.84],
-];
-
-/**
- * PM (Posture Multiplier) — by wrist deviation angle in degrees (0-90).
- * Separate tables for flexion and extension per the published worksheet.
- */
-const PM_FLEXION_TABLE: [number, number][] = [
-  [0, 1.00], [10, 1.11], [20, 1.24], [30, 1.37], [40, 1.52],
-  [50, 1.68], [60, 1.86], [70, 2.05], [80, 2.27], [90, 2.50],
-];
-
-const PM_EXTENSION_TABLE: [number, number][] = [
-  [0, 1.00], [10, 1.00], [20, 1.00], [30, 1.00], [40, 1.03],
-  [50, 1.11], [60, 1.25], [70, 1.45], [80, 1.70], [90, 2.01],
-];
-
-/** HM (Hours/Day Multiplier) — by hours worked per day (0-12). */
-const HM_TABLE: [number, number][] = [
-  [0, 0.20], [1, 0.52], [2, 0.62], [3, 0.70], [4, 0.77],
-  [5, 0.83], [6, 0.89], [7, 0.95], [8, 1.00], [9, 1.05],
-  [10, 1.10], [11, 1.15], [12, 1.20],
-];
-
-// ═══════════════════════════════════════════════════════════════════════════
-// LINEAR INTERPOLATION
+// PUBLISHED MULTIPLIER EQUATIONS — Garg, Moore & Kapellusch (2017)
+// Equations 2–6, pp. 916–917
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * Linear interpolation between published anchor points.
- * Clamps to table bounds (no extrapolation).
+ * IM — Intensity Multiplier (Eq. 2)
+ * Input: I = %MVC / 100 (fractional, 0 < I ≤ 1.0)
+ *
+ * For ErgoKit, the input comes as Borg CR-10 (0–10), so we convert:
+ *   Borg CR-10 / 10 ≈ %MVC / 100 (Borg 1982 approximation)
  */
-export function interpolate(table: [number, number][], x: number): number {
-  if (x <= table[0][0]) return table[0][1];
-  if (x >= table[table.length - 1][0]) return table[table.length - 1][1];
+function calcIM(I: number): number {
+  if (I <= 0) return 0.40;
+  if (I <= 0.4) return 30.00 * I ** 3 - 15.60 * I ** 2 + 13.00 * I + 0.40;
+  return 36.00 * I ** 3 - 33.30 * I ** 2 + 24.77 * I - 1.86;
+}
 
-  for (let i = 0; i < table.length - 1; i++) {
-    const [x0, y0] = table[i];
-    const [x1, y1] = table[i + 1];
-    if (x >= x0 && x <= x1) {
-      const t = (x - x0) / (x1 - x0);
-      return y0 + t * (y1 - y0);
-    }
+/**
+ * EM — Efforts/Minute Multiplier (Eq. 3)
+ * Input: E = efforts per minute
+ */
+function calcEM(E: number): number {
+  if (E <= 0) return 0.10;
+  if (E <= 90) return 0.10 + 0.25 * E;
+  return 0.00334 * E ** 1.96;
+}
+
+/**
+ * DM — Duration per Exertion Multiplier (Eq. 4)
+ * Input: D = seconds per exertion
+ */
+function calcDM(D: number): number {
+  if (D <= 0) return 0.45;
+  if (D <= 60) return 0.45 + 0.31 * D;
+  return 19.17 * Math.log(D) - 59.44;
+}
+
+/**
+ * PM — Posture Multiplier (Eq. 5)
+ * Input: P = degrees of wrist posture (always positive)
+ * Direction: 'flexion' or 'extension'
+ */
+function calcPM(P: number, direction: 'flexion' | 'extension'): number {
+  if (direction === 'flexion') {
+    return 1.2 * Math.exp(0.009 * P) - 0.2;
   }
-  return table[table.length - 1][1]; // fallback (should never reach)
+  // Extension
+  if (P <= 30) return 1.0;
+  return 1.0 + 0.00028 * (P - 30) ** 2;
+}
+
+/**
+ * HM — Hours/Day Multiplier (Eq. 6)
+ * Input: H = hours per day
+ */
+function calcHM(H: number): number {
+  if (H <= 0.05) return 0.20;
+  return 0.042 * H + 0.090 * Math.log(H) + 0.477;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -95,10 +91,10 @@ export interface RsiInputs {
    *  0=nothing, 1=very light, 3=moderate, 5=strong, 7=very strong, 10=maximal. */
   intensityBorg: number;
 
-  /** Number of exertions per minute (0-100). */
+  /** Number of exertions per minute (0-100+). */
   effortsPerMinute: number;
 
-  /** Duration of each exertion in seconds (0-100). */
+  /** Duration of each exertion in seconds (0-100+). */
   durationPerExertion: number;
 
   /** Wrist deviation angle in degrees (0-90, always positive). */
@@ -107,7 +103,7 @@ export interface RsiInputs {
   /** Whether the wrist deviation is flexion or extension. */
   wristDirection: 'flexion' | 'extension';
 
-  /** Hours per day performing this task (0-12). */
+  /** Hours per day performing this task (0-24). */
   hoursPerDay: number;
 }
 
@@ -136,31 +132,30 @@ export interface RsiResult {
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * Calculate Revised Strain Index.
+ * Calculate Revised Strain Index using published continuous equations.
  * RSI = IM × EM × DM × PM × HM
  * Risk: RSI > 10 = probably hazardous, RSI ≤ 10 = probably safe.
  *
- * Garg, Moore & Kapellusch (2017) exact methodology.
+ * Garg, Moore & Kapellusch (2017) Equations 2–6.
  */
 export function calcRevisedSI(inputs: RsiInputs): RsiResult {
-  const IM = interpolate(IM_TABLE, inputs.intensityBorg);
-  const EM = interpolate(EM_TABLE, inputs.effortsPerMinute);
-  const DM = interpolate(DM_TABLE, inputs.durationPerExertion);
-
-  const pmTable = inputs.wristDirection === 'flexion' ? PM_FLEXION_TABLE : PM_EXTENSION_TABLE;
-  const PM = interpolate(pmTable, inputs.wristAngle);
-
-  const HM = interpolate(HM_TABLE, inputs.hoursPerDay);
+  // Borg CR-10 / 10 → fractional intensity for Eq. 2
+  const I = inputs.intensityBorg / 10;
+  const IM = calcIM(I);
+  const EM = calcEM(inputs.effortsPerMinute);
+  const DM = calcDM(inputs.durationPerExertion);
+  const PM = calcPM(inputs.wristAngle, inputs.wristDirection);
+  const HM = calcHM(inputs.hoursPerDay);
 
   const rsi = IM * EM * DM * PM * HM;
 
   return {
-    rsi: Math.round(rsi * 100) / 100, // 2 decimal places
+    rsi: Math.round(rsi * 100) / 100,
     risk: rsi > 10 ? 'hazardous' : 'safe',
     multipliers: { IM, EM, DM, PM, HM },
     inputs,
   };
 }
 
-// Export tables for testing
-export { IM_TABLE, EM_TABLE, DM_TABLE, PM_FLEXION_TABLE, PM_EXTENSION_TABLE, HM_TABLE };
+// Export individual multiplier functions for testing
+export { calcIM, calcEM, calcDM, calcPM, calcHM };

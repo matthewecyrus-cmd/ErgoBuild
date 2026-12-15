@@ -444,15 +444,13 @@ export function anglesToRulaWorksheet(ang: P2SAngles, ti: P2STaskInputs = { load
  * input override if provided, otherwise default to conservative assumptions.
  */
 export function anglesToRebaWorksheet(ang: P2SAngles, ti: P2STaskInputs = { load: 0, freq: 1, grip: 0 }): RebaWorksheet {
-  // Neck
+  // Neck — REBA: "+1 if twisted or side flexed" (single OR condition, Hignett & McAtamney 2000 Fig. 1)
   let nk = (ang.neckRelativeSigned !== undefined && ang.neckRelativeSigned < -2) || ang.nf > 20 ? 2 : 1;
-  if (ti.neckTwist) nk++;
-  if (ang.ns > 15) nk++;
+  if (ti.neckTwist || ang.ns > 15) nk++;
 
-  // Trunk
+  // Trunk — REBA: "+1 if twisted or side flexed" (single OR condition, Hignett & McAtamney 2000 Fig. 1)
   let tr = ang.tf <= 5 ? 1 : ang.tf <= 20 ? 2 : ang.tf <= 60 ? 3 : 4;
-  if (ti.trunkTwist ?? ang.trunkRot > 20) tr++;
-  if (ti.trunkSideBend ?? ang.ts > 10) tr++;
+  if ((ti.trunkTwist ?? ang.trunkRot > 20) || (ti.trunkSideBend ?? ang.ts > 10)) tr++;
 
   // Legs
   let lg = (ti.seatedSupport || ang.bilateral) ? 1 : 2;

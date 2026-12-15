@@ -19,8 +19,7 @@ import {
   type P2SAngles, type P2STaskInputs,
 } from '../pose2sim-engine';
 import {
-  calcRevisedSI, interpolate,
-  IM_TABLE, EM_TABLE, DM_TABLE, PM_FLEXION_TABLE, PM_EXTENSION_TABLE, HM_TABLE,
+  calcRevisedSI, calcIM, calcEM, calcDM, calcPM, calcHM,
   type RsiInputs,
 } from '../rsi-engine';
 
@@ -515,87 +514,227 @@ describe('RULA angle-to-score boundaries', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
-// REVISED STRAIN INDEX TESTS
+// REVISED STRAIN INDEX TESTS — Continuous equations
+// Garg, Moore & Kapellusch (2017), Equations 2–6, pp. 916–917
+// Published anchor-point tables (Appendix A1–A5) are sample values derived
+// FROM these equations, so they serve as the verification target.
 // ═══════════════════════════════════════════════════════════════════════════
 
-describe('RSI — linear interpolation', () => {
-  it('exact table anchor points return exact values', () => {
-    expect(interpolate(IM_TABLE, 0)).toBe(0.40);
-    expect(interpolate(IM_TABLE, 5)).toBe(6.70);
-    expect(interpolate(IM_TABLE, 10)).toBe(25.61);
-    expect(interpolate(HM_TABLE, 8)).toBe(1.00);
-    expect(interpolate(HM_TABLE, 0)).toBe(0.20);
+describe('RSI — IM continuous equation (Eq. 2) vs published Table A1', () => {
+  // Input: Borg CR-10 (0–10) → I = Borg/10 (fractional %MVC/100)
+  // Published anchor points from Garg et al. (2017) Table A1:
+  //   Borg: 0    1     2     3     4     5     6     7     8     9     10
+  //   IM:   0.40 1.57  2.62  3.71  5.02  6.70  8.79  11.51 15.08 19.70 25.61
+  const published = [
+    { borg: 0,  im: 0.40 },
+    { borg: 1,  im: 1.57 },
+    { borg: 2,  im: 2.62 },
+    { borg: 3,  im: 3.71 },
+    { borg: 4,  im: 5.02 },
+    { borg: 5,  im: 6.70 },
+    { borg: 6,  im: 8.79 },
+    { borg: 7,  im: 11.51 },
+    { borg: 8,  im: 15.08 },
+    { borg: 9,  im: 19.70 },
+    { borg: 10, im: 25.61 },
+  ];
+
+  it.each(published)('IM at Borg $borg → $im', ({ borg, im }) => {
+    expect(calcIM(borg / 10)).toBeCloseTo(im, 1);
   });
 
-  it('interpolation between anchor points', () => {
-    // IM between Borg 2 (2.62) and 3 (3.71): midpoint = 3.165
-    const mid = interpolate(IM_TABLE, 2.5);
-    expect(mid).toBeCloseTo(3.165, 2);
+  it('IM at zero intensity returns 0.40', () => {
+    expect(calcIM(0)).toBe(0.40);
   });
 
-  it('clamping below table minimum', () => {
-    expect(interpolate(IM_TABLE, -5)).toBe(0.40);
-  });
-
-  it('clamping above table maximum', () => {
-    expect(interpolate(IM_TABLE, 15)).toBe(25.61);
+  it('IM is monotonically increasing from Borg 0 to 10', () => {
+    let prev = calcIM(0);
+    for (let b = 0.5; b <= 10; b += 0.5) {
+      const curr = calcIM(b / 10);
+      expect(curr).toBeGreaterThan(prev);
+      prev = curr;
+    }
   });
 });
 
-describe('RSI — multiplier anchor point verification', () => {
-  it('IM table: all 11 anchor points', () => {
-    const expected = [0.40, 1.57, 2.62, 3.71, 5.02, 6.70, 8.79, 11.51, 15.08, 19.70, 25.61];
-    for (let i = 0; i <= 10; i++) {
-      expect(interpolate(IM_TABLE, i)).toBeCloseTo(expected[i], 2);
+describe('RSI — EM continuous equation (Eq. 3) vs published Table A2', () => {
+  // Input: efforts per minute
+  // Published anchor points:
+  //   E:  0    10    20    30    40    50    60    70    80    90    100
+  //   EM: 0.10 2.60  5.10  7.60  10.10 12.60 15.10 17.60 20.10 22.60 27.78
+  const published = [
+    { e: 0,   em: 0.10 },
+    { e: 10,  em: 2.60 },
+    { e: 20,  em: 5.10 },
+    { e: 30,  em: 7.60 },
+    { e: 40,  em: 10.10 },
+    { e: 50,  em: 12.60 },
+    { e: 60,  em: 15.10 },
+    { e: 70,  em: 17.60 },
+    { e: 80,  em: 20.10 },
+    { e: 90,  em: 22.60 },
+    { e: 100, em: 27.78 },
+  ];
+
+  it.each(published)('EM at $e efforts/min → $em', ({ e, em }) => {
+    expect(calcEM(e)).toBeCloseTo(em, 1);
+  });
+
+  it('EM at zero efforts returns 0.10', () => {
+    expect(calcEM(0)).toBe(0.10);
+  });
+
+  it('EM is monotonically increasing', () => {
+    let prev = calcEM(0);
+    for (let e = 5; e <= 100; e += 5) {
+      const curr = calcEM(e);
+      expect(curr).toBeGreaterThan(prev);
+      prev = curr;
+    }
+  });
+});
+
+describe('RSI — DM continuous equation (Eq. 4) vs published Table A3', () => {
+  // Input: seconds per exertion
+  // Published anchor points:
+  //   D:  0    10    20    30    40    50    60    70    80    90    100
+  //   DM: 0.45 3.55  6.65  9.75  12.85 15.95 19.05 22.00 24.56 26.82 28.84
+  const published = [
+    { d: 0,   dm: 0.45 },
+    { d: 10,  dm: 3.55 },
+    { d: 20,  dm: 6.65 },
+    { d: 30,  dm: 9.75 },
+    { d: 40,  dm: 12.85 },
+    { d: 50,  dm: 15.95 },
+    { d: 60,  dm: 19.05 },
+    { d: 70,  dm: 22.00 },
+    { d: 80,  dm: 24.56 },
+    { d: 90,  dm: 26.82 },
+    { d: 100, dm: 28.84 },
+  ];
+
+  it.each(published)('DM at $d sec → $dm', ({ d, dm }) => {
+    expect(calcDM(d)).toBeCloseTo(dm, 1);
+  });
+
+  it('DM at zero duration returns 0.45', () => {
+    expect(calcDM(0)).toBe(0.45);
+  });
+
+  it('DM is monotonically increasing', () => {
+    let prev = calcDM(0);
+    for (let d = 5; d <= 100; d += 5) {
+      const curr = calcDM(d);
+      expect(curr).toBeGreaterThan(prev);
+      prev = curr;
+    }
+  });
+});
+
+describe('RSI — PM continuous equation (Eq. 5) vs published Tables A4a/A4b', () => {
+  // PM flexion anchor points:
+  //   P:  0    10    20    30    40    50    60    70    80    90
+  //   PM: 1.00 1.11  1.24  1.37  1.52  1.68  1.86  2.05  2.27  2.50
+  const flexionPoints = [
+    { p: 0,  pm: 1.00 },
+    { p: 10, pm: 1.11 },
+    { p: 20, pm: 1.24 },
+    { p: 30, pm: 1.37 },
+    { p: 40, pm: 1.52 },
+    { p: 50, pm: 1.68 },
+    { p: 60, pm: 1.86 },
+    { p: 70, pm: 2.05 },
+    { p: 80, pm: 2.27 },
+    { p: 90, pm: 2.50 },
+  ];
+
+  it.each(flexionPoints)('PM flexion at $p° → $pm', ({ p, pm }) => {
+    expect(calcPM(p, 'flexion')).toBeCloseTo(pm, 1);
+  });
+
+  // PM extension anchor points:
+  //   P:  0    10    20    30    40    50    60    70    80    90
+  //   PM: 1.00 1.00  1.00  1.00  1.03  1.11  1.25  1.45  1.70  2.01
+  const extensionPoints = [
+    { p: 0,  pm: 1.00 },
+    { p: 10, pm: 1.00 },
+    { p: 20, pm: 1.00 },
+    { p: 30, pm: 1.00 },
+    { p: 40, pm: 1.03 },
+    { p: 50, pm: 1.11 },
+    { p: 60, pm: 1.25 },
+    { p: 70, pm: 1.45 },
+    { p: 80, pm: 1.70 },
+    { p: 90, pm: 2.01 },
+  ];
+
+  it.each(extensionPoints)('PM extension at $p° → $pm', ({ p, pm }) => {
+    expect(calcPM(p, 'extension')).toBeCloseTo(pm, 1);
+  });
+
+  it('extension ≤ 30° always returns 1.0', () => {
+    for (let p = 0; p <= 30; p += 5) {
+      expect(calcPM(p, 'extension')).toBe(1.0);
     }
   });
 
-  it('EM table: all 11 anchor points', () => {
-    const expected = [0.10, 2.60, 5.10, 7.60, 10.10, 12.60, 15.10, 17.60, 20.10, 22.60, 27.78];
-    for (let i = 0; i <= 10; i++) {
-      expect(interpolate(EM_TABLE, i * 10)).toBeCloseTo(expected[i], 2);
+  it('flexion PM > extension PM at same angle for angles > 0°', () => {
+    for (const a of [10, 30, 50, 70, 90]) {
+      expect(calcPM(a, 'flexion')).toBeGreaterThan(calcPM(a, 'extension'));
     }
   });
+});
 
-  it('DM table: all 11 anchor points', () => {
-    const expected = [0.45, 3.55, 6.65, 9.75, 12.85, 15.95, 19.05, 22.00, 24.56, 26.82, 28.84];
-    for (let i = 0; i <= 10; i++) {
-      expect(interpolate(DM_TABLE, i * 10)).toBeCloseTo(expected[i], 2);
-    }
+describe('RSI — HM continuous equation (Eq. 6) vs published Table A5', () => {
+  // Input: hours per day
+  // Published anchor points:
+  //   H:  0    1     2     3     4     5     6     7     8     9     10    11    12
+  //   HM: 0.20 0.52  0.62  0.70  0.77  0.83  0.89  0.95  1.00  1.05  1.10  1.15  1.20
+  const published = [
+    { h: 0,  hm: 0.20 },
+    { h: 1,  hm: 0.52 },
+    { h: 2,  hm: 0.62 },
+    { h: 3,  hm: 0.70 },
+    { h: 4,  hm: 0.77 },
+    { h: 5,  hm: 0.83 },
+    { h: 6,  hm: 0.89 },
+    { h: 7,  hm: 0.95 },
+    { h: 8,  hm: 1.00 },
+    { h: 9,  hm: 1.05 },
+    { h: 10, hm: 1.10 },
+    { h: 11, hm: 1.15 },
+    { h: 12, hm: 1.20 },
+  ];
+
+  it.each(published)('HM at $h hrs → $hm', ({ h, hm }) => {
+    expect(calcHM(h)).toBeCloseTo(hm, 1);
   });
 
-  it('HM table: all 13 anchor points', () => {
-    const expected = [0.20, 0.52, 0.62, 0.70, 0.77, 0.83, 0.89, 0.95, 1.00, 1.05, 1.10, 1.15, 1.20];
-    for (let i = 0; i <= 12; i++) {
-      expect(interpolate(HM_TABLE, i)).toBeCloseTo(expected[i], 2);
-    }
+  it('HM at very small hours returns 0.20', () => {
+    expect(calcHM(0.01)).toBe(0.20);
   });
 
-  it('PM flexion: all 10 anchor points', () => {
-    const expected = [1.00, 1.11, 1.24, 1.37, 1.52, 1.68, 1.86, 2.05, 2.27, 2.50];
-    for (let i = 0; i <= 9; i++) {
-      expect(interpolate(PM_FLEXION_TABLE, i * 10)).toBeCloseTo(expected[i], 2);
-    }
-  });
-
-  it('PM extension: all 10 anchor points', () => {
-    const expected = [1.00, 1.00, 1.00, 1.00, 1.03, 1.11, 1.25, 1.45, 1.70, 2.01];
-    for (let i = 0; i <= 9; i++) {
-      expect(interpolate(PM_EXTENSION_TABLE, i * 10)).toBeCloseTo(expected[i], 2);
+  it('HM is monotonically increasing for H > 0.05', () => {
+    let prev = calcHM(0.1);
+    for (let h = 0.5; h <= 12; h += 0.5) {
+      const curr = calcHM(h);
+      expect(curr).toBeGreaterThan(prev);
+      prev = curr;
     }
   });
 });
 
 describe('calcRevisedSI — full RSI calculation', () => {
-  it('RSI = IM × EM × DM × PM × HM', () => {
+  it('RSI = IM × EM × DM × PM × HM (manual verification)', () => {
     const inputs: RsiInputs = {
       intensityBorg: 5, effortsPerMinute: 20, durationPerExertion: 10,
       wristAngle: 30, wristDirection: 'flexion', hoursPerDay: 8,
     };
     const r = calcRevisedSI(inputs);
-    // Manual calc: IM=6.70 × EM=5.10 × DM=3.55 × PM=1.37 × HM=1.00
-    const expected = 6.70 * 5.10 * 3.55 * 1.37 * 1.00;
-    expect(r.rsi).toBeCloseTo(expected, 1);
+    // Verify product of individual multipliers
+    const manualRsi = r.multipliers.IM * r.multipliers.EM * r.multipliers.DM *
+                      r.multipliers.PM * r.multipliers.HM;
+    expect(r.rsi).toBeCloseTo(manualRsi, 1);
   });
 
   it('low exposure → safe (RSI ≤ 10)', () => {
@@ -618,7 +757,7 @@ describe('calcRevisedSI — full RSI calculation', () => {
     expect(r.rsi).toBeGreaterThan(10);
   });
 
-  it('extension posture uses extension PM table', () => {
+  it('extension posture yields lower RSI than flexion at same angle', () => {
     const flexInputs: RsiInputs = {
       intensityBorg: 3, effortsPerMinute: 10, durationPerExertion: 10,
       wristAngle: 50, wristDirection: 'flexion', hoursPerDay: 8,
@@ -626,31 +765,41 @@ describe('calcRevisedSI — full RSI calculation', () => {
     const extInputs: RsiInputs = { ...flexInputs, wristDirection: 'extension' };
     const flexR = calcRevisedSI(flexInputs);
     const extR = calcRevisedSI(extInputs);
-    // Flexion PM at 50° = 1.68, Extension PM at 50° = 1.11 → flexion is higher
     expect(flexR.rsi).toBeGreaterThan(extR.rsi);
   });
 
-  it('zero intensity → very low RSI', () => {
+  it('zero intensity → IM = 0.40 → low RSI', () => {
     const inputs: RsiInputs = {
       intensityBorg: 0, effortsPerMinute: 10, durationPerExertion: 10,
       wristAngle: 20, wristDirection: 'flexion', hoursPerDay: 8,
     };
     const r = calcRevisedSI(inputs);
-    // IM at 0 = 0.40, so RSI = 0.40 × 2.60 × 3.55 × 1.24 × 1.00 ≈ 4.57
+    expect(r.multipliers.IM).toBe(0.40);
     expect(r.rsi).toBeLessThan(10);
     expect(r.risk).toBe('safe');
   });
 
-  it('all multipliers returned', () => {
+  it('all multipliers returned and match published values at standard inputs', () => {
+    // Borg 5 → I=0.5, 20 eff/min, 10 sec, 30° flexion, 8 hr
     const inputs: RsiInputs = {
       intensityBorg: 5, effortsPerMinute: 20, durationPerExertion: 10,
       wristAngle: 30, wristDirection: 'flexion', hoursPerDay: 8,
     };
     const r = calcRevisedSI(inputs);
-    expect(r.multipliers.IM).toBeCloseTo(6.70, 2);
-    expect(r.multipliers.EM).toBeCloseTo(5.10, 2);
-    expect(r.multipliers.DM).toBeCloseTo(3.55, 2);
-    expect(r.multipliers.PM).toBeCloseTo(1.37, 2);
-    expect(r.multipliers.HM).toBeCloseTo(1.00, 2);
+    // Published values from Tables A1–A5:
+    expect(r.multipliers.IM).toBeCloseTo(6.70, 1);  // Table A1, Borg 5
+    expect(r.multipliers.EM).toBeCloseTo(5.10, 1);  // Table A2, 20 eff/min
+    expect(r.multipliers.DM).toBeCloseTo(3.55, 1);  // Table A3, 10 sec
+    expect(r.multipliers.PM).toBeCloseTo(1.37, 1);  // Table A4a, 30° flexion
+    expect(r.multipliers.HM).toBeCloseTo(1.00, 1);  // Table A5, 8 hrs
+  });
+
+  it('inputs echoed in result', () => {
+    const inputs: RsiInputs = {
+      intensityBorg: 7, effortsPerMinute: 40, durationPerExertion: 30,
+      wristAngle: 60, wristDirection: 'extension', hoursPerDay: 10,
+    };
+    const r = calcRevisedSI(inputs);
+    expect(r.inputs).toEqual(inputs);
   });
 });
