@@ -90,6 +90,7 @@ describe('RNLE independent calculator and scope gates',()=>{
   expect(calculateLift({...baseline,applicability:'excluded'}).status).toBe('excluded');
   expect(calcNIOSH({...DEFAULT_TASK_PROFILE,loadWeight:20,repRate:10},1).notApplicable).toBe(true);
   expect(calcNIOSH({...DEFAULT_TASK_PROFILE,rnle:baseline},1).score).toBeCloseTo(10/23,10);
+  expect(calcNIOSH({...DEFAULT_TASK_PROFILE,seatedSupport:true,rnle:baseline},1).notApplicable).toBe(true);
  });
  it('separates out-of-scope, unknown inputs and zero RWL',()=>{
   expect(calculateLift({...baseline,frequency:16}).status).toBe('outside-limits');
