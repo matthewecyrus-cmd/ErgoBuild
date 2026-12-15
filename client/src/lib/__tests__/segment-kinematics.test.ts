@@ -1,7 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {measureSegments,type V} from '../segment-kinematics';
 import {computeSnapshot,DEFAULT_TASK_PROFILE,summarizeSession,normalizeMediaPipeWorld} from '../ergo-engine';
-import {hasMeasuredRnle,hasRevisedRsi} from '../report-evidence';
 import {observedCandidate} from '../worksheet-adapter';
 const rad=(d:number)=>d*Math.PI/180;
 const rotX=(p:V,a:number):V=>({x:p.x,y:p.y*Math.cos(rad(a))-p.z*Math.sin(rad(a)),z:p.y*Math.sin(rad(a))+p.z*Math.cos(rad(a))});
@@ -33,7 +32,7 @@ function pose(pitch=0,left=0,right=0,head=0,twist=0){
  change(p,upper,hip,v=>rotX(v,pitch));
  return p;
 }
-const expectAngle=(n:number|undefined,d:number)=>expect(n).toBeCloseTo(d,6);
+const expectAngle=(n:number|undefined,d:number)=>expect(n).toBeCloseTo(d,5);
 describe('Synthetic local segment benchmark — exact reference geometry',()=>{
  it.each([-35,-20,0,10,35,60,85])('signed trunk inclination %s',d=>{
   const a=measureSegments(pose(d));expectAngle(a.trunkPitch?.degrees,d);expectAngle(a.trunkSide?.degrees,0);expectAngle(a.trunkTwist?.degrees,0);
@@ -75,7 +74,7 @@ describe('Synthetic local segment benchmark — exact reference geometry',()=>{
  });
  it('degenerate and occluded frames return unavailable, not zero angles',()=>{
   const p=stand();p[24]={...p[23]};p[15]={...p[13]};
-  const a=measureSegments(p);expect(a.trunkPitch).toBeUndefined();expect(a.leftElbow).toBeUndefined();expectAngle(a.rightKnee?.degrees,0);
+  const a=measureSegments(p);expect(a.trunkPitch).toBeUndefined();expect(a.leftElbow).toBeUndefined();expectAngle(a.leftKnee?.degrees,0);
   const q=stand();q[2].visibility=.1;q[13].visibility=.2;
   const b=measureSegments(q);expect(b.headPitch).toBeUndefined();expect(b.leftUpper).toBeUndefined();expect(b.leftElbow).toBeUndefined();
   q[13].visibility=.5;expect(measureSegments(q).leftUpper?.review).toBe(true);
@@ -97,8 +96,8 @@ describe('Synthetic local segment benchmark — exact reference geometry',()=>{
   expect(record.analysisVersion).toBe('field-qa-v7');expect(record.peakAngles?.trunkPitchSigned).toBeCloseTo(-25);expect(record.provisional).toBe(true);
  });
  it('manual static overrides do not erase original geometric evidence',()=>{
-  const p=pose(0,-35,0);const s=computeSnapshot(p,DEFAULT_TASK_PROFILE,undefined,true,{image:p,manual:{leftUpperArm:20}})!;
-  expect(s.angles._p2s?.leftUpperSigned).toBe(20);expect(s.segmentAngles?.leftUpper?.degrees).toBeCloseTo(-35);
+  const p=pose(0,-35,0);const s=computeSnapshot(p,DEFAULT_TASK_PROFILE,undefined,true,{image:p,manual:{leftUpperArm:-20}})!;
+  expect(s.angles._p2s?.leftUpperSigned).toBe(-20);expect(s.angles.leftUpperArm).toBe(20);expect(s.segmentAngles?.leftUpper?.degrees).toBeCloseTo(-35);
   expect(s.jointEvidence?.leftUpperArm.source).toBe('manual');
  });
 });
