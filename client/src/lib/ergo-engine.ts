@@ -157,7 +157,7 @@ export interface TaskProfile {
   staticManualAngles?: ManualAngles;
   worksheet?: WorksheetContext;
   /** Independently measured task-level inputs, not estimated from body pose. */
-  rsiInputs?: RevisedStrainInputs & {side:'left'|'right'};
+  rsiInputs?: Partial<RevisedStrainInputs & {side:'left'|'right'}>;
 }
 
 export const DEFAULT_TASK_PROFILE: TaskProfile = {
@@ -831,7 +831,7 @@ export function calcNIOSH(task: TaskProfile, confidence: number): ScoreResult {
 /** RSI uses observed task exposure per hand. No CV/load-weight substitutions. */
 export function calcRSI(_angles: BodyAngles, task: TaskProfile, confidence: number): ScoreResult {
   const na=(message:string):ScoreResult=>({score:0,riskLevel:'negligible',actionLevel:0,interpretation:'N/A — '+message,components:{},confidence:0,notApplicable:true});
-  const input=task.rsiInputs;
+  const input=task.rsiInputs as (RevisedStrainInputs & {side:'left'|'right'})|undefined;
   if(!input||!['left','right'].includes(input.side))return na('Enter independently assessed intensity, effort frequency, effort duration, signed wrist posture, daily exposure and hand.');
   try {
     const {score,IM,EM,DM,PM,HM,aboveThreshold}=revisedStrainIndex(input);
@@ -1382,7 +1382,7 @@ export function summarizeSession(
     motionProfileKey,
     trackingQuality,
     kneeConvention: 'flexion-v1', attemptedSamples, trackingCoveragePct,
-    analysisVersion: 'field-qa-v5', scoreReview, provisional: trackingQuality === 'poor' || trackingCoveragePct < 80 || !!scoreReview,
+    analysisVersion: 'field-qa-v5', scoreReview, provisional: true,
     trackingDiagnostics: meta?.trackingDiagnostics,
     peakThumbnailVerified: meta?.peakThumbnailVerified,
   };
