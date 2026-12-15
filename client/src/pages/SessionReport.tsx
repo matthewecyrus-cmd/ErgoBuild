@@ -108,6 +108,10 @@ const BASE_ANGLE_SAFE_RANGES: Record<string, { safe: [number, number]; label: st
   neckRelativeSigned: {safe:[0,20],label:'Candidate neck angle (+flex / -ext)'},
   headPitchVertical:{safe:[0,20],label:'Facial axis vs vertical (+down/-up)'},
   headPitchRelative:{safe:[0,20],label:'Facial axis vs torso (+down/-up)'},
+  trunkPitchSigned:{safe:[-20,20],label:'Trunk sagittal (+flex / -ext)'},
+  leftUpperSigned:{safe:[-20,20],label:'L arm sagittal (+flex / -ext)'},
+  rightUpperSigned:{safe:[-20,20],label:'R arm sagittal (+flex / -ext)'},
+  headTwistSigned:{safe:[-20,20],label:'Head axial orientation proxy'},
   leftLowerArm: {safe:[60,100],label:'L. Elbow flexion'},
   rightLowerArm: {safe:[60,100],label:'R. Elbow flexion'},
   trunkFlexion:  { safe: [-20, 20],  label: 'Trunk Flexion' },
@@ -846,7 +850,7 @@ function AngleRow({ angleKey, value, lowConf, motionProfile }: { angleKey: strin
   const ranges = getAngleSafeRanges(motionProfile);
   const info = ranges[angleKey];
   if (!info) return null;
-  const reviewOnly = /Wrist|LowerArm|hipFlexion|neckVertical|neckRelativeSigned|headPitch/.test(angleKey);
+  const reviewOnly = /Wrist|LowerArm|hipFlexion|neckVertical|neckRelativeSigned|headPitch|Signed/.test(angleKey);
   const risk = lowConf || reviewOnly ? 'safe' : getAngleRisk(angleKey, value, motionProfile);
   const color = lowConf || reviewOnly ? '#64748b' : angleColor(risk);
   const [lo, hi] = info.safe;
