@@ -1,4 +1,4 @@
-import {hasRevisedRsi} from '@/lib/report-evidence';
+import {hasRevisedRsi,hasMeasuredRnle} from '@/lib/report-evidence';
 import {reviewSummary,peakEvidence} from '@/lib/report-evidence';
 /**
  * SessionReport — ErgoKit
@@ -79,7 +79,7 @@ const SCORE_EXPLAINERS = {
   },
   niosh: {
     name: 'NIOSH LI', fullName: 'NIOSH Lifting Index', icon: '📦',
-    whatIsIt: "The NIOSH Lifting Index tells you whether the weight being lifted is safe for most people. It compares the actual load to the maximum recommended weight for that specific lifting situation.",
+    whatIsIt: "The NIOSH Lifting Index compares the measured load to its recommended weight limit for an applicable two-handed lifting task. An LI at or below 1 does not establish safety.",
     scale: [
       { range: '< 1.0', label: 'Safe', color: 'text-green-600', bg: 'bg-green-50 border-green-200', meaning: 'The lift is safe for most workers. No changes needed.' },
       { range: '1.0–2.0', label: 'Caution', color: 'text-yellow-600', bg: 'bg-yellow-50 border-yellow-200', meaning: 'Some workers may be at risk. Consider reducing the load or improving lifting conditions.' },
@@ -747,7 +747,7 @@ function ComparisonPanel({ current, baseline }: { current: SessionRecord; baseli
   const rows = [
     { label: 'RULA', curr: current.avgRula, base: baseline.avgRula },
     { label: 'REBA', curr: current.avgReba, base: baseline.avgReba },
-    ...((current.snapshots[0]?.niosh.notApplicable ?? current.taskProfile?.loadWeight === 0) || (baseline.snapshots[0]?.niosh.notApplicable ?? baseline.taskProfile?.loadWeight === 0) ? [] : [{ label: 'NIOSH LI', curr: current.avgNiosh, base: baseline.avgNiosh }]),
+    ...(hasMeasuredRnle(current)&&hasMeasuredRnle(baseline)?[{ label: 'NIOSH LI', curr: current.avgNiosh, base: baseline.avgNiosh }]:[]),
     ...(hasRevisedRsi(current)&&hasRevisedRsi(baseline)?[{ label: 'RSI', curr: current.avgRsi, base: baseline.avgRsi }]:[]),
   ];
   return (
@@ -1047,9 +1047,9 @@ export default function SessionReport() {
   const peakReba = session.peakReba ?? Math.round(session.avgReba);
   const rulaRisk: RiskLevel = peakRula >= 7 ? 'very-high' : peakRula >= 5 ? 'high' : peakRula >= 3 ? 'medium' : 'low';
   const rebaRisk: RiskLevel = peakReba >= 11 ? 'very-high' : peakReba >= 8 ? 'high' : peakReba >= 4 ? 'medium' : peakReba >= 2 ? 'low' : 'negligible';
-  const nioshNA = session.snapshots[0]?.niosh.notApplicable ?? (session.avgNiosh === 0 && session.taskProfile?.loadWeight === 0);
+  const nioshNA = !hasMeasuredRnle(session);
   const rsiNA = !hasRevisedRsi(session);
-  const nioshRisk: RiskLevel = nioshNA ? 'negligible' : session.avgNiosh >= 2 ? 'high' : session.avgNiosh >= 1 ? 'medium' : 'low';
+  const nioshRisk: RiskLevel = nioshNA ? 'negligible' : session.avgNiosh >= 3 ? 'very-high' : session.avgNiosh >= 2 ? 'high' : session.avgNiosh > 1 ? 'medium' : 'low';
   const rsiRisk: RiskLevel = rsiNA ? 'negligible' : session.avgRsi > 10 ? 'high' : 'low';
 
   return (
@@ -1195,7 +1195,7 @@ export default function SessionReport() {
           <ScoreCard type="rula" score={peakRula} riskLevel={rulaRisk} isPeak candidate={!!session.scoreReview} />
           <ScoreCard type="reba" score={peakReba} riskLevel={rebaRisk} isPeak candidate={!!session.scoreReview} />
           <ScoreCard type="niosh" score={session.avgNiosh} riskLevel={nioshRisk} notApplicable={nioshNA} />
-          {nioshNA && session.taskProfile?.loadWeight > 0 && <p className="text-sm text-amber-800">{session.snapshots[0]?.niosh.interpretation ?? "No valid lifting index — verify lifting inputs."}</p>}
+          {nioshNA && <p className="text-sm text-amber-800">{session.analysisVersion!=='field-qa-v6'?'Legacy LI: reassess with independent RNLE measurements.':session.snapshots[0]?.niosh.interpretation ?? 'No valid lifting index — verify lifting inputs.'}</p>}
           <ScoreCard type="rsi" score={session.avgRsi} riskLevel={rsiRisk} notApplicable={rsiNA} />
         </div>
       </div>
