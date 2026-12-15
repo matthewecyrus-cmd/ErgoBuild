@@ -1,4 +1,4 @@
-import {hasRevisedRsi} from './report-evidence';
+import {hasRevisedRsi,hasMeasuredRnle} from './report-evidence';
 import {reviewSummary,peakEvidence} from './report-evidence';
 /**
  * pdf-export.ts — ErgoKit
@@ -41,7 +41,7 @@ function scoreRebaRisk(s: number): RiskLevel {
   return s >= 11 ? 'very-high' : s >= 8 ? 'high' : s >= 4 ? 'medium' : 'low';
 }
 function scoreNioshRisk(s: number): RiskLevel {
-  return s >= 2 ? 'high' : s >= 1 ? 'medium' : 'low';
+  return s >= 3 ? 'very-high' : s >= 2 ? 'high' : s > 1 ? 'medium' : 'low';
 }
 function scoreRsiRisk(s: number): RiskLevel {
   return s > 10 ? 'high' : 'low';
@@ -266,7 +266,7 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
       label: 'NIOSH LI', fullName: 'NIOSH Lifting Index',
       score: session.avgNiosh, sustained: null,
       risk: scoreNioshRisk(session.avgNiosh) as RiskLevel, max: 3,
-      nioshNA: session.snapshots[0]?.niosh.notApplicable ?? (session.avgNiosh === 0 && session.taskProfile?.loadWeight === 0),
+      nioshNA: !hasMeasuredRnle(session),
     },
     {
       label: 'RSI', fullName: 'Revised Strain Index (2017)',
