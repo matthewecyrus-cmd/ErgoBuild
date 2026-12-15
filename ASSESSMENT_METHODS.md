@@ -1,4 +1,4 @@
-# ErgoKit assessment methods — v5 QA reconstruction
+# ErgoKit assessment methods — v6 QA
 
 ## Status
 Reconstructed from the last pushed Claude commit 5521a09 on field-qa-v4. The later local rewrite was unavailable. The v5 scoring code is on a separate branch. Earlier CV changes are retained; all automatic assessments remain provisional pending independent measurement validation.
@@ -14,7 +14,7 @@ Reconstructed from the last pushed Claude commit 5521a09 on field-qa-v4. The lat
 - Static posture overrides apply to a confirmed single unchanging posture only; never carry them across video uploads or to live scan.
 - CV magnitude-only geometry cannot establish signed flexion, force, support, load pattern, wrist twist or static duration. Unverified values in candidate scoring are not confirmed zero risk. Sensitivity ranges cover selected inputs only, not statistical confidence intervals or complete bounds. Verify all worksheet adjustments before interpreting.
 - The historical Pose2Sim-inspired score functions remain for parity regression; active scoring uses worksheet-scoring.ts and worksheet-adapter.ts.
-- RNLE remains the earlier implementation. Full applicability criteria, frequency/recovery rules, destination-control/endpoint evaluation and compound tasks still need a separate source audit. Do not claim the v5 test run validates those cases.
+- RNLE v6 uses an independent single-task calculator in client/src/lib/rnle.ts. It requires assessor-confirmed scope, measured kg/cm/degree inputs, representative lift frequency, coupling and the chronological work/recovery schedule. Origin controls FM; each required endpoint uses its own HM, VM, AM and CM. Significant destination control requires separate destination geometry and selects the lower RWL. Missing/excluded inputs and out-of-range zero RWL are distinct outcomes; the latter is flagged for review, not represented as a safe zero LI.
 - No field validation, clinical validity claim or head-to-head comparison against commercial systems is established by these tests. Risk categories are screening indicators, not injury probabilities.
 
 ## Automated evidence
@@ -22,5 +22,18 @@ GitHub Actions run 49462725083, commit 0adde78236bd8801a6c3104a43e1dfec6423ad74:
 
 ## Next gates
 1. Rerun the same eight posture clips with explicit independent worksheet ratings and no unverified auto-adjustment treated as fact.
-2. Independent RNLE verification and end-to-end browser/runtime tests.
-3. Ground-truth joint-angle accuracy, motion/exposure and inter-rater testing across representative workers, camera views, occlusion, tasks and conditions. Keep v4 and v5 scoring results distinguishable.
+2. RNLE compound/multitask assessment (CLI/VLI/SLI as appropriate), additional independent worked examples and end-to-end browser/runtime tests.
+3. Ground-truth joint-angle accuracy, motion/exposure and inter-rater testing across representative workers, camera views, occlusion, tasks and conditions. Keep v4, v5 and v6 scoring results distinguishable.
+
+
+## v6: RNLE source and verification notes
+
+Primary source: Waters TR, Putz-Anderson V, Garg A. Applications Manual for the Revised NIOSH Lifting Equation, DHHS (NIOSH) Publication 94-110, September 2021 revision. https://doi.org/10.26616/NIOSHPUB94110revised092021 . Scope §1.2, frequency/duration §1.3.5 and Table 5, coupling §1.3.6 and Table 7, single-task worksheet §2.1, worked package-inspection example §3.3.1 and Figure 14.
+
+- The short-duration recovery ratio is 1.0, not the superseded 1.2. For a work period up to 60 minutes followed by another lifting session, insufficient recovery joins the work periods. Moderate-duration recovery is 0.3 times work duration. Long-duration work requires standard rest allowances and the tool rejects more than eight hours of work.
+- The frequency input is an observed 15-minute average; intermittent averaging is permitted only when the active rate does not exceed 15/min. The assessor must identify representative exposures. Linear interpolation is used between supported positive table values only; above the positive frequency maximum the RWL is zero.
+- The metric calculator uses the exact 23 kg load constant and cm equations without intermediate rounding. Published US customary worksheet examples may differ slightly because of their 51 lb constant and rounded multipliers. Figure 14 yields published destination LI 1.7 and exact metric LI approximately 1.759 with converted inputs. Tests check these conventions separately.
+- Generic task weight, repetitions, duration and old measurement sliders do not establish a valid RNLE result. Historical sessions retain stored numbers but the current measured RNLE displays and rollups exclude legacy LI values. RULA, REBA and RSI retain their existing v5 logic.
+- This is a single-task implementation, not a compound lifting assessment. For variable lifting exposures, multiple task types, excluded handling tasks, or conditions outside RNLE scope, additional methods are needed. A computed LI does not establish absence of risk or certify a workplace. Field accuracy and offline runtime isolation remain unverified by static build checks alone.
+
+Automated QA: branch field-qa-v6-rnle; build workflow for source commit d39a5285fd61f71512b4ed754ef6a550e71b01d5: https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/49645095921 .
