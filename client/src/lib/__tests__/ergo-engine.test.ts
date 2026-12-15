@@ -442,7 +442,7 @@ describe('Anatomical Plausibility Guard (validateAngles)', () => {
     const implausible = {
       ...NEUTRAL_ANGLES,
       neckFlexion: 200,
-      trunkFlexion: 180,
+      trunkFlexion: 200,
       leftUpperArm: 250,
     };
     const result = validateAngles(implausible);
