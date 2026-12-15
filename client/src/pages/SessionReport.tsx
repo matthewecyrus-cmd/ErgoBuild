@@ -1,5 +1,5 @@
 import {hasRevisedRsi,hasMeasuredRnle} from '@/lib/report-evidence';
-import {reviewSummary,peakEvidence,geometryCapture} from '@/lib/report-evidence';
+import {reviewSummary,peakEvidence,geometryCapture,skeletalSummaryText} from '@/lib/report-evidence';
 /**
  * SessionReport — ErgoKit
  * =======================
@@ -1200,11 +1200,12 @@ export default function SessionReport() {
           <ScoreCard type="rula" score={peakRula} riskLevel={rulaRisk} isPeak candidate={!!session.scoreReview} />
           <ScoreCard type="reba" score={peakReba} riskLevel={rebaRisk} isPeak candidate={!!session.scoreReview} />
           <ScoreCard type="niosh" score={session.avgNiosh} riskLevel={nioshRisk} notApplicable={nioshNA} />
-          {nioshNA && <p className="text-sm text-amber-800">{(session.analysisVersion!=='field-qa-v6'&&session.analysisVersion!=='field-qa-v7')?'Legacy LI: reassess with independent RNLE measurements.':session.snapshots[0]?.niosh.interpretation ?? 'No valid lifting index — verify lifting inputs.'}</p>}
+          {nioshNA && <p className="text-sm text-amber-800">{(session.analysisVersion!=='field-qa-v6'&&session.analysisVersion!=='field-qa-v7'&&session.analysisVersion!=='field-qa-v8')?'Legacy LI: reassess with independent RNLE measurements.':session.snapshots[0]?.niosh.interpretation ?? 'No valid lifting index — verify lifting inputs.'}</p>}
           <ScoreCard type="rsi" score={session.avgRsi} riskLevel={rsiRisk} notApplicable={rsiNA} />
         </div>
       </div>
 
+      {session.skeletalSummary&&<Card><CardHeader><CardTitle className="text-sm">Subject segment-length consistency</CardTitle><p className="text-xs text-muted-foreground">{skeletalSummaryText(session)}</p></CardHeader><CardContent><div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">{Object.entries(session.skeletalSummary.references).map(([name,r])=><div key={name} className="border rounded p-2"><strong>{name}</strong><p>{(r.meters*100).toFixed(1)} cm · {r.samples} observations</p><p>{Math.round(r.relativeMad*100)}% relative MAD</p></div>)}</div><p className="text-xs mt-3 text-muted-foreground">Experimental reference from model estimates, not measured body dimensions. Projection is diagnostic only; no scoring angles have been replaced.</p></CardContent></Card>}
       {session.scoreReview && <Card><CardHeader><CardTitle className="text-sm">Measurement evidence and scoring inputs</CardTitle><p className="text-xs text-muted-foreground">{reviewSummary(session)}</p></CardHeader><CardContent className="space-y-4">{peakEvidence(session).map(item=><div key={item.method} className="border rounded p-3 text-xs"><h4 className="font-semibold">{item.method} candidate peak {item.score} · {item.side} side · sample {item.index+1}{item.range?` · conditional range ${item.range.join('–')}`:''}</h4><div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">{Object.entries(item.components).map(([name,value])=><div key={name}><span className="text-muted-foreground">{name}: </span><strong>{value}</strong></div>)}</div><div className="mt-3 space-y-1">{Object.entries(item.evidence).map(([name,q])=><div key={name}>{name}: <strong>{q.source}</strong>{q.visibility!==undefined?` (${Math.round(q.visibility*100)}% min visibility)`:''} · {q.review?'review required':'estimate available'} — {q.reason}</div>)}</div></div>)}</CardContent></Card>}
       {/* Video Replay */}
       <VideoReplay session={session} />
