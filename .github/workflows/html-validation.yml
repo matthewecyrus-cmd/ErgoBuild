@@ -1,7 +1,7 @@
 name: ErgoKit standalone HTML QA
 on:
   push:
-    branches: ['audit/ergo-remediation-pass2', 'field-qa-v5-scoring', 'field-qa-v6-rnle', 'field-qa-v7-biomechanics']
+    branches: ['audit/ergo-remediation-pass2', 'field-qa-v5-scoring', 'field-qa-v6-rnle', 'field-qa-v7-biomechanics', 'field-qa-v8-calibration']
     paths:
       - '.github/workflows/html-validation.yml'
       - 'scripts/**'
@@ -26,7 +26,7 @@ jobs:
       - name: Full regression suite
         run: pnpm exec vitest run
       - name: Geometry benchmark CLI smoke test
-        if: github.ref_name == 'field-qa-v7-biomechanics'
+        if: github.ref_name == 'field-qa-v7-biomechanics' || github.ref_name == 'field-qa-v8-calibration'
         run: node scripts/benchmark-geometry.mjs benchmarks/synthetic-neutral.json
       - name: TypeScript check
         run: pnpm run check
