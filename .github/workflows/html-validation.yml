@@ -6,6 +6,7 @@ on:
       - '.github/workflows/html-validation.yml'
       - 'scripts/**'
       - 'client/**'
+      - 'benchmarks/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,6 +25,9 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Full regression suite
         run: pnpm exec vitest run
+      - name: Geometry benchmark CLI smoke test
+        if: github.ref_name == 'field-qa-v7-biomechanics'
+        run: node scripts/benchmark-geometry.mjs benchmarks/synthetic-neutral.json
       - name: TypeScript check
         run: pnpm run check
       - name: Vendor assets
