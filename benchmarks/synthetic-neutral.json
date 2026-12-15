@@ -1,0 +1,436 @@
+{
+  "schema": "ergokit-segment-reference-v1",
+  "provenance": "synthetic",
+  "frames": [
+    {
+      "id": "neutral-001",
+      "group": "complete",
+      "landmarks": [
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": -0.18,
+          "y": 1.5,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": 0.18,
+          "y": 1.5,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": -0.18,
+          "y": 1.2,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": 0.18,
+          "y": 1.2,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": -0.18,
+          "y": 0.95,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": 0.18,
+          "y": 0.95,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": -0.18,
+          "y": 1,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": 0.18,
+          "y": 1,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": -0.18,
+          "y": 0.55,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": 0.18,
+          "y": 0.55,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": -0.18,
+          "y": 0.1,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": 0.18,
+          "y": 0.1,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        }
+      ],
+      "expected": {
+        "trunkPitch": 0,
+        "trunkSide": 0,
+        "trunkTwist": 0,
+        "leftUpper": 0,
+        "rightUpper": 0,
+        "leftElbow": 0,
+        "rightElbow": 0,
+        "leftKnee": 0,
+        "rightKnee": 0
+      }
+    },
+    {
+      "id": "neutral-002",
+      "group": "occluded",
+      "landmarks": [
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": -0.18,
+          "y": 1.5,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": 0.18,
+          "y": 1.5,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": -0.18,
+          "y": 1.2,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0.18,
+          "y": 1.2,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": -0.18,
+          "y": 0.95,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": 0.18,
+          "y": 0.95,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": -0.18,
+          "y": 1,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": 0.18,
+          "y": 1,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": -0.18,
+          "y": 0.55,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": 0.18,
+          "y": 0.55,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": -0.18,
+          "y": 0.1,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": 0.18,
+          "y": 0.1,
+          "z": 0,
+          "visibility": 1
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "visibility": 0
+        }
+      ],
+      "expected": {
+        "trunkPitch": 0,
+        "trunkSide": 0,
+        "trunkTwist": 0,
+        "leftUpper": 0,
+        "rightUpper": 0,
+        "leftElbow": 0,
+        "rightElbow": 0,
+        "leftKnee": 0,
+        "rightKnee": 0
+      }
+    }
+  ]
+}
