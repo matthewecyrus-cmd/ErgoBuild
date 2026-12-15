@@ -1,5 +1,5 @@
 import {hasRevisedRsi,hasMeasuredRnle} from './report-evidence';
-import {reviewSummary,peakEvidence} from './report-evidence';
+import {reviewSummary,peakEvidence,skeletalSummaryText} from './report-evidence';
 /**
  * pdf-export.ts — ErgoKit
  * =======================
@@ -489,6 +489,10 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
     y += 10;
   }
 
+  if(session.skeletalSummary){
+    checkPage(22);setFont(10,'bold');setColor(15,23,42);doc.text('Segment-length consistency QA',MARGIN,y);y+=6;
+    setFont(8);const lines=doc.splitTextToSize(sanitizePdfText(skeletalSummaryText(session)),CONTENT_W);checkPage(lines.length*4+3);doc.text(lines,MARGIN,y);y+=lines.length*4+4;
+  }
   if(session.scoreReview){
     checkPage(22);setFont(11,'bold');setColor(15,23,42);doc.text('Measurement evidence and component scores',MARGIN,y);y+=8;
     for(const item of peakEvidence(session)){
