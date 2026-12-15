@@ -713,7 +713,7 @@ export function calcREBA(angles: BodyAngles, task: TaskProfile, confidence: numb
 // ─── NIOSH LIFTING EQUATION (2021 revision) ───────────────────────
 /** The task's generic weight/repetition fields are not measured RNLE inputs. */
 export function calcNIOSH(task:TaskProfile,confidence:number):ScoreResult{
-  const result=calculateLift(task.rnle);
+  const result=calculateLift(task.seatedSupport===true&&task.rnle?{...task.rnle,applicability:'excluded'}:task.rnle);
   if(!('origin' in result)){
     return {score:0,riskLevel:'negligible',actionLevel:0,notApplicable:true,interpretation:'N/A — '+result.reason,components:{},confidence:0};
   }
