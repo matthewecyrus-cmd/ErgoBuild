@@ -1,11 +1,11 @@
 /** Fixed-rate source-time sampling. Sample the middle of each time bucket. */
 export const SAMPLE_RATE = 3;
-export function sampleCount(duration: number): number {
-  return Number.isFinite(duration) && duration > 0 ? Math.ceil(duration * SAMPLE_RATE - 1e-8) : 0;
+export function sampleCount(duration: number, rate = SAMPLE_RATE): number {
+  return Number.isFinite(duration) && duration > 0 && Number.isFinite(rate) && rate > 0 ? Math.ceil(duration * rate - 1e-8) : 0;
 }
-export function sampleTime(index: number, duration: number): number {
-  if (!Number.isInteger(index) || index < 0 || index >= sampleCount(duration)) throw new RangeError('Invalid sample index');
-  return (index / SAMPLE_RATE + Math.min(duration, (index + 1) / SAMPLE_RATE)) / 2;
+export function sampleTime(index: number, duration: number, rate = SAMPLE_RATE): number {
+  if (!Number.isInteger(index) || index < 0 || index >= sampleCount(duration, rate)) throw new RangeError('Invalid sample index');
+  return (index / rate + Math.min(duration, (index + 1) / rate)) / 2;
 }
 /** Resolve only once the requested video position is decoded. Never score a stale frame after a timeout. */
 export function seekDecodedFrame(video: HTMLVideoElement, time: number): Promise<void> {
