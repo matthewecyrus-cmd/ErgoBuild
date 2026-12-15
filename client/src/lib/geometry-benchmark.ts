@@ -58,7 +58,7 @@ export function benchmarkGeometry(data:BenchmarkInput){
   const rows=items.flatMap(({frame,angles})=>finite(frame.expected[k])?[{actual:angles[k] as Estimate|undefined,reference:frame.expected[k]!}]:[]);
   return rows.length?[metric(k,rows)]:[];
  });
- const groups=[...new Set(data.frames.map(f=>f.group))].map(group=>({group,metrics:summarize(evaluated.filter(x=>x.frame.group===group))}));
+ const groups=Array.from(new Set(data.frames.map(f=>f.group))).map(group=>({group,metrics:summarize(evaluated.filter(x=>x.frame.group===group))}));
  return {schema:data.schema,provenance:data.provenance,frames:data.frames.length,metrics:summarize(evaluated),groups,
  warning:'Geometry-only benchmark; CV inference is not run here. Error metrics are conditional on available estimates. Coverage and review rates must be interpreted together with error.'};
 }
