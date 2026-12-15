@@ -156,7 +156,7 @@ export function usePoseDetection(
       if(hasWorld){
         if(lastWorldTimeRef.current!==undefined&&now-lastWorldTimeRef.current>2000)calibrationRef.current.reset();
         lastWorldTimeRef.current=now;
-        const metric=normalizeMediaPipeWorld(world);
+        const metric=normalizeMediaPipeWorld(world,taskProfileRef.current.cameraRollDeg??0);
         const skeletal=calibrationRef.current.observe(metric,now,raw);
         snap=computeSnapshot(metric,taskProfileRef.current,undefined,true,{image:raw,skeletal});
       }
