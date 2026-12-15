@@ -1,3 +1,4 @@
+import {summarizeExposure,type ExposureSummary} from './exposure-summary';
 /**
  * ErgoKit — Enterprise Ergonomics Engine
  * =========================================
@@ -60,7 +61,10 @@ export type Landmarks = Landmark[];
 /** Convert MediaPipe camera-space world landmarks (Y down) into the
  * scoring engine's Y-up, pelvis-aligned coordinate system. This removes
  * camera yaw from trunk rotation without removing shoulder-pelvis twist. */
-export function normalizeMediaPipeWorld(raw: Landmarks): Landmarks {
+export function normalizeMediaPipeWorld(raw: Landmarks, rollDeg=0): Landmarks {
+  // Positive roll = a true vertical line leans right at its top in the image.
+  const a=(Number.isFinite(rollDeg)?Math.max(-45,Math.min(45,rollDeg)):0)*Math.PI/180;
+  if(a!==0)raw=raw.map(p=>({...p,x:p.x*Math.cos(a)+p.y*Math.sin(a),y:p.y*Math.cos(a)-p.x*Math.sin(a)}));
   const l = raw[MP.LEFT_HIP], r = raw[MP.RIGHT_HIP];
   const dx = l && r ? r.x - l.x : 0, dz = l && r ? r.z - l.z : 0;
   const width = Math.hypot(dx, dz);
@@ -164,6 +168,9 @@ export interface TaskProfile {
   /** Overrides apply to every sample ONLY for assessor-confirmed static clips. */
   staticManualAngles?: ManualAngles;
   worksheet?: WorksheetContext;
+  /** Measured image roll; pitch must be level. */
+  cameraRollDeg?: number;
+  videoSampleRate?: 3|6|10;
   /** Independent RNLE measurements and applicability, never inferred from generic task defaults. */
   rnle?: LiftDraft;
   /** Independently measured task-level inputs, not estimated from body pose. */
@@ -1033,9 +1040,10 @@ export interface SessionRecord {
   trackingCoveragePct?: number;
   /** True only when the thumbnail was captured synchronously with peak RULA. */
   peakThumbnailVerified?: boolean;
-  analysisVersion?: 'field-qa-v3'|'field-qa-v4'|'field-qa-v5'|'field-qa-v6'|'field-qa-v7'|'field-qa-v8';
+  analysisVersion?: 'field-qa-v3'|'field-qa-v4'|'field-qa-v5'|'field-qa-v6'|'field-qa-v7'|'field-qa-v8'|'release-rc1';
   /** Conditional peak sensitivity to selected unresolved inputs, not statistical bounds. */
   scoreReview?: {rula:[number,number];reba:[number,number];reviewSamples:number;handMatches:{left:number;right:number};sampleCount:number};
+  exposure?: ExposureSummary;
   skeletalSummary?: {samples:number;ready:number;flagged:number;severe:number;references:CalibrationProfile;byEdge:Partial<Record<Edge,number>>};
   provisional?: boolean;
   trackingDiagnostics?: {attempts:number; detected:number; lowVisibility:number; rejected:number; inferenceErrors:number; lastInvalid:string; lastError:string};
@@ -1162,25 +1170,11 @@ export function summarizeSession(
   task: TaskProfile,
   durationSec: number,
   source: SessionSource = 'camera',
-  meta?: { assessor?: string; department?: string; location?: string; notes?: string; thumbnailDataUrl?: string; motionProfileKey?: MotionProfileKey; attemptedSamples?: number; peakThumbnailVerified?: boolean; trackingDiagnostics?: SessionRecord['trackingDiagnostics'] },
+  meta?: { assessor?: string; department?: string; location?: string; notes?: string; thumbnailDataUrl?: string; motionProfileKey?: MotionProfileKey; attemptedSamples?: number; peakThumbnailVerified?: boolean; trackingDiagnostics?: SessionRecord['trackingDiagnostics']; exposureDurationSec?:number; sampleRate?:number },
 ): SessionRecord {
-  // Outlier filtering: remove snapshots where REBA is a statistical outlier
-  // (>2.5 std deviations from median) — these are tracking artifact frames from fast motion
-  // Only filter if we have enough samples to compute reliable statistics
-  let filteredSnapshots = snapshots;
-  if (snapshots.length >= 10) {
-    const rebaScores = snapshots.map(s => s.reba.score);
-    const sorted = [...rebaScores].sort((a, b) => a - b);
-    const median = sorted[Math.floor(sorted.length / 2)];
-    const mean = rebaScores.reduce((a, b) => a + b, 0) / rebaScores.length;
-    const variance = rebaScores.reduce((s, v) => s + (v - mean) ** 2, 0) / rebaScores.length;
-    const stdDev = Math.sqrt(variance);
-    const threshold = 2.5;
-    filteredSnapshots = snapshots.filter(s => Math.abs(s.reba.score - median) <= threshold * stdDev);
-    // Ensure we don't filter out too many frames (keep at least 70%)
-    if (filteredSnapshots.length < snapshots.length * 0.7) filteredSnapshots = snapshots;
-  }
-
+  // Preserve genuine transient demanding postures; do not delete statistical score outliers.
+  const filteredSnapshots = snapshots;
+  const exposure=source==='video-upload'&&meta?.sampleRate&&meta.exposureDurationSec!==undefined?summarizeExposure(snapshots,meta.exposureDurationSec,meta.sampleRate):undefined;
   const avg = (fn: (s: ErgoSnapshot) => number) =>
     filteredSnapshots.length ? filteredSnapshots.reduce((s, x) => s + fn(x), 0) / filteredSnapshots.length : 0;
 
@@ -1278,7 +1272,8 @@ export function summarizeSession(
     peakReba: peakRebaScore,
     peakRulaFrame,
     peakRebaFrame,
-    timeInHighRiskPct,
+    timeInHighRiskPct:exposure&&exposure.observedSec>0?Math.round(100*exposure.highCandidateSec/exposure.observedSec):timeInHighRiskPct,
+    exposure,
     peakRisk,
     taskProfile: task,
     source,
@@ -1339,7 +1334,7 @@ export function summarizeSession(
     motionProfileKey,
     trackingQuality,
     kneeConvention: 'flexion-v1', attemptedSamples, trackingCoveragePct,
-    analysisVersion: calibrated.length?'field-qa-v8':snapshots.some(s=>s.segmentAngles)?'field-qa-v7':'field-qa-v6', scoreReview, skeletalSummary, provisional: true,
+    analysisVersion: exposure?'release-rc1':calibrated.length?'field-qa-v8':snapshots.some(s=>s.segmentAngles)?'field-qa-v7':'field-qa-v6', scoreReview, skeletalSummary, provisional: true,
     trackingDiagnostics: meta?.trackingDiagnostics,
     peakThumbnailVerified: meta?.peakThumbnailVerified,
   };
