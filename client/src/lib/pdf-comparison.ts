@@ -1,3 +1,4 @@
+import {hasRevisedRsi} from './report-evidence';
 import {reviewSummary} from './report-evidence';
 /**
  * pdf-comparison.ts — ErgoKit Multi-Session Comparison PDF
@@ -305,13 +306,13 @@ export async function exportComparisonPdf(sessions: SessionRecord[]): Promise<vo
     const sustainedRula = s.sustainedPeakRula && s.sustainedPeakRula>0 ? s.sustainedPeakRula : null;
     const sustainedReba = s.sustainedPeakReba && s.sustainedPeakReba>0 ? s.sustainedPeakReba : null;
     const nioshNA = s.snapshots[0]?.niosh.notApplicable ?? (s.avgNiosh === 0 && s.taskProfile?.loadWeight === 0);
-    const rsiNA = s.snapshots[0]?.rsi.notApplicable ?? (s.avgRsi === 0 && (s.taskProfile?.repRate ?? 0) < 2);
+    const rsiNA = !hasRevisedRsi(s);
 
     const scores = [
       { label: 'RULA', fullName: 'Rapid Upper Limb Assessment', score: peakRula, sustained: sustainedRula, risk: scoreRulaRisk(peakRula), max: 7, na: false },
       { label: 'REBA', fullName: 'Rapid Entire Body Assessment', score: peakReba, sustained: sustainedReba, risk: scoreRebaRisk(peakReba), max: 15, na: false },
       { label: 'NIOSH LI', fullName: 'NIOSH Lifting Index', score: s.avgNiosh, sustained: null, risk: 'low' as RiskLevel, max: 3, na: nioshNA },
-      { label: 'RSI', fullName: 'Repetitive Strain Index', score: s.avgRsi, sustained: null, risk: 'low' as RiskLevel, max: 60, na: rsiNA },
+      { label: 'RSI', fullName: 'Revised Strain Index (2017)', score: s.avgRsi, sustained: null, risk: (s.avgRsi > 10 ? 'high' : 'low') as RiskLevel, max: 10, na: rsiNA },
     ];
 
     const cardW = (CONTENT_W - 6) / 2;
