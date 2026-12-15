@@ -1,5 +1,5 @@
 import {hasRevisedRsi,hasMeasuredRnle} from '@/lib/report-evidence';
-import {reviewSummary,peakEvidence} from '@/lib/report-evidence';
+import {reviewSummary,peakEvidence,geometryCapture} from '@/lib/report-evidence';
 /**
  * SessionReport — ErgoKit
  * =======================
@@ -1080,6 +1080,7 @@ export default function SessionReport() {
           <Button variant="outline" size="sm" onClick={() => window.print()} className="gap-1.5">
             <Printer className="w-3.5 h-3.5" /> Print
           </Button>
+          {session.snapshots.some(s=>s.geometryLandmarks)&&<Button variant="outline" size="sm" title="Export local peak-frame coordinates for independent validation; no video or names" onClick={()=>{const b=new Blob([JSON.stringify(geometryCapture(session),null,2)],{type:'application/json'});const url=URL.createObjectURL(b);const a=document.createElement('a');a.href=url;a.download='ErgoKit-geometry-capture.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}} className="gap-1.5"><Download className="w-3.5 h-3.5"/> QA data</Button>}
           <Button variant="outline" size="sm" onClick={handleExportPdf} disabled={exporting} className="gap-1.5">
             {exporting ? (
               <><div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" /> Exporting…</>
