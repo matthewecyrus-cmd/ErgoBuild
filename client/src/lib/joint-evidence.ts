@@ -83,5 +83,5 @@ export function matchHands(result:HandResult,pose:Point[],world:Point[],width:nu
   return output;
 }
 export function validManual(key:string,value:unknown):value is number {
-  return typeof value==='number'&&Number.isFinite(value)&&(key==='neckRelativeSigned'?value>=-80&&value<=80:value>=0&&value<=(key.includes('Wrist')?90:key.includes('LowerArm')?150:180));
+  return typeof value==='number'&&Number.isFinite(value)&&(key==='neckRelativeSigned'?value>=-80&&value<=80:key.includes('UpperArm')?value>=-180&&value<=180:value>=0&&value<=(key.includes('Wrist')?90:key.includes('LowerArm')?150:180));
 }
