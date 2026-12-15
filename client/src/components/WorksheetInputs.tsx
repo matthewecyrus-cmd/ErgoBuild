@@ -32,7 +32,7 @@ export function WorksheetInputs({profile,onChange,allowStatic=false}:Props){
  const w=profile.worksheet??{};
  const setW=(patch:Partial<WorksheetContext>)=>onChange({worksheet:{...w,...patch}});
  const setPost=(side:'left'|'right',patch:Partial<ObservedPosture>)=>setW({staticPosture:{...w.staticPosture,[side]:{...w.staticPosture?.[side],...patch}}});
- const rsi=profile.rsiInputs??{};
+ const rsi:NonNullable<TaskProfile['rsiInputs']>=profile.rsiInputs??{};
  return <div className="space-y-3 text-xs">
  <details className="border rounded-md p-3"><summary className="cursor-pointer font-semibold">RULA / REBA worksheet inputs</summary>
  <p className="my-2 text-muted-foreground">Confirm exposure variables independently. Blank = unverified; candidate scores remain provisional. Duration of the whole task is not the static posture hold time.</p>
