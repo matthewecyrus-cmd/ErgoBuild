@@ -24,6 +24,7 @@ import {
   type P2SAngles,
 } from './pose2sim-engine';
 import {candidateRula,candidateReba,type WorksheetContext} from './worksheet-adapter';
+import {calculateLift,type LiftDraft} from './rnle';
 import {revisedStrainIndex,type RevisedStrainInputs,type ObservedPosture} from './worksheet-scoring';
 import {headPitch,poseEvidence,validManual,type FrameEvidence,type JointEvidence,type ManualAngles} from './joint-evidence';
 
@@ -156,6 +157,8 @@ export interface TaskProfile {
   /** Overrides apply to every sample ONLY for assessor-confirmed static clips. */
   staticManualAngles?: ManualAngles;
   worksheet?: WorksheetContext;
+  /** Independent RNLE measurements and applicability, never inferred from generic task defaults. */
+  rnle?: LiftDraft;
   /** Independently measured task-level inputs, not estimated from body pose. */
   rsiInputs?: Partial<RevisedStrainInputs & {side:'left'|'right'}>;
 }
@@ -707,124 +710,28 @@ export function calcREBA(angles: BodyAngles, task: TaskProfile, confidence: numb
   };
 }
 
-// ─── NIOSH LIFTING EQUATION ───────────────────────────────────────────────────
-/**
- * NIOSH Frequency Multiplier lookup (Waters et al. 1994, Revised NIOSH Lifting
- * Equation, Table 5 — keyed by lifting frequency, vertical height and duration.
- * duration: 'short' => <=1 hr, 'moderate' => >1 to <=2 hr, 'long' => >2 to <=8 hr.
- */
-// RNLE Applications Manual (NIOSH 94-110, 2021 revision), Table 5.
-// Columns: short low/high, moderate low/high, long low/high (75 cm boundary).
-function nioshFrequencyMultiplier(repRate: number, duration: string, height: number): number {
-  const table = [
-    [0.2, 1, 1, .95, .95, .85, .85],
-    [.5, .97, .97, .92, .92, .81, .81],
-    [1, .94, .94, .88, .88, .75, .75],
-    [2, .91, .91, .84, .84, .65, .65],
-    [3, .88, .88, .79, .79, .55, .55],
-    [4, .84, .84, .72, .72, .45, .45],
-    [5, .80, .80, .60, .60, .35, .35],
-    [6, .75, .75, .50, .50, .27, .27],
-    [7, .70, .70, .42, .42, .22, .22],
-    [8, .60, .60, .35, .35, .18, .18],
-    [9, .52, .52, .30, .30, 0, .15],
-    [10, .45, .45, .26, .26, 0, .13],
-    [11, .41, .41, 0, .23, 0, 0],
-    [12, .37, .37, 0, .21, 0, 0],
-    [13, 0, .34, 0, 0, 0, 0],
-    [14, 0, .31, 0, 0, 0, 0],
-    [15, 0, .28, 0, 0, 0, 0],
-  ];
-  const col = (duration === 'short' ? 1 : duration === 'moderate' ? 3 : 5) + (height >= 75 ? 1 : 0);
-  if (repRate > 15) return 0;
-  if (repRate <= .2) return table[0][col];
-  for (let i = 1; i < table.length; i++) {
-    const lo = table[i - 1], hi = table[i];
-    if (repRate <= hi[0]) {
-      return lo[col] + (hi[col] - lo[col]) * (repRate - lo[0]) / (hi[0] - lo[0]);
-    }
+// ─── NIOSH LIFTING EQUATION (2021 revision) ───────────────────────
+/** The task's generic weight/repetition fields are not measured RNLE inputs. */
+export function calcNIOSH(task:TaskProfile,confidence:number):ScoreResult{
+  const result=calculateLift(task.rnle);
+  if(result.status==='missing'||result.status==='excluded'||result.status==='invalid'){
+    return {score:0,riskLevel:'negligible',actionLevel:0,notApplicable:true,interpretation:'N/A — '+result.reason,components:{},confidence:0};
   }
-  return 0;
-}
-
-export function calcNIOSH(task: TaskProfile, confidence: number): ScoreResult {
-  const { loadWeight, horizontalDistance, verticalOrigin, verticalDestination,
-    asymmetryAngle, coupling, duration } = task;
-
-  // Applicability check: NIOSH LI is only valid for manual lifting tasks with a defined load
-  if (!loadWeight || loadWeight <= 0) {
-    return {
-      score: 0,
-      riskLevel: 'negligible',
-      actionLevel: 0,
-      interpretation: 'N/A — NIOSH Lifting Index requires a defined load weight. Set load weight in Task Configuration to enable this score.',
-      components: {},
-      confidence: 0,
-      notApplicable: true,
-    };
-  }
-
-  // Load Constant (LC) = 23 kg (NIOSH standard)
-  const LC = 23;
-
-  // Horizontal Multiplier
-  const HM = horizontalDistance > 63 || horizontalDistance < 0 ? 0 : Math.min(1, 25 / Math.max(25, horizontalDistance));
-
-  // Vertical Multiplier
-  const VM = verticalOrigin < 0 || verticalOrigin > 175 || verticalDestination < 0 || verticalDestination > 175 ? 0 : 1 - 0.003 * Math.abs(verticalOrigin - 75);
-
-  // Distance Multiplier (NIOSH: DM = 0.82 + 4.5/D, for travel distance D in cm)
-  // Valid range is 25-175 cm. Below 25 cm DM = 1.0; above 175 cm the lift is
-  // outside the equation's range (DM = 0). Previously DM = 0.82 + 4.5/D with no
-  // bounds, so a small D (e.g. 10 cm) gave DM ≈ 1.27 — inflating the recommended
-  // weight limit and making a risky lift look acceptable.
-  const D = Math.abs(verticalDestination - verticalOrigin);
-  let DM: number;
-  if (D <= 0 || D < 25) DM = 1.0;
-  else if (D > 175) DM = 0;
-  else DM = Math.min(1.0, 0.82 + 4.5 / D);
-
-  // Asymmetry Multiplier
-  const AM = Math.abs(asymmetryAngle) > 135 ? 0 : 1 - 0.0032 * Math.abs(asymmetryAngle);
-
-  // Frequency Multiplier — NIOSH lookup by lifts/min AND work duration.
-  // RNLE Table 5 uses lifting height, frequency and duration.
-  const FM = nioshFrequencyMultiplier(task.repRate, duration, verticalOrigin);
-
-  // Coupling Multiplier
-  const couplingTable: Record<string, number> = { good: 1.0, fair: verticalOrigin >= 75 ? 1.0 : 0.95, poor: 0.90 };
-  const CM = couplingTable[coupling] ?? 0.95;
-
-  // Recommended Weight Limit
-  const RWL = LC * HM * VM * DM * AM * FM * CM;
-
-  // Lifting Index
-  // A zero multiplier denotes a task outside RNLE limits, not a finite LI.
-  // Keep score numeric for persistence, and explicitly mark it not applicable.
-  if (![loadWeight, horizontalDistance, verticalOrigin, verticalDestination, asymmetryAngle, task.repRate].every(Number.isFinite)
-      || task.repRate < 0 || !['short', 'moderate', 'long'].includes(duration)
-      || !['good', 'fair', 'poor'].includes(coupling) || RWL <= 0) {
-    return { score: 0, riskLevel: 'very-high', actionLevel: 3, notApplicable: true,
-      interpretation: 'N/A — lifting inputs exceed RNLE limits or are invalid. No valid lifting index; review the task and measurements.',
-      components: { RWL: 0, HM, VM, DM, AM, FM, CM }, confidence };
-  }
-  const LI = loadWeight / RWL;
-
-  let riskLevel: RiskLevel = 'negligible';
-  let interpretation = '';
-  if (LI >= 3) { riskLevel = 'very-high'; interpretation = 'LI ≥ 3: Significant risk. Immediate redesign required.'; }
-  else if (LI >= 2) { riskLevel = 'high'; interpretation = 'LI ≥ 2: Increased risk. Engineering controls needed.'; }
-  else if (LI >= 1) { riskLevel = 'medium'; interpretation = 'LI ≥ 1: Some workers at risk. Administrative controls recommended.'; }
-  else { riskLevel = 'low'; interpretation = 'LI < 1: Acceptable lift for most workers.'; }
-
-  return {
-    score: Math.round(LI * 100) / 100,
-    riskLevel,
-    actionLevel: LI >= 3 ? 3 : LI >= 2 ? 2 : LI >= 1 ? 1 : 0,
-    interpretation,
-    components: { RWL: Math.round(RWL * 10) / 10, HM, VM, DM, AM, FM, CM },
-    confidence,
+  const selected=result.limiting==='destination'?result.destination!:result.origin;
+  const components:Record<string,number>={...selected,LI:selected.LI??0,LC:23,
+    RWL:result.RWL,originRWL:result.origin.RWL,originFM:result.origin.FM,
+    durationCode:result.duration==='short'?1:result.duration==='moderate'?2:3,
+    totalWorkMinutes:result.totalWork,maxBlockMinutes:result.maxBlock,
+    frequency:result.frequency,limitingDestination:result.limiting==='destination'?1:0,
+    ...((result.origin.LI!==null)?{originLI:result.origin.LI}:{}),
+    ...(result.destination?{destinationRWL:result.destination.RWL,destinationHM:result.destination.HM,destinationVM:result.destination.VM,destinationAM:result.destination.AM,destinationCM:result.destination.CM,destinationFM:result.destination.FM,...(result.destination.LI!==null?{destinationLI:result.destination.LI}:{})}:{})
   };
+  if(result.status==='outside-limits')return {score:0,riskLevel:'very-high',actionLevel:3,notApplicable:true,interpretation:'No finite LI — '+result.reason,components,confidence};
+  const LI=result.LI;
+  const riskLevel:RiskLevel=LI>=3?'very-high':LI>=2?'high':LI>1?'medium':'low';
+  return {score:LI,riskLevel,actionLevel:LI>=3?3:LI>=2?2:LI>1?1:0,
+    interpretation:LI>1?'NIOSH LI exceeds 1.0; investigate and reduce lifting demands.':'NIOSH LI at or below 1.0; does not establish absence of risk.',
+    components,confidence};
 }
 
 // ─── RSI (Revised Strain Index, 2017) ────────────────────────────────────
@@ -1084,7 +991,7 @@ export interface SessionRecord {
   trackingCoveragePct?: number;
   /** True only when the thumbnail was captured synchronously with peak RULA. */
   peakThumbnailVerified?: boolean;
-  analysisVersion?: 'field-qa-v3'|'field-qa-v4'|'field-qa-v5';
+  analysisVersion?: 'field-qa-v3'|'field-qa-v4'|'field-qa-v5'|'field-qa-v6';
   /** Conditional peak sensitivity to selected unresolved inputs, not statistical bounds. */
   scoreReview?: {rula:[number,number];reba:[number,number];reviewSamples:number;handMatches:{left:number;right:number};sampleCount:number};
   provisional?: boolean;
@@ -1179,7 +1086,7 @@ export function generateRecommendations(
   if (task.repRate > 10) recs.push(`Repetition rate of ${task.repRate} reps/min is high. Introduce job rotation every 30–60 minutes to distribute exposure.`);
   if (task.loadWeight > 15) recs.push(`Review handling of the ${task.loadWeight} kg load, reach, frequency, grip and mechanical assistance.`);
   if (!nioshResult.notApplicable && nioshResult.score > 1) recs.push(`Estimated NIOSH Lifting Index of ${nioshResult.score.toFixed(2)}; verify applicability and inputs before selecting controls.`);
-  if (nioshResult.notApplicable && task.loadWeight>0) recs.push('Verify lifting equation applicability and measured inputs; no valid lifting index is available.');
+  if (nioshResult.notApplicable && (task.loadWeight>0 || task.rnle)) recs.push('Verify lifting equation applicability and measured inputs; no valid lifting index is available.');
   if (peakRula >= 5) recs.push(`Peak RULA score of ${peakRula} requires prompt investigation. Conduct a detailed ergonomics review with a qualified ergonomist.`);
   if (peakReba >= 8) recs.push(`Peak REBA score of ${peakReba} indicates high whole-body risk. Prioritize engineering controls before administrative measures.`);
   if (task.duration === 'long' && task.repRate > 4) recs.push('Long-duration repetitive task. Schedule mandatory micro-breaks every 20–30 minutes and provide stretching guidance.');
@@ -1320,7 +1227,7 @@ export function summarizeSession(
     snapshots,
     avgRula: Math.round(avg(s => s.rula.score) * 10) / 10,
     avgReba: Math.round(avg(s => s.reba.score) * 10) / 10,
-    avgNiosh: Math.round(avg(s => s.niosh.score) * 100) / 100,
+    avgNiosh: calcNIOSH(task,1).score,
     avgRsi: Math.round(avg(s => s.rsi.score) * 10) / 10,
     peakRula: peakRulaScore,
     peakReba: peakRebaScore,
@@ -1382,7 +1289,7 @@ export function summarizeSession(
     motionProfileKey,
     trackingQuality,
     kneeConvention: 'flexion-v1', attemptedSamples, trackingCoveragePct,
-    analysisVersion: 'field-qa-v5', scoreReview, provisional: true,
+    analysisVersion: 'field-qa-v6', scoreReview, provisional: true,
     trackingDiagnostics: meta?.trackingDiagnostics,
     peakThumbnailVerified: meta?.peakThumbnailVerified,
   };
