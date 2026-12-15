@@ -1,6 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {measureSegments,type V} from '../segment-kinematics';
 import {computeSnapshot,DEFAULT_TASK_PROFILE,summarizeSession,normalizeMediaPipeWorld} from '../ergo-engine';
+import {geometryCapture} from '../report-evidence';
 import {observedCandidate} from '../worksheet-adapter';
 const rad=(d:number)=>d*Math.PI/180;
 const rotX=(p:V,a:number):V=>({x:p.x,y:p.y*Math.cos(rad(a))-p.z*Math.sin(rad(a)),z:p.y*Math.sin(rad(a))+p.z*Math.cos(rad(a))});
@@ -94,6 +95,15 @@ describe('Synthetic local segment benchmark — exact reference geometry',()=>{
   expect(snap.segmentAngles?.leftUpper?.degrees).toBeCloseTo(-30);
   const record=summarizeSession([snap],DEFAULT_TASK_PROFILE,1,'video-upload',{attemptedSamples:1});
   expect(record.analysisVersion).toBe('field-qa-v7');expect(record.peakAngles?.trunkPitchSigned).toBeCloseTo(-25);expect(record.provisional).toBe(true);
+ });
+ it('exports only distinct peak coordinates with empty independent reference fields',()=>{
+  const p=pose(35,45,0),sample=computeSnapshot(p,DEFAULT_TASK_PROFILE,undefined,true,{image:p})!;
+  const frames=[0,1,2].map(i=>({...sample,sampleIndex:i,timestamp:i*1000/3}));
+  const record=summarizeSession(frames,DEFAULT_TASK_PROFILE,1,'video-upload',{attemptedSamples:3,assessor:'Private name',department:'Private department'});
+  const capture=geometryCapture(record);
+  expect(capture.frames.length).toBe(1);expect(capture.frames[0].landmarks).toHaveLength(33);expect(capture.frames[0].expected).toEqual({});
+  expect(record.snapshots[1].geometryLandmarks).toBeUndefined();
+  expect(JSON.stringify(capture)).not.toContain('Private');
  });
  it('manual static overrides do not erase original geometric evidence',()=>{
   const p=pose(0,-35,0);const s=computeSnapshot(p,DEFAULT_TASK_PROFILE,undefined,true,{image:p,manual:{leftUpperArm:-20}})!;
