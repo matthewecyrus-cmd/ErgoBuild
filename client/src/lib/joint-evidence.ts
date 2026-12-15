@@ -5,7 +5,8 @@ export type Evidence = {source:'pose'|'hand'|'manual'|'unavailable'; visibility?
 export type JointEvidence = Record<string,Evidence>;
 export type HandMeasurement = {bend:number; imageBend:number; association:number};
 export type ManualAngles = Partial<Record<'leftWrist'|'rightWrist'|'neckRelativeSigned'|'leftLowerArm'|'rightLowerArm'|'leftUpperArm'|'rightUpperArm',number>>;
-export type FrameEvidence = {hands?:Partial<Record<Side,HandMeasurement>>; image?:Point[]; width?:number; height?:number; manual?:ManualAngles};
+import type {SkeletalQuality} from './skeletal-calibration';
+export type FrameEvidence = {skeletal?:SkeletalQuality;hands?:Partial<Record<Side,HandMeasurement>>; image?:Point[]; width?:number; height?:number; manual?:ManualAngles};
 const sub=(a:Point,b:Point):Point=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
 const mid=(a:Point,b:Point):Point=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});
 const norm=(p:Point)=>Math.hypot(p.x,p.y,p.z);
