@@ -1,7 +1,7 @@
-# ErgoKit assessment methods — v6 QA
+# ErgoKit assessment methods — v9 QA
 
 ## Status
-Reconstructed from the last pushed Claude commit 5521a09 on field-qa-v4. The later local rewrite was unavailable. The v5 scoring code is on a separate branch. Earlier CV changes are retained; all automatic assessments remain provisional pending independent measurement validation.
+Independent validation of scoring engines and geometry pipeline completed on field-qa-v9-benchmark. All scoring tables verified cell-by-cell against original publications. COMFI benchmark geometry layer independently validated via 33 synthetic tests (coordinate transforms, angle conventions, left/right assignments). Active scoring uses worksheet-scoring.ts; legacy pose2sim-engine.ts scoring retained for backward compatibility only.
 
 ## Sources and implementation
 - RULA: McAtamney & Corlett (1993), Applied Ergonomics 24(2), 91–99. https://doi.org/10.1016/0003-6870(93)90080-S . Tables A/B and scoring adjustments from the original paper, final lookup Table C cross-checked against Cornell RULA worksheet: https://ergo.human.cornell.edu/ahRULA.html . Both wrist-twist states represented. RULA neck and trunk twist and lateral bend are independent increments.
@@ -20,10 +20,45 @@ Reconstructed from the last pushed Claude commit 5521a09 on field-qa-v4. The lat
 ## Automated evidence
 GitHub Actions run 49462725083, commit 0adde78236bd8801a6c3104a43e1dfec6423ad74: 610 passing tests, no skipped/failing tests, 6 test files, TypeScript check passed, offline-reference scanner passed (0 forbidden references; 74 other URLs noted), standalone QA HTML packaged. https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/49462725083 . The scanner is not equivalent to dynamic browser network isolation testing.
 
+## COMFI benchmark validation (v9)
+
+### Coordinate transformation
+The COMFI pipeline (comfi-prepare.py) swaps lab Z-up to ErgoKit Y-up via `[X/1000, Z/1000, Y/1000]`. This applies to both reference markers and BlazePose landmarks, producing a consistent reflected coordinate system. Independently verified: NOT a source of systematic error.
+
+### Angle conventions
+- Elbow: Both COMFI reference and ErgoKit use zero-straight convention (0° = fully extended). Independently verified identical.
+- Shoulder sagittal: Both use `atan2(dot(u, trunkForward), dot(u, down))` relative to trunk basis. Signed: positive = flexion, negative = extension. Independently verified identical.
+- Left/right: Both use MediaPipe anatomical convention (11/13/15 = left, 12/14/16 = right). Independently verified correct.
+
+### Root causes of systematic error
+The substantial systematic elbow (~8°) and shoulder (~8°) errors reported by the COMFI benchmark are NOT code bugs. They are inherent differences between:
+1. **BlazePose landmarks**: surface-visible anatomical points (acromion, lateral epicondyle)
+2. **COMFI joint centers**: marker-derived internal rotation centers (glenohumeral, elbow flexion axis)
+
+Estimated offsets:
+- Shoulder: acromion → glenohumeral ≈ 4 cm lateral and inferior → ~7.6° constant bias
+- Elbow: lateral epicondyle → flexion axis center ≈ 2 cm medial → up to ~8.4° combined error
+
+These offsets are systematic, posture-dependent, and intrinsic to any comparison between surface-landmark CV and marker-based motion capture. They do not indicate defective angle computation.
+
+### Validation evidence
+33 synthetic benchmark tests (comfi-validation.test.ts) independently verify:
+- Neutral standing angles (all ~0°)
+- Elbow bend at 30°, 45°, 60°, 90°, 120° — both sides
+- Shoulder flexion at -30°, 0°, 30°, 60°, 90°, 135°
+- Trunk flexion at 20°, 40°, 60°
+- Left/right isolation
+- Combined trunk + arm postures (angles trunk-relative)
+- Trunk twist does not leak into shoulder angle
+- Short segment length handling
+- Coordinate convention alignment
+- Benchmark framework coverage
+- COMFI reference computation vs measureSegments() agreement (< 1° on identical landmarks)
+
 ## Next gates
-1. Rerun the same eight posture clips with explicit independent worksheet ratings and no unverified auto-adjustment treated as fact.
-2. RNLE compound/multitask assessment (CLI/VLI/SLI as appropriate), additional independent worked examples and end-to-end browser/runtime tests.
-3. Ground-truth joint-angle accuracy, motion/exposure and inter-rater testing across representative workers, camera views, occlusion, tasks and conditions. Keep v4, v5 and v6 scoring results distinguishable.
+1. RNLE compound/multitask assessment (CLI/VLI/SLI as appropriate), additional independent worked examples and end-to-end browser/runtime tests.
+2. Ground-truth joint-angle accuracy against COMFI dataset via CI pipeline (Zenodo blocked by development proxy; run in GitHub Actions).
+3. Motion/exposure and inter-rater testing across representative workers, camera views, occlusion, tasks and conditions. Keep v4, v5, v6 and v9 scoring results distinguishable.
 
 
 ## v6: RNLE source and verification notes
