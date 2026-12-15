@@ -1,3 +1,4 @@
+import {hasRevisedRsi} from './report-evidence';
 import {reviewSummary,peakEvidence} from './report-evidence';
 /**
  * pdf-export.ts — ErgoKit
@@ -43,7 +44,7 @@ function scoreNioshRisk(s: number): RiskLevel {
   return s >= 2 ? 'high' : s >= 1 ? 'medium' : 'low';
 }
 function scoreRsiRisk(s: number): RiskLevel {
-  return s >= 40 ? 'high' : s >= 20 ? 'medium' : 'low';
+  return s > 10 ? 'high' : 'low';
 }
 function normalizeRisk(level: string): RiskLevel {
   if (level === 'negligible') return 'negligible';
@@ -268,10 +269,10 @@ export async function exportSessionPdf(session: SessionRecord): Promise<void> {
       nioshNA: session.snapshots[0]?.niosh.notApplicable ?? (session.avgNiosh === 0 && session.taskProfile?.loadWeight === 0),
     },
     {
-      label: 'RSI', fullName: 'Repetitive Strain Index',
+      label: 'RSI', fullName: 'Revised Strain Index (2017)',
       score: session.avgRsi, sustained: null,
-      risk: scoreRsiRisk(session.avgRsi) as RiskLevel, max: 60,
-      nioshNA: session.snapshots[0]?.rsi.notApplicable ?? (session.avgRsi === 0 && (session.taskProfile?.repRate ?? 0) < 2),
+      risk: scoreRsiRisk(session.avgRsi) as RiskLevel, max: 10,
+      nioshNA: !hasRevisedRsi(session),
     },
   ];
 
