@@ -14,21 +14,17 @@
  *   - NIOSH Lifting Equation (Revised)
  *   - RSI   (Repetitive Strain Index)
  *
- * SCORING ENGINE (June 2026): RULA/REBA and joint-angle computation are now
- * delegated to the validated Pose2Sim engine in ./pose2sim-engine. That engine
- * is a verbatim port of ErgoKit_latest.html, proven numerically identical to the
- * validated source (see __tests__/pose2sim-engine.parity.test.ts). The functions
- * below (extractAngles / calcRULA / calcREBA) are thin adapters that translate
- * between ErgoKit's BodyAngles/ScoreResult/TaskProfile types and the engine.
+ * SCORING ENGINE: geometry remains Pose2Sim-inspired. Active RULA/REBA scoring
+ * uses original-source worksheet-scoring through worksheet-adapter. Historical
+ * parity is not validity; automated CV inputs remain provisional.
  */
 
 import {
   calcAngles as p2sCalcAngles,
-  calcRULA as p2sCalcRULA,
-  calcREBA as p2sCalcREBA,
   type P2SAngles,
-  type P2STaskInputs,
 } from './pose2sim-engine';
+import {candidateRula,candidateReba,type WorksheetContext} from './worksheet-adapter';
+import {revisedStrainIndex,type RevisedStrainInputs,type ObservedPosture} from './worksheet-scoring';
 import {headPitch,poseEvidence,validManual,type FrameEvidence,type JointEvidence,type ManualAngles} from './joint-evidence';
 
 // ─── MediaPipe landmark indices (BlazePose 33-point model) ───────────────────
@@ -159,6 +155,9 @@ export interface TaskProfile {
   seatedSupport?: boolean;
   /** Overrides apply to every sample ONLY for assessor-confirmed static clips. */
   staticManualAngles?: ManualAngles;
+  worksheet?: WorksheetContext;
+  /** Independently measured task-level inputs, not estimated from body pose. */
+  rsiInputs?: RevisedStrainInputs & {side:'left'|'right'};
 }
 
 export const DEFAULT_TASK_PROFILE: TaskProfile = {
@@ -583,50 +582,35 @@ function sideAngles(p:P2SAngles,side:'left'|'right'):P2SAngles{
   const left=side==='left';
   return {...p,ua:Math.abs(left?p.joints.lShoulder:p.joints.rShoulder),la:Math.abs(left?p.joints.lElbow:p.joints.rElbow),wr:Math.abs(left?p.joints.lWrist:p.joints.rWrist),armAbducted:!!(left?p.leftAbducted:p.rightAbducted),laCross:!!(left?p.leftCross:p.rightCross)};
 }
-/** Sensitivity to unresolved inputs in the current approximate scoring engine.
- * This is neither a statistical interval nor a substitute for worksheet review.
- * Wrist twist is still simplified by the legacy table; do not claim full bounds. */
+/** Sensitivity to selected unresolved inputs, not statistical or complete bounds.
+ * Assessor-confirmed static posture overrides are not varied.
+ */
 export function conditionalScoreRange(p:P2SAngles,task:TaskProfile,q:JointEvidence):{rula:[number,number];reba:[number,number]}{
-  const ti=taskToP2STi(task);
   const ranges={rula:[0,0] as [number,number],reba:[0,0] as [number,number]};
   for(const side of ['left','right'] as const){
-    const a=sideAngles(p,side);
+    const a=sideAngles(p,side), m=task.worksheet?.staticPosture?.[side];
     const wrist=q[side==='left'?'leftWrist':'rightWrist'];
-    const wrists=wrist?.source==='manual'?[a.wr]:[0,10,30,a.wr];
-    const necks=q.neckFlexion?.source==='manual'?[a.neckRelativeSigned??a.nf]:[-25,0,15,30,a.neckRelativeSigned??a.nf];
-    const upper=q[side==='left'?'leftUpperArm':'rightUpperArm']?.review?[0,30,70,110,a.ua]:[a.ua];
-    const lower=q[side==='left'?'leftLowerArm':'rightLowerArm']?.review?[30,80,a.la]:[a.la];
+    const wrists=m?.wrist!==undefined?[m.wrist]:wrist?.source==='manual'?[a.wr]:[0,10,30,a.wr];
+    const necks=m?.neck!==undefined?[m.neck]:q.neckFlexion?.source==='manual'?[a.neckRelativeSigned??a.nf]:[-25,0,15,30,a.neckRelativeSigned??a.nf];
+    const upper=m?.upper!==undefined?[m.upper]:q[side==='left'?'leftUpperArm':'rightUpperArm']?.review?[-30,0,30,70,110,a.ua]:[a.ua];
+    const lower=m?.elbow!==undefined?[m.elbow]:q[side==='left'?'leftLowerArm':'rightLowerArm']?.review?[30,80,a.la]:[a.la];
+    const options=(v:boolean|undefined)=>v===undefined?[false,true]:[v];
     let rmin=7,rmax=1,bmin=15,bmax=1;
-    for(const wr of wrists)for(const neck of necks)for(const ua of upper)for(const la of lower)for(const wrBent of [false,true])for(const shoulderRaised of [false,true]){
-      const x={...a,wr,wrBent,shoulderRaised,ua,la,nf:Math.abs(neck),neckRelativeSigned:neck};
-      const r=p2sCalcRULA(x,ti).fs,b=p2sCalcREBA(x,ti).fs;
+    for(const wrist of wrists)for(const neck of necks)for(const upperAngle of upper)for(const elbow of lower)
+    for(const wristDeviated of options(m?.wristDeviated))for(const wristEndRange of options(m?.wristEndRange))
+    for(const shoulderRaised of options(m?.shoulderRaised))for(const armSupported of options(m?.armSupported)){
+      const x:Partial<ObservedPosture>={wrist,neck,upper:upperAngle,elbow,wristDeviated,wristEndRange,wristTwisted:m?.wristTwisted??wristEndRange,shoulderRaised,armSupported};
+      const r=candidateRula(a,task,side,x).fs,b=candidateReba(a,task,side,x).fs;
       rmin=Math.min(rmin,r);rmax=Math.max(rmax,r);bmin=Math.min(bmin,b);bmax=Math.max(bmax,b);
     }
-    ranges.rula=[Math.max(ranges.rula[0],rmin),Math.max(ranges.rula[1],rmax)];
-    ranges.reba=[Math.max(ranges.reba[0],bmin),Math.max(ranges.reba[1],bmax)];
+    const r=candidateRula(a,task,side).fs,b=candidateReba(a,task,side).fs;
+    ranges.rula=[Math.max(ranges.rula[0],Math.min(rmin,r)),Math.max(ranges.rula[1],Math.max(rmax,r))];
+    ranges.reba=[Math.max(ranges.reba[0],Math.min(bmin,b)),Math.max(ranges.reba[1],Math.max(bmax,b))];
   }
   return ranges;
 }
 
 // ─── RULA CALCULATOR ─────────────────────────────────────────────────────────
-/**
- * Map the app's rich TaskProfile onto the validated engine's 3-tap inputs.
- *   load: kg bucket → 0 light / 1 medium / 2 heavy (RULA & REBA force bands)
- *   freq: +1 muscle-use (RULA) / activity (REBA) when posture is sustained
- *         (duration not 'short') or repeated ≥4×/min
- *   grip: coupling good→0, fair→1, poor→2
- */
-function taskToP2STi(task: TaskProfile): P2STaskInputs {
-  const load = task.loadWeight >= 10 ? 2 : task.loadWeight >= 2 ? 1 : 0;
-  // RULA muscle use: binary flag — +1 if static >10min OR repeated ≥4×/min
-  const freq = (task.repRate >= 4 || task.duration !== 'short') ? 1 : 0;
-  const grip = task.coupling === 'poor' ? 2 : task.coupling === 'fair' ? 1 : 0;
-  // REBA activity: 0-3 (additive). +1 static >1min, +1 repeated ≥4×/min.
-  // "Rapid large changes" (+1 more) requires a UI field we don't have yet.
-  const activity = (task.duration !== 'short' ? 1 : 0) + (task.repRate >= 4 ? 1 : 0);
-  return { load, freq, grip, seatedSupport: task.seatedSupport === true, activity };
-}
-
 export function calcRULA(angles: BodyAngles, task: TaskProfile, confidence: number): ScoreResult {
   const p = angles._p2s;
   if (!p) {
@@ -636,8 +620,7 @@ export function calcRULA(angles: BodyAngles, task: TaskProfile, confidence: numb
       components: {}, confidence, notApplicable: true,
     };
   }
-  const ti=taskToP2STi(task);
-  const candidates=p.independentSides?(['left','right'] as const).map(side=>({side,result:p2sCalcRULA(sideAngles(p,side),ti)})): [{side:undefined,result:p2sCalcRULA(p,ti)}];
+  const candidates=p.independentSides?(['left','right'] as const).map(side=>({side,result:candidateRula(sideAngles(p,side),task,side)})): [{side:undefined,result:candidateRula(p,task)}];
   const chosen=candidates.reduce((a,b)=>b.result.fs>a.result.fs?b:a);
   const r=chosen.result;
   const grandScore = r.fs;
@@ -666,7 +649,7 @@ export function calcRULA(angles: BodyAngles, task: TaskProfile, confidence: numb
     interpretation: interpretations[grandScore] ?? 'Evaluate posture.',
     components: {
       upperArm: r.ua, lowerArm: r.la, wrist: r.wr, neck: r.nk, trunk: r.tr, legs: r.lg,
-      armWristScore: r.wristArmScore, neckTrunkScore: r.neckTrunkLegScore, poseScoreA:r.poseScoreA,poseScoreB:r.poseScoreB, muscleUse:ti.freq,load:ti.load,
+      armWristScore: r.wristArmScore, neckTrunkScore: r.neckTrunkLegScore, poseScoreA:r.poseScoreA,poseScoreB:r.poseScoreB, wristTwist:r.tw,muscleA:r.muscleA,muscleB:r.muscleB,forceA:r.forceA,forceB:r.forceB,
       ...(p.independentSides?{leftScore:candidates[0].result.fs,rightScore:candidates[1].result.fs}:{}),
     },
     confidence, selectedSide:chosen.side,
@@ -683,8 +666,7 @@ export function calcREBA(angles: BodyAngles, task: TaskProfile, confidence: numb
       components: {}, confidence, notApplicable: true,
     };
   }
-  const ti=taskToP2STi(task);
-  const candidates=p.independentSides?(['left','right'] as const).map(side=>({side,result:p2sCalcREBA(sideAngles(p,side),ti)})): [{side:undefined,result:p2sCalcREBA(p,ti)}];
+  const candidates=p.independentSides?(['left','right'] as const).map(side=>({side,result:candidateReba(sideAngles(p,side),task,side)})): [{side:undefined,result:candidateReba(p,task)}];
   const chosen=candidates.reduce((a,b)=>b.result.fs>a.result.fs?b:a);
   const r=chosen.result;
   const rebaScore = r.fs;
@@ -718,7 +700,7 @@ export function calcREBA(angles: BodyAngles, task: TaskProfile, confidence: numb
     interpretation: interpretations[Math.min(rebaScore, 11)] ?? 'Very high risk. Implement changes immediately.',
     components: {
       neck: r.nk, trunk: r.tr, legs: r.lg, upperArm: r.ua, lowerArm: r.la, wrist: r.wr,
-      postureScoreA: r.postureScoreA, postureScoreB: r.postureScoreB, scoreA:r.scoreA,scoreB:r.scoreB, load:ti.load,coupling:ti.grip,activity:ti.freq,
+      postureScoreA: r.postureScoreA, postureScoreB: r.postureScoreB, scoreA:r.scoreA,scoreB:r.scoreB, load:r.force,coupling:r.coupling,activity:r.activity,
       ...(p.independentSides?{leftScore:candidates[0].result.fs,rightScore:candidates[1].result.fs}:{}),
     },
     confidence, selectedSide:chosen.side,
@@ -845,66 +827,18 @@ export function calcNIOSH(task: TaskProfile, confidence: number): ScoreResult {
   };
 }
 
-// ─── RSI (Repetitive Strain Index) ───────────────────────────────────────────
-export function calcRSI(angles: BodyAngles, task: TaskProfile, confidence: number): ScoreResult {
-  // RSI = IE × EF × AD × WP × SP × DP
-  // Based on Moore & Garg (1995) Strain Index
-  // Applicability: valid only for repetitive distal upper extremity tasks (repRate ≥ 2/min)
-  if (task.repRate < 2) {
-    return {
-      score: 0,
-      riskLevel: 'negligible',
-      actionLevel: 0,
-      interpretation: 'N/A — Strain Index applies to repetitive distal upper extremity tasks. Set repetitions/min ≥ 2 in Task Configuration to enable this score.',
-      components: {},
-      confidence: 0,
-      notApplicable: true,
-    };
-  }
-
-  // Intensity of Exertion (IE) — proxy from load
-  const IE = task.loadWeight > 10 ? 9 : task.loadWeight > 5 ? 5 : task.loadWeight > 2 ? 3 : 1;
-
-  // Exertion Frequency (EF) — reps/min
-  const EF = task.repRate > 20 ? 9 : task.repRate > 10 ? 6 : task.repRate > 4 ? 3 : 1;
-
-  // Activity Duration (AD) — seconds per cycle
-  const AD = task.cycleDuration > 30 ? 9 : task.cycleDuration > 10 ? 6 : task.cycleDuration > 4 ? 3 : 1;
-
-  // Wrist Posture (WP) — from wrist angle
-  const wristAngle = Math.max(angles.leftWrist, angles.rightWrist);
-  const WP = wristAngle > 40 ? 9 : wristAngle > 25 ? 6 : wristAngle > 15 ? 3 : 1;
-
-  // Speed of Work (SP) — proxy from rep rate
-  const SP = task.repRate > 15 ? 6 : task.repRate > 8 ? 3 : 1;
-
-  // Duration per Day (DP)
-  const DP = task.duration === 'long' ? 6 : task.duration === 'moderate' ? 3 : 1;
-
-  const rsi = IE * EF * AD * WP * SP * DP;
-  // Normalize to 0–100 scale (max theoretical ~531441)
-  const normalizedRsi = Math.min(100, Math.round(rsi / 5000 * 100));
-
-  const riskLevel: RiskLevel =
-    normalizedRsi >= 70 ? 'very-high' :
-    normalizedRsi >= 40 ? 'high' :
-    normalizedRsi >= 20 ? 'medium' :
-    normalizedRsi >= 5 ? 'low' : 'negligible';
-
-  return {
-    score: normalizedRsi,
-    riskLevel,
-    actionLevel: normalizedRsi >= 70 ? 3 : normalizedRsi >= 40 ? 2 : normalizedRsi >= 20 ? 1 : 0,
-    interpretation: normalizedRsi >= 70
-      ? 'Very high strain. Immediate intervention required.'
-      : normalizedRsi >= 40
-      ? 'High strain. Engineering controls recommended.'
-      : normalizedRsi >= 20
-      ? 'Moderate strain. Monitor and review task design.'
-      : 'Low strain. Acceptable for most workers.',
-    components: { IE, EF, AD, WP, SP, DP, rawRSI: rsi },
-    confidence,
-  };
+// ─── RSI (Revised Strain Index, 2017) ────────────────────────────────────
+/** RSI uses observed task exposure per hand. No CV/load-weight substitutions. */
+export function calcRSI(_angles: BodyAngles, task: TaskProfile, confidence: number): ScoreResult {
+  const na=(message:string):ScoreResult=>({score:0,riskLevel:'negligible',actionLevel:0,interpretation:'N/A — '+message,components:{},confidence:0,notApplicable:true});
+  const input=task.rsiInputs;
+  if(!input||!['left','right'].includes(input.side))return na('Enter independently assessed intensity, effort frequency, effort duration, signed wrist posture, daily exposure and hand.');
+  try {
+    const {score,IM,EM,DM,PM,HM,aboveThreshold}=revisedStrainIndex(input);
+    return {score,riskLevel:aboveThreshold?'high':'low',actionLevel:aboveThreshold?2:0,
+      interpretation:aboveThreshold?'2017 RSI above the proposed 10-point threshold; investigate exposure.':'2017 RSI at or below the proposed 10-point threshold; does not establish safety.',
+      components:{IM,EM,DM,PM,HM,intensity:input.intensity,effortsPerMinute:input.effortsPerMinute,secondsPerEffort:input.secondsPerEffort,wristFlexion:input.wristFlexion,hoursPerDay:input.hoursPerDay},confidence,selectedSide:input.side};
+  } catch {return na('Invalid or inconsistent independently measured RSI inputs. Check units and effort duty cycle.');}
 }
 
 // ─── OVERALL RISK AGGREGATOR ─────────────────────────────────────────────────
@@ -915,12 +849,8 @@ export function aggregateRisk(scores: ScoreResult[]): { overallRisk: RiskLevel; 
     return RISK_ORDER.indexOf(s.riskLevel) > RISK_ORDER.indexOf(max) ? s.riskLevel : max;
   }, 'negligible');
 
-  // Composite 0–10 score
-  const rulaNorm = (scores[0]?.score ?? 0) / 7 * 10;
-  const rebaNorm = (scores[1]?.score ?? 0) / 15 * 10;
-  const nioshNorm = scores[2]?.notApplicable && scores[2]?.riskLevel === 'very-high' ? 10 : Math.min(10, (scores[2]?.score ?? 0) * 3.33);
-  const rsiNorm = (scores[3]?.score ?? 0) / 10;
-  const overallScore = Math.round(((rulaNorm + rebaNorm + nioshNorm + rsiNorm) / 4) * 10) / 10;
+  // Compatibility display indicator only; do not combine incomparable raw method scales.
+  const overallScore = RISK_ORDER.indexOf(maxRisk)*2.5;
 
   return { overallRisk: maxRisk, overallScore };
 }
@@ -1005,7 +935,7 @@ export function computeSnapshot(
   }
   const niosh = calcNIOSH(task, effectiveConfidence);
   const rsi = calcRSI(angles, task, effectiveConfidence);
-  if(quality && (quality.leftWrist?.review || quality.rightWrist?.review) && !rsi.notApplicable){rsi.notApplicable=true;rsi.interpretation='N/A — wrist posture and exertion inputs require manual verification.';rsi.score=0;rsi.riskLevel='negligible';}
+  // RSI posture and exertion are independently assessor-supplied; CV visibility is not an RSI input.
   const { overallRisk, overallScore } = aggregateRisk([rula, reba, niosh, rsi]);
 
   return {
@@ -1154,7 +1084,7 @@ export interface SessionRecord {
   trackingCoveragePct?: number;
   /** True only when the thumbnail was captured synchronously with peak RULA. */
   peakThumbnailVerified?: boolean;
-  analysisVersion?: 'field-qa-v3'|'field-qa-v4';
+  analysisVersion?: 'field-qa-v3'|'field-qa-v4'|'field-qa-v5';
   /** Conditional peak sensitivity to selected unresolved inputs, not statistical bounds. */
   scoreReview?: {rula:[number,number];reba:[number,number];reviewSamples:number;handMatches:{left:number;right:number};sampleCount:number};
   provisional?: boolean;
@@ -1452,7 +1382,7 @@ export function summarizeSession(
     motionProfileKey,
     trackingQuality,
     kneeConvention: 'flexion-v1', attemptedSamples, trackingCoveragePct,
-    analysisVersion: scoreReview?'field-qa-v4':'field-qa-v3', scoreReview, provisional: trackingQuality === 'poor' || trackingCoveragePct < 80 || !!scoreReview,
+    analysisVersion: 'field-qa-v5', scoreReview, provisional: trackingQuality === 'poor' || trackingCoveragePct < 80 || !!scoreReview,
     trackingDiagnostics: meta?.trackingDiagnostics,
     peakThumbnailVerified: meta?.peakThumbnailVerified,
   };
