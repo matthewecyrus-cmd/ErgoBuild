@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {SegmentCalibration,EDGES,projectStableLimbs,skeletalReviewReason,QUALITY_CONFIG} from '../skeletal-calibration';
+import {SegmentCalibration,EDGES,projectStableLimbs,fitObservedLimbs,skeletalReviewReason,QUALITY_CONFIG} from '../skeletal-calibration';
 import {computeSnapshot,DEFAULT_TASK_PROFILE,summarizeSession} from '../ergo-engine';
 import {geometryCapture,hasMeasuredRnle,hasRevisedRsi,skeletalSummaryText} from '../report-evidence';
 import {measureSegments} from '../segment-kinematics';
@@ -91,6 +91,23 @@ describe('bounded diagnostic reconstruction',()=>{
   const r=projectStableLimbs(p,c.observe(p,2500));
   expect(r.applied).not.toContain('leftUpper');expect(r.applied).not.toContain('rightForearm');
   expect(r.points[13]).toEqual(p[13]);expect(r.points[16]).toEqual(p[16]);
+ });
+ it('two-link inverse kinematics corrects a noisy elbow in exact synthetic geometry',()=>{
+  const c=ready(),p=neutral(),root=p[11];
+  // True upper arm 0.30 m down and true forearm 0.25 m forward.
+  p[13]={...p[13],y:root.y-.30,z:.04}; // noisy elbow only
+  p[15]={...p[15],y:root.y-.30,z:.25};
+  const q=c.observe(p,2500),r=fitObservedLimbs(p,q);
+  expect(r.applied).toContain('leftUpper');
+  expect(r.points[11]).toEqual(p[11]);expect(r.points[15]).toEqual(p[15]);
+  expect(measureSegments(r.points).leftElbow?.degrees).toBeCloseTo(90,5);
+  expect(Math.abs(measureSegments(r.points).leftElbow!.degrees-90)).toBeLessThan(Math.abs(measureSegments(p).leftElbow!.degrees-90));
+  expect(r.maximumDisplacement).toBeLessThanOrEqual(.06);
+ });
+ it('inverse kinematics refuses impossible endpoint distances and missing landmarks',()=>{
+  const c=ready(),p=neutral();p[15].y=.89;p[16].visibility=.2;
+  const r=fitObservedLimbs(p,c.observe(p,2500));
+  expect(r.applied).not.toContain('leftUpper');expect(r.applied).not.toContain('rightUpper');
  });
  it('retains raw candidate scores and exports diagnostic provenance separately',()=>{
   const c=ready(),p=extend(neutral(),11,13,1.08),q=c.observe(p,2500);
