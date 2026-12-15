@@ -14,7 +14,7 @@ export function peakEvidence(s:SessionRecord){
 }
 
 /** Historical RSI was a different, normalized index; do not present it as 2017 RSI. */
-export function hasRevisedRsi(s:SessionRecord):boolean{return (s.analysisVersion==='field-qa-v5'||s.analysisVersion==='field-qa-v6')&&Number.isFinite(s.avgRsi)&&s.snapshots.some(x=>!x.rsi.notApplicable&&typeof x.rsi.components.IM==='number');}
+export function hasRevisedRsi(s:SessionRecord):boolean{return (s.analysisVersion==='field-qa-v5'||s.analysisVersion==='field-qa-v6'||s.analysisVersion==='field-qa-v7')&&Number.isFinite(s.avgRsi)&&s.snapshots.some(x=>!x.rsi.notApplicable&&typeof x.rsi.components.IM==='number');}
 
 /** Only v6 sessions contain independent RNLE measurements and eligibility. */
-export function hasMeasuredRnle(s:SessionRecord):boolean{return s.analysisVersion==='field-qa-v6'&&Number.isFinite(s.avgNiosh)&&s.snapshots.some(x=>!x.niosh.notApplicable&&typeof x.niosh.components.originRWL==='number');}
+export function hasMeasuredRnle(s:SessionRecord):boolean{return (s.analysisVersion==='field-qa-v6'||s.analysisVersion==='field-qa-v7')&&Number.isFinite(s.avgNiosh)&&s.snapshots.some(x=>!x.niosh.notApplicable&&typeof x.niosh.components.originRWL==='number');}
