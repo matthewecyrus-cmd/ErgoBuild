@@ -719,7 +719,7 @@ export function calcNIOSH(task:TaskProfile,confidence:number):ScoreResult{
   }
   const selected=result.limiting==='destination'?result.destination!:result.origin;
   const components:Record<string,number>={...selected,LI:selected.LI??0,LC:23,
-    RWL:result.RWL,originRWL:result.origin.RWL,originFM:result.origin.FM,
+    RWL:result.RWL,originRWL:result.origin.RWL,originFM:result.origin.FM,originCM:result.origin.CM,originHM:result.origin.HM,originVM:result.origin.VM,originAM:result.origin.AM,
     durationCode:result.duration==='short'?1:result.duration==='moderate'?2:3,
     totalWorkMinutes:result.totalWork,maxBlockMinutes:result.maxBlock,
     frequency:result.frequency,limitingDestination:result.limiting==='destination'?1:0,
