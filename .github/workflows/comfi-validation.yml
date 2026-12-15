@@ -1,0 +1,39 @@
+name: COMFI independent accuracy baseline
+on:
+  push:
+    branches: ['validation/independent-accuracy']
+    paths: ['scripts/comfi-*','.github/workflows/comfi-validation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run vendor:mediapipe
+      - run: pip install remotezip==0.12.3 numpy==1.26.4 opencv-python-headless==4.10.0.84
+      - run: python -u scripts/comfi-prepare.py
+      - run: |
+          npm install --prefix /tmp/ergokit-browser playwright@1.51.1
+          /tmp/ergokit-browser/node_modules/.bin/playwright install --with-deps chromium
+      - run: node scripts/comfi-run.mjs
+      - run: python scripts/comfi-report.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: COMFI-accuracy-baseline
+          path: |
+            benchmark-work/results.json
+            benchmark-work/report.json
+          if-no-files-found: error
+          retention-days: 30
