@@ -98,6 +98,8 @@ export interface ErgoSnapshot {
   jointEvidence?: JointEvidence;
   /** Unrounded segment geometry; independent of manual scoring overrides. */
   segmentAngles?: SegmentAngles;
+  /** Retained in the saved record for method peak frames only, for local QA. */
+  geometryLandmarks?: Landmark[];
 }
 
 export interface BodyAngles {
@@ -873,6 +875,7 @@ export function computeSnapshot(
     timestamp: Date.now(),
     rula, reba, niosh, rsi,
     angles, overallRisk, overallScore, jointEvidence:quality,segmentAngles:segments,
+    geometryLandmarks:segments?smoothedLandmarks.map(l=>({...l,visibility:l.visibility??0})):undefined,
   };
 }
 
@@ -1248,7 +1251,7 @@ export function summarizeSession(
     taskName: task.taskName,
     date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
     duration: durationSec,
-    snapshots,
+    snapshots:snapshots.map((s,i)=>i===peakRulaFrame||i===peakRebaFrame?s:{...s,geometryLandmarks:undefined}),
     avgRula: Math.round(avg(s => s.rula.score) * 10) / 10,
     avgReba: Math.round(avg(s => s.reba.score) * 10) / 10,
     avgNiosh: calcNIOSH(task,1).score,
