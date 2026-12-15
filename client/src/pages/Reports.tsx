@@ -1,4 +1,4 @@
-import {hasRevisedRsi} from '@/lib/report-evidence';
+import {hasRevisedRsi,hasMeasuredRnle} from '@/lib/report-evidence';
 import {reviewSummary} from '@/lib/report-evidence';
 /**
  * Reports.tsx — ErgoKit Professional Reporting Module
@@ -273,10 +273,10 @@ function IndividualReport({ session }: { session: SessionRecord }) {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
         <ScoreCard label={session.scoreReview?'RULA candidate':'RULA'} score={session.peakRula??Math.round(session.avgRula)} max={7} riskLevel={session.peakRisk} actionLabel={rula.label} actionColor={rula.color} />
         <ScoreCard label={session.scoreReview?'REBA candidate':'REBA'} score={session.peakReba??Math.round(session.avgReba)} max={15} riskLevel={session.peakRisk} actionLabel={reba.label} actionColor={reba.color} />
-        {(session.snapshots[0]?.niosh.notApplicable ?? session.taskProfile?.loadWeight === 0) ? <div className="rounded-lg border p-4 text-sm">NIOSH LI — N/A<br />{session.snapshots[0]?.niosh.interpretation ?? "No valid lifting index"}</div> : <ScoreCard label="NIOSH LI" score={session.avgNiosh} max={3} unit="LI"
-          riskLevel={session.avgNiosh >= 2 ? 'high' : session.avgNiosh >= 1 ? 'medium' : 'low'}
-          actionLabel={session.avgNiosh >= 2 ? 'Redesign Required' : session.avgNiosh >= 1 ? 'Some Risk' : 'Acceptable'}
-          actionColor={session.avgNiosh >= 2 ? '#DC2626' : session.avgNiosh >= 1 ? '#D97706' : '#22C55E'} />}
+        {(!hasMeasuredRnle(session)) ? <div className="rounded-lg border p-4 text-sm">NIOSH LI — N/A<br />{session.snapshots[0]?.niosh.interpretation ?? "No valid lifting index"}</div> : <ScoreCard label="NIOSH LI" score={session.avgNiosh} max={3} unit="LI"
+          riskLevel={session.avgNiosh >= 3 ? 'very-high' : session.avgNiosh >= 2 ? 'high' : session.avgNiosh > 1 ? 'medium' : 'low'}
+          actionLabel={session.avgNiosh >= 2 ? 'Redesign Required' : session.avgNiosh > 1 ? 'Some Risk' : 'Acceptable'}
+          actionColor={session.avgNiosh >= 2 ? '#DC2626' : session.avgNiosh > 1 ? '#D97706' : '#22C55E'} />}
         {!hasRevisedRsi(session) ? <div className="rounded-lg border p-4 text-sm">RSI — N/A; verify task inputs</div> : <ScoreCard label="RSI" score={session.avgRsi} max={10}
           riskLevel={session.avgRsi > 10 ? 'high' : 'low'}
           actionLabel={session.avgRsi > 10 ? 'Investigate exposure' : 'At or below threshold'}
@@ -351,7 +351,7 @@ function BeforeAfterReport({ before, after }: { before: SessionRecord; after: Se
   const metrics = [
     { label: 'RULA', before: before.avgRula, after: after.avgRula },
     { label: 'REBA', before: before.avgReba, after: after.avgReba },
-    ...((before.snapshots[0]?.niosh.notApplicable ?? before.taskProfile?.loadWeight === 0) || (after.snapshots[0]?.niosh.notApplicable ?? after.taskProfile?.loadWeight === 0) ? [] : [{ label: 'NIOSH LI', before: before.avgNiosh, after: after.avgNiosh }]),
+    ...(hasMeasuredRnle(before)&&hasMeasuredRnle(after)?[{ label: 'NIOSH LI', before: before.avgNiosh, after: after.avgNiosh }]:[]),
     ...(hasRevisedRsi(before)&&hasRevisedRsi(after)?[{ label: 'RSI', before: before.avgRsi, after: after.avgRsi }]:[]),
   ];
   const chartData = metrics.map(m => ({ name: m.label, Before: m.before, After: m.after }));
@@ -646,7 +646,7 @@ function TrendReport({ sessions }: { sessions: SessionRecord[] }) {
               <td className="px-3 py-2 text-xs" style={{ fontFamily: BRAND.fontBody }}>{s.taskName}</td>
               <td className="px-3 py-2 font-bold text-center" style={{ color: BRAND.coral, fontFamily: BRAND.font }}>{s.avgRula.toFixed(1)}</td>
               <td className="px-3 py-2 font-bold text-center" style={{ color: BRAND.navy, fontFamily: BRAND.font }}>{s.avgReba.toFixed(1)}</td>
-              <td className="px-3 py-2 text-center text-xs">{(s.snapshots[0]?.niosh.notApplicable ?? s.taskProfile?.loadWeight === 0) ? 'N/A' : s.avgNiosh.toFixed(2)}</td>
+              <td className="px-3 py-2 text-center text-xs">{(!hasMeasuredRnle(s)) ? 'N/A' : s.avgNiosh.toFixed(2)}</td>
               <td className="px-3 py-2 text-center text-xs">{hasRevisedRsi(s)?s.avgRsi.toFixed(2):'N/A'}</td>
               <td className="px-3 py-2"><RiskBadge level={s.peakRisk} /></td>
               <td className="px-3 py-2 text-xs text-gray-600" style={{ fontFamily: BRAND.fontBody }}>{s.assessor ?? '—'}</td>
@@ -687,7 +687,7 @@ function ComplianceReport({ session }: { session: SessionRecord }) {
             ['Location', session.location ?? '—'],
             ['Assessor', session.assessor ?? '—'],
             ['Assessment Method', 'Automated video-based pose estimation (MediaPipe BlazePose GHUM)'],
-            ['Scoring Methods', 'RULA (McAtamney & Corlett, 1993), REBA (Hignett & McAtamney, 2000), NIOSH Lifting Equation (Waters et al., 1994), Revised Strain Index (Garg et al., 2017)'],
+            ['Scoring Methods', 'RULA (McAtamney & Corlett, 1993), REBA (Hignett & McAtamney, 2000), NIOSH Lifting Equation (94-110, rev. 2021), Revised Strain Index (Garg et al., 2017)'],
             ['Session Duration', formatDuration(session.duration)],
             ['Samples Collected', String(session.snapshots.length || '—')],
           ].map(([label, value], i) => (
@@ -704,7 +704,7 @@ function ComplianceReport({ session }: { session: SessionRecord }) {
         {[
           { label: 'RULA Score', value: session.avgRula.toFixed(1), sub: `Action Level ${rulaActionLevel(session.avgRula).level}` },
           { label: 'REBA Score', value: session.avgReba.toFixed(1), sub: `Action Level ${rebaActionLevel(session.avgReba).level}` },
-          { label: 'NIOSH LI', value: (session.snapshots[0]?.niosh.notApplicable ?? session.taskProfile?.loadWeight === 0) ? 'N/A' : session.avgNiosh.toFixed(2), sub: (session.snapshots[0]?.niosh.notApplicable ?? session.taskProfile?.loadWeight === 0) ? 'Review applicability' : session.avgNiosh >= 1 ? 'Exceeds RWL' : 'Within RWL' },
+          { label: 'NIOSH LI', value: (!hasMeasuredRnle(session)) ? 'N/A' : session.avgNiosh.toFixed(2), sub: (!hasMeasuredRnle(session)) ? 'Review applicability' : session.avgNiosh > 1 ? 'Exceeds RWL' : 'Within RWL' },
           { label: 'Overall Risk', value: RISK_LABELS[session.peakRisk], sub: 'Peak observed' },
         ].map(c => (
           <div key={c.label} className="rounded-lg border p-3 text-center" style={{ borderColor: BRAND.gray }}>
