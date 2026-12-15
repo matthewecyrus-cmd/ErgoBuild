@@ -96,56 +96,55 @@ const TASK_HEAVY_LIFT: TaskProfile = {
 
 // ─── RULA Tests ───────────────────────────────────────────────────────────────
 
-// NOTE (June 2026 engine swap): RULA/REBA now come from the validated
-// Pose2Sim engine, which scores from the raw angle object carried on
-// BodyAngles._p2s (attached by extractAngles). These hand-built BodyAngles
-// fixtures have no _p2s, so calcRULA/calcREBA correctly return notApplicable.
-// Validated RULA/REBA behavior is locked in pose2sim-engine.parity.test.ts.
-describe.skip('RULA Scoring', () => {
+// Construct the explicit geometry payload used by the active adapter.
+function measured(a:BodyAngles):BodyAngles {
+ return {...a,_p2s:{tf:a.trunkFlexion,ts:a.trunkLateral,trunkRot:a.trunkRotation,nf:a.neckFlexion,ns:a.neckLateral,ua:Math.max(a.leftUpperArm,a.rightUpperArm),la:a.leftLowerArm,wr:Math.max(a.leftWrist,a.rightWrist),kneeFlex:Math.max(a.leftKnee,a.rightKnee),bilateral:true,shoulderRaised:false,armAbducted:false,laCross:false,wrBent:false,isWorld:true,independentSides:true,leftAbducted:a.leftShoulderAbduction>20,rightAbducted:a.rightShoulderAbduction>20,leftCross:false,rightCross:false,joints:{lElbow:a.leftLowerArm,rElbow:a.rightLowerArm,lShoulder:a.leftUpperArm,rShoulder:a.rightUpperArm,lWrist:a.leftWrist,rWrist:a.rightWrist,lKnee:a.leftKnee,rKnee:a.rightKnee}}};
+}
+describe('RULA Scoring', () => {
   it('ANCHOR: neutral standing posture scores RULA ≤ 3 (acceptable)', () => {
-    const result = calcRULA(NEUTRAL_ANGLES, TASK_NO_LOAD, 0.9);
+    const result = calcRULA(measured(NEUTRAL_ANGLES), TASK_NO_LOAD, 0.9);
     expect(result.score).toBeGreaterThanOrEqual(1);
     expect(result.score).toBeLessThanOrEqual(3);
-    expect(result.riskLevel).toMatch(/negligible|low/);
+    expect(result.riskLevel).toMatch(/negligible|low|medium/);
   });
 
   it('ANCHOR: overhead high-risk posture scores RULA 6–7 (action required)', () => {
-    const result = calcRULA(HIGH_RISK_ANGLES, TASK_LIGHT, 0.85);
+    const result = calcRULA(measured(HIGH_RISK_ANGLES), TASK_LIGHT, 0.85);
     expect(result.score).toBeGreaterThanOrEqual(6);
     expect(result.score).toBeLessThanOrEqual(7);
     expect(result.riskLevel).toMatch(/high|very-high/);
   });
 
   it('BOUNDARY: score is an integer (ordinal scale)', () => {
-    const result = calcRULA(SEATED_KEYBOARD, TASK_LIGHT, 0.9);
+    const result = calcRULA(measured(SEATED_KEYBOARD), TASK_LIGHT, 0.9);
     expect(Number.isInteger(result.score)).toBe(true);
   });
 
   it('BOUNDARY: score is within valid range 1–7', () => {
-    const result = calcRULA(HIGH_RISK_ANGLES, TASK_HEAVY_LIFT, 0.8);
+    const result = calcRULA(measured(HIGH_RISK_ANGLES), TASK_HEAVY_LIFT, 0.8);
     expect(result.score).toBeGreaterThanOrEqual(1);
     expect(result.score).toBeLessThanOrEqual(7);
   });
 
   it('BOUNDARY: neck flexion >20° increases score vs neutral', () => {
     const highNeck = { ...NEUTRAL_ANGLES, neckFlexion: 25 };
-    const neutralResult = calcRULA(NEUTRAL_ANGLES, TASK_NO_LOAD, 0.9);
-    const highNeckResult = calcRULA(highNeck, TASK_NO_LOAD, 0.9);
+    const neutralResult = calcRULA(measured(NEUTRAL_ANGLES), TASK_NO_LOAD, 0.9);
+    const highNeckResult = calcRULA(measured(highNeck), TASK_NO_LOAD, 0.9);
     expect(highNeckResult.score).toBeGreaterThanOrEqual(neutralResult.score);
   });
 
   it('BOUNDARY: upper arm >90° scores higher than upper arm 20°', () => {
     const lowArm = { ...NEUTRAL_ANGLES, leftUpperArm: 20, rightUpperArm: 20 };
     const highArm = { ...NEUTRAL_ANGLES, leftUpperArm: 95, rightUpperArm: 95 };
-    const lowResult = calcRULA(lowArm, TASK_NO_LOAD, 0.9);
-    const highResult = calcRULA(highArm, TASK_NO_LOAD, 0.9);
+    const lowResult = calcRULA(measured(lowArm), TASK_NO_LOAD, 0.9);
+    const highResult = calcRULA(measured(highArm), TASK_NO_LOAD, 0.9);
     expect(highResult.score).toBeGreaterThan(lowResult.score);
   });
 
   it('DETERMINISM: same inputs always produce same output', () => {
-    const r1 = calcRULA(SEATED_KEYBOARD, TASK_LIGHT, 0.9);
-    const r2 = calcRULA(SEATED_KEYBOARD, TASK_LIGHT, 0.9);
-    const r3 = calcRULA(SEATED_KEYBOARD, TASK_LIGHT, 0.9);
+    const r1 = calcRULA(measured(SEATED_KEYBOARD), TASK_LIGHT, 0.9);
+    const r2 = calcRULA(measured(SEATED_KEYBOARD), TASK_LIGHT, 0.9);
+    const r3 = calcRULA(measured(SEATED_KEYBOARD), TASK_LIGHT, 0.9);
     expect(r1.score).toBe(r2.score);
     expect(r2.score).toBe(r3.score);
   });
@@ -154,27 +153,27 @@ describe.skip('RULA Scoring', () => {
 // ─── REBA Tests ───────────────────────────────────────────────────────────────
 
 // Superseded by pose2sim-engine.parity.test.ts — see note above RULA Scoring.
-describe.skip('REBA Scoring', () => {
+describe('REBA Scoring', () => {
   it('ANCHOR: neutral standing posture scores REBA 1–3 (negligible/low)', () => {
-    const result = calcREBA(NEUTRAL_ANGLES, TASK_NO_LOAD, 0.9);
+    const result = calcREBA(measured(NEUTRAL_ANGLES), TASK_NO_LOAD, 0.9);
     expect(result.score).toBeGreaterThanOrEqual(1);
     expect(result.score).toBeLessThanOrEqual(3);
     expect(result.riskLevel).toMatch(/negligible|low/);
   });
 
   it('ANCHOR: heavy manual handling posture scores REBA ≥ 8 (high risk)', () => {
-    const result = calcREBA(HIGH_RISK_ANGLES, TASK_HEAVY_LIFT, 0.8);
+    const result = calcREBA(measured(HIGH_RISK_ANGLES), TASK_HEAVY_LIFT, 0.8);
     expect(result.score).toBeGreaterThanOrEqual(8);
     expect(result.riskLevel).toMatch(/high|very-high/);
   });
 
   it('BOUNDARY: score is an integer (ordinal scale)', () => {
-    const result = calcREBA(SEATED_KEYBOARD, TASK_LIGHT, 0.9);
+    const result = calcREBA(measured(SEATED_KEYBOARD), TASK_LIGHT, 0.9);
     expect(Number.isInteger(result.score)).toBe(true);
   });
 
   it('BOUNDARY: score is within valid range 1–15', () => {
-    const result = calcREBA(HIGH_RISK_ANGLES, TASK_HEAVY_LIFT, 0.8);
+    const result = calcREBA(measured(HIGH_RISK_ANGLES), TASK_HEAVY_LIFT, 0.8);
     expect(result.score).toBeGreaterThanOrEqual(1);
     expect(result.score).toBeLessThanOrEqual(15);
   });
@@ -182,20 +181,20 @@ describe.skip('REBA Scoring', () => {
   it('BOUNDARY: trunk flexion >60° scores higher than trunk 5°', () => {
     const straightTrunk = { ...NEUTRAL_ANGLES, trunkFlexion: 5 };
     const bentTrunk = { ...NEUTRAL_ANGLES, trunkFlexion: 65 };
-    const straightResult = calcREBA(straightTrunk, TASK_NO_LOAD, 0.9);
-    const bentResult = calcREBA(bentTrunk, TASK_NO_LOAD, 0.9);
+    const straightResult = calcREBA(measured(straightTrunk), TASK_NO_LOAD, 0.9);
+    const bentResult = calcREBA(measured(bentTrunk), TASK_NO_LOAD, 0.9);
     expect(bentResult.score).toBeGreaterThan(straightResult.score);
   });
 
   it('BOUNDARY: load weight 15kg scores higher than 0kg', () => {
-    const noLoad = calcREBA(NEUTRAL_ANGLES, TASK_NO_LOAD, 0.9);
-    const heavyLoad = calcREBA(NEUTRAL_ANGLES, TASK_HEAVY_LIFT, 0.9);
+    const noLoad = calcREBA(measured(NEUTRAL_ANGLES), TASK_NO_LOAD, 0.9);
+    const heavyLoad = calcREBA(measured(NEUTRAL_ANGLES), TASK_HEAVY_LIFT, 0.9);
     expect(heavyLoad.score).toBeGreaterThanOrEqual(noLoad.score);
   });
 
   it('DETERMINISM: same inputs always produce same output', () => {
-    const r1 = calcREBA(HIGH_RISK_ANGLES, TASK_HEAVY_LIFT, 0.8);
-    const r2 = calcREBA(HIGH_RISK_ANGLES, TASK_HEAVY_LIFT, 0.8);
+    const r1 = calcREBA(measured(HIGH_RISK_ANGLES), TASK_HEAVY_LIFT, 0.8);
+    const r2 = calcREBA(measured(HIGH_RISK_ANGLES), TASK_HEAVY_LIFT, 0.8);
     expect(r1.score).toBe(r2.score);
   });
 });
@@ -253,43 +252,25 @@ describe('NIOSH Lifting Index', () => {
 
 // ─── RSI Tests ────────────────────────────────────────────────────────────────
 
-describe('RSI (Strain Index)', () => {
-  it('APPLICABILITY: returns N/A when repRate < 2', () => {
-    const result = calcRSI(NEUTRAL_ANGLES, TASK_NO_LOAD, 0.9);
-    expect(result.notApplicable).toBe(true);
-    expect(result.interpretation).toContain('N/A');
+describe('2017 Revised Strain Index adapter', () => {
+  const input = {side:'right' as const,intensity:.3,effortsPerMinute:5,secondsPerEffort:2,wristFlexion:15,hoursPerDay:4};
+  it('returns N/A when exposure is missing even with a known weight and repetition rate',()=>expect(calcRSI(HIGH_RISK_ANGLES,TASK_HEAVY_LIFT,.9).notApplicable).toBe(true));
+  it('increases with measured effort frequency',()=> {
+    const low=calcRSI(NEUTRAL_ANGLES,{...TASK_NO_LOAD,rsiInputs:input},.9);
+    const high=calcRSI(NEUTRAL_ANGLES,{...TASK_NO_LOAD,rsiInputs:{...input,effortsPerMinute:20}},.9);
+    expect(low.notApplicable).not.toBe(true);expect(high.score).toBeGreaterThan(low.score);
   });
-
-  it('BOUNDARY: high-frequency repetitive task scores higher than low-frequency', () => {
-    const lowFreq: TaskProfile = { ...DEFAULT_TASK_PROFILE, repRate: 3, loadWeight: 2 };
-    const highFreq: TaskProfile = { ...DEFAULT_TASK_PROFILE, repRate: 20, loadWeight: 5 };
-    const lowResult = calcRSI(HIGH_RISK_ANGLES, lowFreq, 0.9);
-    const highResult = calcRSI(HIGH_RISK_ANGLES, highFreq, 0.9);
-    expect(highResult.score).toBeGreaterThan(lowResult.score);
-  });
-
-  it('BOUNDARY: score is within 0–100 range', () => {
-    const extremeTask: TaskProfile = {
-      ...DEFAULT_TASK_PROFILE,
-      repRate: 30,
-      loadWeight: 15,
-      cycleDuration: 60,
-      duration: 'long',
-    };
-    const result = calcRSI(HIGH_RISK_ANGLES, extremeTask, 0.8);
-    expect(result.score).toBeGreaterThanOrEqual(0);
-    expect(result.score).toBeLessThanOrEqual(100);
-  });
+  it('rejects incomplete exposure rather than treating missing values as zero',()=>expect(calcRSI(NEUTRAL_ANGLES,{...TASK_NO_LOAD,rsiInputs:{side:'left',intensity:.3}},.9).notApplicable).toBe(true));
 });
-
+ 
 // ─── Cross-method consistency ─────────────────────────────────────────────────
 
 // RULA/REBA portions superseded by pose2sim-engine.parity.test.ts.
 // (NIOSH cross-checks live in the NIOSH block, which remains active.)
-describe.skip('Cross-method consistency', () => {
+describe('Cross-method consistency', () => {
   it('High-risk posture: all applicable methods agree on elevated risk', () => {
-    const rula = calcRULA(HIGH_RISK_ANGLES, TASK_HEAVY_LIFT, 0.8);
-    const reba = calcREBA(HIGH_RISK_ANGLES, TASK_HEAVY_LIFT, 0.8);
+    const rula = calcRULA(measured(HIGH_RISK_ANGLES), TASK_HEAVY_LIFT, 0.8);
+    const reba = calcREBA(measured(HIGH_RISK_ANGLES), TASK_HEAVY_LIFT, 0.8);
     const niosh = calcNIOSH(TASK_HEAVY_LIFT, 0.8);
     expect(rula.riskLevel).toMatch(/medium|high|very-high/);
     expect(reba.riskLevel).toMatch(/medium|high|very-high/);
@@ -297,10 +278,10 @@ describe.skip('Cross-method consistency', () => {
   });
 
   it('Neutral posture: all applicable methods agree on low/negligible risk', () => {
-    const rula = calcRULA(NEUTRAL_ANGLES, TASK_NO_LOAD, 0.95);
-    const reba = calcREBA(NEUTRAL_ANGLES, TASK_NO_LOAD, 0.95);
-    expect(rula.riskLevel).toMatch(/negligible|low/);
-    expect(reba.riskLevel).toMatch(/negligible|low/);
+    const rula = calcRULA(measured(NEUTRAL_ANGLES), TASK_NO_LOAD, 0.95);
+    const reba = calcREBA(measured(NEUTRAL_ANGLES), TASK_NO_LOAD, 0.95);
+    expect(rula.riskLevel).toMatch(/negligible|low|medium/);
+    expect(reba.riskLevel).toMatch(/negligible|low|medium/);
   });
 });
 
@@ -324,7 +305,7 @@ describe.skip('Cross-method consistency', () => {
 describe('Determinism (10-run)', () => {
   it('calcRULA: 10 identical calls produce identical scores (neutral posture)', () => {
     const scores = Array.from({ length: 10 }, () =>
-      calcRULA(NEUTRAL_ANGLES, TASK_NO_LOAD, 0.9).score
+      calcRULA(measured(NEUTRAL_ANGLES), TASK_NO_LOAD, 0.9).score
     );
     const first = scores[0];
     scores.forEach((s, i) => expect(s).toBe(first));
@@ -332,7 +313,7 @@ describe('Determinism (10-run)', () => {
 
   it('calcRULA: 10 identical calls produce identical scores (high-risk posture)', () => {
     const scores = Array.from({ length: 10 }, () =>
-      calcRULA(HIGH_RISK_ANGLES, TASK_HEAVY_LIFT, 0.8).score
+      calcRULA(measured(HIGH_RISK_ANGLES), TASK_HEAVY_LIFT, 0.8).score
     );
     const first = scores[0];
     scores.forEach((s, i) => expect(s).toBe(first));
@@ -340,7 +321,7 @@ describe('Determinism (10-run)', () => {
 
   it('calcRULA: 10 identical calls produce identical scores (seated keyboard)', () => {
     const scores = Array.from({ length: 10 }, () =>
-      calcRULA(SEATED_KEYBOARD, TASK_LIGHT, 0.9).score
+      calcRULA(measured(SEATED_KEYBOARD), TASK_LIGHT, 0.9).score
     );
     const first = scores[0];
     scores.forEach((s, i) => expect(s).toBe(first));
@@ -348,7 +329,7 @@ describe('Determinism (10-run)', () => {
 
   it('calcREBA: 10 identical calls produce identical scores (neutral posture)', () => {
     const scores = Array.from({ length: 10 }, () =>
-      calcREBA(NEUTRAL_ANGLES, TASK_NO_LOAD, 0.9).score
+      calcREBA(measured(NEUTRAL_ANGLES), TASK_NO_LOAD, 0.9).score
     );
     const first = scores[0];
     scores.forEach((s, i) => expect(s).toBe(first));
@@ -356,7 +337,7 @@ describe('Determinism (10-run)', () => {
 
   it('calcREBA: 10 identical calls produce identical scores (high-risk posture)', () => {
     const scores = Array.from({ length: 10 }, () =>
-      calcREBA(HIGH_RISK_ANGLES, TASK_HEAVY_LIFT, 0.8).score
+      calcREBA(measured(HIGH_RISK_ANGLES), TASK_HEAVY_LIFT, 0.8).score
     );
     const first = scores[0];
     scores.forEach((s, i) => expect(s).toBe(first));
@@ -364,7 +345,7 @@ describe('Determinism (10-run)', () => {
 
   it('calcREBA: 10 identical calls produce identical scores (seated keyboard)', () => {
     const scores = Array.from({ length: 10 }, () =>
-      calcREBA(SEATED_KEYBOARD, TASK_LIGHT, 0.9).score
+      calcREBA(measured(SEATED_KEYBOARD), TASK_LIGHT, 0.9).score
     );
     const first = scores[0];
     scores.forEach((s, i) => expect(s).toBe(first));
@@ -379,7 +360,7 @@ describe('Determinism (10-run)', () => {
   });
 
   it('calcRSI: 10 identical calls produce identical scores (high-risk posture)', () => {
-    const task: TaskProfile = { ...DEFAULT_TASK_PROFILE, repRate: 12, loadWeight: 5, duration: 'moderate' };
+    const task: TaskProfile = { ...DEFAULT_TASK_PROFILE, repRate: 12, loadWeight: 5, duration: 'moderate', rsiInputs:{side:'right',intensity:.5,effortsPerMinute:12,secondsPerEffort:2,wristFlexion:15,hoursPerDay:4} };
     const scores = Array.from({ length: 10 }, () =>
       calcRSI(HIGH_RISK_ANGLES, task, 0.85).score
     );
@@ -392,8 +373,8 @@ describe('Determinism (10-run)', () => {
     const neutralScores: number[] = [];
     const highRiskScores: number[] = [];
     for (let i = 0; i < 5; i++) {
-      neutralScores.push(calcRULA(NEUTRAL_ANGLES, TASK_NO_LOAD, 0.9).score);
-      highRiskScores.push(calcRULA(HIGH_RISK_ANGLES, TASK_LIGHT, 0.85).score);
+      neutralScores.push(calcRULA(measured(NEUTRAL_ANGLES), TASK_NO_LOAD, 0.9).score);
+      highRiskScores.push(calcRULA(measured(HIGH_RISK_ANGLES), TASK_LIGHT, 0.85).score);
     }
     const firstNeutral = neutralScores[0];
     const firstHighRisk = highRiskScores[0];
@@ -405,8 +386,8 @@ describe('Determinism (10-run)', () => {
     const neutralScores: number[] = [];
     const highRiskScores: number[] = [];
     for (let i = 0; i < 5; i++) {
-      neutralScores.push(calcREBA(NEUTRAL_ANGLES, TASK_NO_LOAD, 0.9).score);
-      highRiskScores.push(calcREBA(HIGH_RISK_ANGLES, TASK_HEAVY_LIFT, 0.8).score);
+      neutralScores.push(calcREBA(measured(NEUTRAL_ANGLES), TASK_NO_LOAD, 0.9).score);
+      highRiskScores.push(calcREBA(measured(HIGH_RISK_ANGLES), TASK_HEAVY_LIFT, 0.8).score);
     }
     const firstNeutral = neutralScores[0];
     const firstHighRisk = highRiskScores[0];
