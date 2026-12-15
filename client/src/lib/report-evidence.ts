@@ -19,3 +19,16 @@ export function hasRevisedRsi(s:SessionRecord):boolean{return (s.analysisVersion
 
 /** Only v6 sessions contain independent RNLE measurements and eligibility. */
 export function hasMeasuredRnle(s:SessionRecord):boolean{return (s.analysisVersion==='field-qa-v6'||s.analysisVersion==='field-qa-v7')&&Number.isFinite(s.avgNiosh)&&s.snapshots.some(x=>!x.niosh.notApplicable&&typeof x.niosh.components.originRWL==='number');}
+
+/** Export capture data without video, names, task name, department or session identifier.
+ * Empty expected fields are intentionally NOT reference measurements. */
+export function geometryCapture(s:SessionRecord){
+ const indices=Array.from(new Set([s.peakRulaFrame,s.peakRebaFrame]));
+ const frames=indices.flatMap(i=>{
+  const f=s.snapshots[i];
+  if(!f?.geometryLandmarks||f.geometryLandmarks.length!==33)return [];
+  return [{id:'sample-'+(f.sampleIndex??i),group:'field',landmarks:f.geometryLandmarks.map(p=>({x:p.x,y:p.y,z:p.z,visibility:p.visibility??0})),expected:{},estimated:f.segmentAngles??{},sampleTimeMs:f.timestamp}];
+ });
+ return {schema:'ergokit-segment-reference-v1',provenance:'cv-vs-independent-reference',frames,
+ instruction:'Draft capture only. Add independently measured expected angles before running the benchmark. Never copy the estimated values into expected.'};
+}
