@@ -1,3 +1,4 @@
+import {hasRevisedRsi} from '@/lib/report-evidence';
 import {reviewSummary,peakEvidence} from '@/lib/report-evidence';
 /**
  * SessionReport — ErgoKit
@@ -90,17 +91,14 @@ const SCORE_EXPLAINERS = {
     maxScore: 3,
   },
   rsi: {
-    name: 'RSI', fullName: 'Repetitive Strain Index', icon: '🔄',
-    whatIsIt: "RSI measures the risk of repetitive strain injuries — the kind that build up over weeks from doing the same motion repeatedly. Think carpal tunnel, tendinitis, or chronic shoulder pain.",
+    name: 'RSI', fullName: 'Revised Strain Index (2017)', icon: '🔄',
+    whatIsIt: "RSI estimates hand/wrist exposure using measured exertion intensity, effort rate, effort duration, wrist posture and hours per day. This is an unbounded index, not a percentage.",
     scale: [
-      { range: '< 20', label: 'Low Risk', color: 'text-green-600', bg: 'bg-green-50 border-green-200', meaning: 'Low repetitive strain risk. The task is manageable.' },
-      { range: '20–40', label: 'Moderate Risk', color: 'text-yellow-600', bg: 'bg-yellow-50 border-yellow-200', meaning: 'Moderate risk. Consider job rotation or rest breaks.' },
-      { range: '> 40', label: 'High Risk', color: 'text-red-600', bg: 'bg-red-50 border-red-200', meaning: 'High risk of repetitive strain injury. Engineering controls recommended.' },
+      { range: '≤ 10', label: 'At or below proposed threshold', color: 'text-green-600', bg: 'bg-green-50 border-green-200', meaning: 'Does not establish safety.' },
+      { range: '> 10', label: 'Above proposed threshold', color: 'text-red-600', bg: 'bg-red-50 border-red-200', meaning: 'Investigate exposure and controls.' },
     ],
-    actionLevel: (s: number) => s < 20 ? { label: 'Low strain risk', color: 'text-green-600' }
-      : s < 40 ? { label: 'Moderate risk — consider job rotation or breaks', color: 'text-yellow-600' }
-      : { label: 'High strain risk — engineering controls recommended', color: 'text-red-600' },
-    maxScore: 60,
+    actionLevel: (s: number) => s <= 10 ? {label:'At or below threshold',color:'text-green-600'} : {label:'Investigate exposure',color:'text-red-600'},
+    maxScore: 10,
   },
 } as const;
 
@@ -750,7 +748,7 @@ function ComparisonPanel({ current, baseline }: { current: SessionRecord; baseli
     { label: 'RULA', curr: current.avgRula, base: baseline.avgRula },
     { label: 'REBA', curr: current.avgReba, base: baseline.avgReba },
     ...((current.snapshots[0]?.niosh.notApplicable ?? current.taskProfile?.loadWeight === 0) || (baseline.snapshots[0]?.niosh.notApplicable ?? baseline.taskProfile?.loadWeight === 0) ? [] : [{ label: 'NIOSH LI', curr: current.avgNiosh, base: baseline.avgNiosh }]),
-    { label: 'RSI', curr: current.avgRsi, base: baseline.avgRsi },
+    ...(hasRevisedRsi(current)&&hasRevisedRsi(baseline)?[{ label: 'RSI', curr: current.avgRsi, base: baseline.avgRsi }]:[]),
   ];
   return (
     <Card>
@@ -1050,9 +1048,9 @@ export default function SessionReport() {
   const rulaRisk: RiskLevel = peakRula >= 7 ? 'very-high' : peakRula >= 5 ? 'high' : peakRula >= 3 ? 'medium' : 'low';
   const rebaRisk: RiskLevel = peakReba >= 11 ? 'very-high' : peakReba >= 8 ? 'high' : peakReba >= 4 ? 'medium' : peakReba >= 2 ? 'low' : 'negligible';
   const nioshNA = session.snapshots[0]?.niosh.notApplicable ?? (session.avgNiosh === 0 && session.taskProfile?.loadWeight === 0);
-  const rsiNA = session.snapshots[0]?.rsi.notApplicable ?? (session.avgRsi === 0 && (session.taskProfile?.repRate ?? 0) < 2);
+  const rsiNA = !hasRevisedRsi(session);
   const nioshRisk: RiskLevel = nioshNA ? 'negligible' : session.avgNiosh >= 2 ? 'high' : session.avgNiosh >= 1 ? 'medium' : 'low';
-  const rsiRisk: RiskLevel = rsiNA ? 'negligible' : session.avgRsi >= 40 ? 'high' : session.avgRsi >= 20 ? 'medium' : 'low';
+  const rsiRisk: RiskLevel = rsiNA ? 'negligible' : session.avgRsi > 10 ? 'high' : 'low';
 
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-6 print:p-4">
