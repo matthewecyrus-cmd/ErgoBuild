@@ -9,9 +9,13 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { calcRULA, calcREBA, calcNIOSH, calcRSI, DEFAULT_TASK_PROFILE } from '../ergo-engine';
+import { calcRULA, calcREBA, calcNIOSH as activeNIOSH, calcRSI, DEFAULT_TASK_PROFILE } from '../ergo-engine';
 import type { BodyAngles, TaskProfile } from '../ergo-engine';
 
+// Legacy tests supply explicit independent measurements through the new adapter.
+function calcNIOSH(t:TaskProfile,c:number){
+ return activeNIOSH({...t,rnle:{applicability:'confirmed',significantControl:false,loadKg:t.loadWeight,origin:{horizontalCm:t.horizontalDistance,verticalCm:t.verticalOrigin,asymmetryDeg:t.asymmetryAngle},destination:{verticalCm:t.verticalDestination},frequency:t.repRate,coupling:t.coupling,periods:[{workMinutes:t.duration==='short'?45:t.duration==='moderate'?90:180}],standardRestConfirmed:true}},c);
+}
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 /** Neutral standing posture — all joints at anatomical neutral */
