@@ -1,7 +1,7 @@
 name: ErgoKit standalone HTML QA
 on:
   push:
-    branches: ['audit/ergo-remediation-pass2', 'field-qa-v5-scoring']
+    branches: ['audit/ergo-remediation-pass2', 'field-qa-v5-scoring', 'field-qa-v6-rnle']
     paths:
       - '.github/workflows/html-validation.yml'
       - 'scripts/**'
