@@ -26,7 +26,7 @@ import {
 import {candidateRula,candidateReba,type WorksheetContext} from './worksheet-adapter';
 import {calculateLift,type LiftDraft} from './rnle';
 import {revisedStrainIndex,type RevisedStrainInputs,type ObservedPosture} from './worksheet-scoring';
-import {skeletalReviewReason,projectStableLimbs,type SkeletalQuality,type Edge,type CalibrationProfile} from './skeletal-calibration';
+import {skeletalReviewReason,projectStableLimbs,fitObservedLimbs,type SkeletalQuality,type Edge,type CalibrationProfile} from './skeletal-calibration';
 import {measureSegments,type SegmentAngles,type Estimate} from './segment-kinematics';
 import {poseEvidence,validManual,type FrameEvidence,type JointEvidence,type ManualAngles} from './joint-evidence';
 
@@ -101,7 +101,7 @@ export interface ErgoSnapshot {
   segmentAngles?: SegmentAngles;
   /** Retained in the saved record for method peak frames only, for local QA. */
   geometryLandmarks?: Landmark[];
-  skeletalQuality?: {phase:SkeletalQuality['phase'];flagged:Edge[];severe:Edge[];references?:CalibrationProfile;edges?:SkeletalQuality['edges'];projection?:{applied:Edge[];maximumDisplacement:number}};
+  skeletalQuality?: {phase:SkeletalQuality['phase'];flagged:Edge[];severe:Edge[];references?:CalibrationProfile;edges?:SkeletalQuality['edges'];projection?:{applied:Edge[];maximumDisplacement:number};fit?:{applied:Edge[];maximumDisplacement:number;angles:SegmentAngles}};
 }
 
 export interface BodyAngles {
@@ -884,12 +884,13 @@ export function computeSnapshot(
 
   const q=evidence?.skeletal;
   const projection=q?projectStableLimbs(smoothedLandmarks,q):undefined;
+  const fit=q?fitObservedLimbs(smoothedLandmarks,q):undefined;
   return {
     timestamp: Date.now(),
     rula, reba, niosh, rsi,
     angles, overallRisk, overallScore, jointEvidence:quality,segmentAngles:segments,
     geometryLandmarks:segments?smoothedLandmarks.map(l=>({...l,visibility:l.visibility??0})):undefined,
-    skeletalQuality:q?{phase:q.phase,flagged:q.flagged,severe:q.severe,references:q.references,edges:q.edges,projection:projection?{applied:projection.applied,maximumDisplacement:projection.maximumDisplacement}:undefined}:undefined,
+    skeletalQuality:q?{phase:q.phase,flagged:q.flagged,severe:q.severe,references:q.references,edges:q.edges,projection:projection?{applied:projection.applied,maximumDisplacement:projection.maximumDisplacement}:undefined,fit:fit&&fit.applied.length?{applied:fit.applied,maximumDisplacement:fit.maximumDisplacement,angles:measureSegments(fit.points)}:undefined}:undefined,
   };
 }
 
