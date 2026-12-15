@@ -1195,7 +1195,7 @@ export default function SessionReport() {
           <ScoreCard type="rula" score={peakRula} riskLevel={rulaRisk} isPeak candidate={!!session.scoreReview} />
           <ScoreCard type="reba" score={peakReba} riskLevel={rebaRisk} isPeak candidate={!!session.scoreReview} />
           <ScoreCard type="niosh" score={session.avgNiosh} riskLevel={nioshRisk} notApplicable={nioshNA} />
-          {nioshNA && <p className="text-sm text-amber-800">{session.analysisVersion!=='field-qa-v6'?'Legacy LI: reassess with independent RNLE measurements.':session.snapshots[0]?.niosh.interpretation ?? 'No valid lifting index — verify lifting inputs.'}</p>}
+          {nioshNA && <p className="text-sm text-amber-800">{(session.analysisVersion!=='field-qa-v6'&&session.analysisVersion!=='field-qa-v7')?'Legacy LI: reassess with independent RNLE measurements.':session.snapshots[0]?.niosh.interpretation ?? 'No valid lifting index — verify lifting inputs.'}</p>}
           <ScoreCard type="rsi" score={session.avgRsi} riskLevel={rsiRisk} notApplicable={rsiNA} />
         </div>
       </div>
