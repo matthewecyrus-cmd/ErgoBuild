@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { Settings2, ArrowRight, Info } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { RnleInputs } from '@/components/RnleInputs';
 import { WorksheetInputs } from '@/components/WorksheetInputs';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -180,6 +181,7 @@ export default function TaskSetup() {
         </CardContent>
       </Card>
 
+      <RnleInputs profile={form} onChange={patch=>setForm(prev=>({...prev,...patch}))}/>
       <WorksheetInputs profile={form} onChange={patch=>setForm(prev=>({...prev,...patch}))}/>
       {/* Start button */}
       <div className="flex justify-end gap-3">
