@@ -29,6 +29,7 @@ import {
   type P2SAngles,
   type P2STaskInputs,
 } from './pose2sim-engine';
+import { calcRevisedSI, type RsiInputs } from './rsi-engine';
 import {headPitch,poseEvidence,validManual,type FrameEvidence,type JointEvidence,type ManualAngles} from './joint-evidence';
 
 // ─── MediaPipe landmark indices (BlazePose 33-point model) ───────────────────
@@ -159,6 +160,42 @@ export interface TaskProfile {
   seatedSupport?: boolean;
   /** Overrides apply to every sample ONLY for assessor-confirmed static clips. */
   staticManualAngles?: ManualAngles;
+
+  // ── RULA/REBA worksheet overrides (manual configuration) ──
+  /** Wrist twist state: 1=mid-range, 2=at/near end of range. Default 1 (CV can't measure). */
+  wristTwist?: 1 | 2;
+  /** Arm supported or leaning — RULA upper arm modifier (-1). */
+  armSupported?: boolean;
+  /** Neck is twisted — cannot be measured from monocular video. */
+  neckTwist?: boolean;
+  /** Trunk is twisted — overrides CV rotation estimate if set. */
+  trunkTwist?: boolean;
+  /** Trunk side bending — overrides CV shoulder tilt estimate if set. */
+  trunkSideBend?: boolean;
+  /** Direct RULA force/load score override: 0=<2kg, 1=2-10kg intermittent, 2=2-10kg static/repeated, 3=>10kg or shock. */
+  forceLoadOverride?: 0 | 1 | 2 | 3;
+  /** Shock or rapid force buildup. */
+  shockForce?: boolean;
+  /** Static posture held >1 minute. */
+  staticPosture?: boolean;
+  /** Action repeated ≥4×/min. */
+  repeatedAction?: boolean;
+  /** REBA coupling: 'unacceptable' adds to existing good/fair/poor. */
+  couplingUnacceptable?: boolean;
+  /** REBA activity: rapid large posture changes or unstable base. */
+  activityRapidChange?: boolean;
+
+  // ── RSI (2017 Revised Strain Index) inputs ──
+  /** Borg CR-10 perceived exertion (0-10). Required for RSI. */
+  intensityBorg?: number;
+  /** Efforts per minute for RSI (0-100). Falls back to repRate if not set. */
+  effortsPerMinute?: number;
+  /** Duration of each exertion in seconds (0-100). Falls back to cycleDuration. */
+  durationPerExertion?: number;
+  /** Wrist deviation direction for RSI posture multiplier. */
+  wristDirection?: 'flexion' | 'extension';
+  /** Hours per day performing this task (0-12). */
+  hoursPerDay?: number;
 }
 
 export const DEFAULT_TASK_PROFILE: TaskProfile = {
@@ -618,13 +655,37 @@ export function conditionalScoreRange(p:P2SAngles,task:TaskProfile,q:JointEviden
  */
 function taskToP2STi(task: TaskProfile): P2STaskInputs {
   const load = task.loadWeight >= 10 ? 2 : task.loadWeight >= 2 ? 1 : 0;
-  // RULA muscle use: binary flag — +1 if static >10min OR repeated ≥4×/min
+  // RULA muscle use: binary flag — +1 if static >1min OR repeated ≥4×/min
   const freq = (task.repRate >= 4 || task.duration !== 'short') ? 1 : 0;
   const grip = task.coupling === 'poor' ? 2 : task.coupling === 'fair' ? 1 : 0;
   // REBA activity: 0-3 (additive). +1 static >1min, +1 repeated ≥4×/min.
-  // "Rapid large changes" (+1 more) requires a UI field we don't have yet.
-  const activity = (task.duration !== 'short' ? 1 : 0) + (task.repRate >= 4 ? 1 : 0);
-  return { load, freq, grip, seatedSupport: task.seatedSupport === true, activity };
+  const activityStatic = task.staticPosture ?? (task.duration !== 'short');
+  const activityRepeated = task.repeatedAction ?? (task.repRate >= 4);
+  const activityRapidChange = task.activityRapidChange ?? false;
+  const activity = (activityStatic ? 1 : 0) + (activityRepeated ? 1 : 0) + (activityRapidChange ? 1 : 0);
+
+  // REBA coupling: 0=good, 1=fair, 2=poor, 3=unacceptable
+  const couplingScore: 0 | 1 | 2 | 3 = task.couplingUnacceptable ? 3 : (grip as 0 | 1 | 2);
+
+  return {
+    load, freq, grip,
+    seatedSupport: task.seatedSupport === true,
+    activity,
+    // Explicit worksheet overrides
+    wristTwist: task.wristTwist,
+    armSupported: task.armSupported,
+    neckTwist: task.neckTwist,
+    trunkTwist: task.trunkTwist,
+    trunkSideBend: task.trunkSideBend,
+    forceLoadScore: task.forceLoadOverride,
+    shockForce: task.shockForce,
+    staticPosture: task.staticPosture,
+    repeatedAction: task.repeatedAction,
+    couplingScore,
+    activityStatic,
+    activityRepeated,
+    activityRapidChange,
+  };
 }
 
 export function calcRULA(angles: BodyAngles, task: TaskProfile, confidence: number): ScoreResult {
@@ -845,64 +906,69 @@ export function calcNIOSH(task: TaskProfile, confidence: number): ScoreResult {
   };
 }
 
-// ─── RSI (Repetitive Strain Index) ───────────────────────────────────────────
+// ─── RSI (2017 Revised Strain Index) ────────────────────────────────────────
+// Garg, Moore & Kapellusch (2017). RSI = IM × EM × DM × PM × HM.
+// Replaces the old simplified 1995 SI approximation with the actual published
+// 2017 methodology using continuous interpolated multipliers.
 export function calcRSI(angles: BodyAngles, task: TaskProfile, confidence: number): ScoreResult {
-  // RSI = IE × EF × AD × WP × SP × DP
-  // Based on Moore & Garg (1995) Strain Index
-  // Applicability: valid only for repetitive distal upper extremity tasks (repRate ≥ 2/min)
-  if (task.repRate < 2) {
+  // RSI requires intensity (Borg CR-10) which must come from the assessor.
+  // If not provided, the tool cannot compute RSI — it needs manual input.
+  if (task.intensityBorg === undefined || task.intensityBorg === null) {
     return {
       score: 0,
       riskLevel: 'negligible',
       actionLevel: 0,
-      interpretation: 'N/A — Strain Index applies to repetitive distal upper extremity tasks. Set repetitions/min ≥ 2 in Task Configuration to enable this score.',
+      interpretation: 'RSI requires Borg CR-10 intensity rating (0-10). Configure in Task Profile to enable.',
       components: {},
       confidence: 0,
       notApplicable: true,
     };
   }
 
-  // Intensity of Exertion (IE) — proxy from load
-  const IE = task.loadWeight > 10 ? 9 : task.loadWeight > 5 ? 5 : task.loadWeight > 2 ? 3 : 1;
+  // Build RSI inputs from TaskProfile + CV-derived wrist angle
+  const wristAngle = Math.max(angles.leftWrist ?? 0, angles.rightWrist ?? 0);
+  const rsiInputs: RsiInputs = {
+    intensityBorg: task.intensityBorg,
+    effortsPerMinute: task.effortsPerMinute ?? task.repRate,
+    durationPerExertion: task.durationPerExertion ?? task.cycleDuration,
+    wristAngle,
+    wristDirection: task.wristDirection ?? 'flexion',
+    hoursPerDay: task.hoursPerDay ?? (task.duration === 'long' ? 8 : task.duration === 'moderate' ? 4 : 2),
+  };
 
-  // Exertion Frequency (EF) — reps/min
-  const EF = task.repRate > 20 ? 9 : task.repRate > 10 ? 6 : task.repRate > 4 ? 3 : 1;
+  const result = calcRevisedSI(rsiInputs);
 
-  // Activity Duration (AD) — seconds per cycle
-  const AD = task.cycleDuration > 30 ? 9 : task.cycleDuration > 10 ? 6 : task.cycleDuration > 4 ? 3 : 1;
-
-  // Wrist Posture (WP) — from wrist angle
-  const wristAngle = Math.max(angles.leftWrist, angles.rightWrist);
-  const WP = wristAngle > 40 ? 9 : wristAngle > 25 ? 6 : wristAngle > 15 ? 3 : 1;
-
-  // Speed of Work (SP) — proxy from rep rate
-  const SP = task.repRate > 15 ? 6 : task.repRate > 8 ? 3 : 1;
-
-  // Duration per Day (DP)
-  const DP = task.duration === 'long' ? 6 : task.duration === 'moderate' ? 3 : 1;
-
-  const rsi = IE * EF * AD * WP * SP * DP;
-  // Normalize to 0–100 scale (max theoretical ~531441)
-  const normalizedRsi = Math.min(100, Math.round(rsi / 5000 * 100));
-
+  // RSI risk classification per Garg et al. (2017):
+  //   RSI ≤ 10 = probably safe
+  //   RSI > 10 = probably hazardous
+  // Extended risk bands for the screening tool's 4-tier display:
+  const rsi = result.rsi;
   const riskLevel: RiskLevel =
-    normalizedRsi >= 70 ? 'very-high' :
-    normalizedRsi >= 40 ? 'high' :
-    normalizedRsi >= 20 ? 'medium' :
-    normalizedRsi >= 5 ? 'low' : 'negligible';
+    rsi > 50 ? 'very-high' :
+    rsi > 25 ? 'high' :
+    rsi > 10 ? 'medium' :
+    rsi > 0 ? 'low' : 'negligible';
 
   return {
-    score: normalizedRsi,
+    score: Math.round(rsi * 10) / 10,
     riskLevel,
-    actionLevel: normalizedRsi >= 70 ? 3 : normalizedRsi >= 40 ? 2 : normalizedRsi >= 20 ? 1 : 0,
-    interpretation: normalizedRsi >= 70
-      ? 'Very high strain. Immediate intervention required.'
-      : normalizedRsi >= 40
-      ? 'High strain. Engineering controls recommended.'
-      : normalizedRsi >= 20
-      ? 'Moderate strain. Monitor and review task design.'
-      : 'Low strain. Acceptable for most workers.',
-    components: { IE, EF, AD, WP, SP, DP, rawRSI: rsi },
+    actionLevel: rsi > 50 ? 3 : rsi > 25 ? 2 : rsi > 10 ? 1 : 0,
+    interpretation: rsi > 50
+      ? `RSI ${rsi.toFixed(1)} — Highly hazardous. Immediate redesign required.`
+      : rsi > 25
+      ? `RSI ${rsi.toFixed(1)} — Hazardous. Engineering controls recommended.`
+      : rsi > 10
+      ? `RSI ${rsi.toFixed(1)} — Probably hazardous. Investigate and reduce exposures.`
+      : `RSI ${rsi.toFixed(1)} — Probably safe for most workers.`,
+    components: {
+      RSI: rsi,
+      IM: result.multipliers.IM,
+      EM: result.multipliers.EM,
+      DM: result.multipliers.DM,
+      PM: result.multipliers.PM,
+      HM: result.multipliers.HM,
+      cutpoint: 10,
+    },
     confidence,
   };
 }
@@ -919,7 +985,10 @@ export function aggregateRisk(scores: ScoreResult[]): { overallRisk: RiskLevel; 
   const rulaNorm = (scores[0]?.score ?? 0) / 7 * 10;
   const rebaNorm = (scores[1]?.score ?? 0) / 15 * 10;
   const nioshNorm = scores[2]?.notApplicable && scores[2]?.riskLevel === 'very-high' ? 10 : Math.min(10, (scores[2]?.score ?? 0) * 3.33);
-  const rsiNorm = (scores[3]?.score ?? 0) / 10;
+  // RSI: score is raw RSI value. Cutpoint is 10 (safe/hazardous boundary).
+  // Normalize so 10 → 5/10 (threshold), 50 → 10/10 (ceiling).
+  const rsiRaw = scores[3]?.score ?? 0;
+  const rsiNorm = scores[3]?.notApplicable ? 0 : Math.min(10, rsiRaw / 5);
   const overallScore = Math.round(((rulaNorm + rebaNorm + nioshNorm + rsiNorm) / 4) * 10) / 10;
 
   return { overallRisk: maxRisk, overallScore };
