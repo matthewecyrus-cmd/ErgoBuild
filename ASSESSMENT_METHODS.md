@@ -1,0 +1,26 @@
+# ErgoKit assessment methods — v5 QA reconstruction
+
+## Status
+Reconstructed from the last pushed Claude commit 5521a09 on field-qa-v4. The later local rewrite was unavailable. The v5 scoring code is on a separate branch. Earlier CV changes are retained; all automatic assessments remain provisional pending independent measurement validation.
+
+## Sources and implementation
+- RULA: McAtamney & Corlett (1993), Applied Ergonomics 24(2), 91–99. https://doi.org/10.1016/0003-6870(93)90080-S . Tables A/B and scoring adjustments from the original paper, final lookup Table C cross-checked against Cornell RULA worksheet: https://ergo.human.cornell.edu/ahRULA.html . Both wrist-twist states represented. RULA neck and trunk twist and lateral bend are independent increments.
+- REBA: Hignett & McAtamney (2000), Applied Ergonomics 31(2), 201–205. https://doi.org/10.1016/S0003-6870(99)00039-3 . Tables A/B/C, separate load and coupling, gravity assistance, support, three activity flags. Trunk twist OR lateral bending is one increment; same OR rule for neck and wrist modifiers, not two independent increments.
+- RSI: Garg, Moore & Kapellusch (2017), Ergonomics 60(7), 912–922. https://stacks.cdc.gov/view/cdc/203365 . Five continuous multipliers; original unbounded product with proposed threshold 10, not a normalized 0–100 scale. Enter independently assessed force intensity as a fraction, effort rate/min, seconds/effort, signed wrist posture (positive flexion, negative extension), daily hours and side. Missing or inconsistent inputs yield N/A. Legacy RSI scores must not be interpreted as this index.
+
+## Boundaries and assumptions
+- RULA static hold >60 seconds or repetition >4/min per original method. REBA static hold >60 seconds or small-range repetition >4/min excluding walking, plus rapid posture changes/unstable base. Whole-task duration is not an automatic static adjustment.
+- RULA load bands implemented with <2 kg, 2–10 kg inclusive, >10 kg; intermittent and static/repeated are distinguished; shock loading treated separately. REBA <5 kg, 5–10 kg inclusive, >10 kg with separate shock increment. Assess actual force rather than weight proxy where appropriate; manual score adjustments are available.
+- Static posture overrides apply to a confirmed single unchanging posture only; never carry them across video uploads or to live scan.
+- CV magnitude-only geometry cannot establish signed flexion, force, support, load pattern, wrist twist or static duration. Unverified values in candidate scoring are not confirmed zero risk. Sensitivity ranges cover selected inputs only, not statistical confidence intervals or complete bounds. Verify all worksheet adjustments before interpreting.
+- The historical Pose2Sim-inspired score functions remain for parity regression; active scoring uses worksheet-scoring.ts and worksheet-adapter.ts.
+- RNLE remains the earlier implementation. Full applicability criteria, frequency/recovery rules, destination-control/endpoint evaluation and compound tasks still need a separate source audit. Do not claim the v5 test run validates those cases.
+- No field validation, clinical validity claim or head-to-head comparison against commercial systems is established by these tests. Risk categories are screening indicators, not injury probabilities.
+
+## Automated evidence
+GitHub Actions run 49462725083, commit 0adde78236bd8801a6c3104a43e1dfec6423ad74: 610 passing tests, no skipped/failing tests, 6 test files, TypeScript check passed, offline-reference scanner passed (0 forbidden references; 74 other URLs noted), standalone QA HTML packaged. https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/49462725083 . The scanner is not equivalent to dynamic browser network isolation testing.
+
+## Next gates
+1. Rerun the same eight posture clips with explicit independent worksheet ratings and no unverified auto-adjustment treated as fact.
+2. Independent RNLE verification and end-to-end browser/runtime tests.
+3. Ground-truth joint-angle accuracy, motion/exposure and inter-rater testing across representative workers, camera views, occlusion, tasks and conditions. Keep v4 and v5 scoring results distinguishable.
