@@ -714,7 +714,7 @@ export function calcREBA(angles: BodyAngles, task: TaskProfile, confidence: numb
 /** The task's generic weight/repetition fields are not measured RNLE inputs. */
 export function calcNIOSH(task:TaskProfile,confidence:number):ScoreResult{
   const result=calculateLift(task.rnle);
-  if(result.status==='missing'||result.status==='excluded'||result.status==='invalid'){
+  if(!('origin' in result)){
     return {score:0,riskLevel:'negligible',actionLevel:0,notApplicable:true,interpretation:'N/A — '+result.reason,components:{},confidence:0};
   }
   const selected=result.limiting==='destination'?result.destination!:result.origin;
