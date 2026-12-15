@@ -18,6 +18,7 @@ try{
  await page.goto(base+'#/upload',{waitUntil:'load',timeout:90000});
  await page.getByText('Video Analysis',{exact:true}).first().waitFor({timeout:60000});
  await page.locator('#video-input').setInputFiles('/tmp/ergokit-fixture.webm');
+ await page.getByRole('button',{name:/Video meets these requirements/}).click();
  await page.getByRole('button',{name:'Analyze Video',exact:true}).click();
  await page.getByText('Analysis complete',{exact:true}).waitFor({timeout:180000});
  await page.getByRole('button',{name:/View Report/}).first().click();
