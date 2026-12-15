@@ -1,7 +1,7 @@
 import type {SessionRecord} from './ergo-engine';
 export function reviewSummary(s:SessionRecord):string{
  const q=s.scoreReview;if(!q)return '';
- const version=s.analysisVersion==='field-qa-v8'?'v8 body-local segment estimates and length consistency QA; camera assumed level. ':s.analysisVersion==='field-qa-v7'?'v7 body-local segment estimates; camera assumed level. ':'';
+ const version=s.analysisVersion==='release-rc1'?'RC1 source-time exposure and body-local estimates; camera pitch assumed level. ':s.analysisVersion==='field-qa-v8'?'v8 body-local segment estimates and length consistency QA; camera assumed level. ':s.analysisVersion==='field-qa-v7'?'v7 body-local segment estimates; camera assumed level. ':'';
  return version+'Provisional candidate scores; selected-input sensitivity (not a confidence interval): RULA '+q.rula.join('-')+', REBA '+q.reba.join('-')+'. Dedicated hand matches: L '+q.handMatches.left+'/'+q.sampleCount+', R '+q.handMatches.right+'/'+q.sampleCount+'. Verify worksheet adjustments, actual support, force and exposure. Unverified joint bars are omitted, not scored as zero risk.';
 }
 export function skeletalSummaryText(s:SessionRecord):string{
@@ -19,10 +19,10 @@ export function peakEvidence(s:SessionRecord){
 }
 
 /** Historical RSI was a different, normalized index; do not present it as 2017 RSI. */
-export function hasRevisedRsi(s:SessionRecord):boolean{return (s.analysisVersion==='field-qa-v5'||s.analysisVersion==='field-qa-v6'||s.analysisVersion==='field-qa-v7'||s.analysisVersion==='field-qa-v8')&&Number.isFinite(s.avgRsi)&&s.snapshots.some(x=>!x.rsi.notApplicable&&typeof x.rsi.components.IM==='number');}
+export function hasRevisedRsi(s:SessionRecord):boolean{return (s.analysisVersion==='field-qa-v5'||s.analysisVersion==='field-qa-v6'||s.analysisVersion==='field-qa-v7'||s.analysisVersion==='field-qa-v8'||s.analysisVersion==='release-rc1')&&Number.isFinite(s.avgRsi)&&s.snapshots.some(x=>!x.rsi.notApplicable&&typeof x.rsi.components.IM==='number');}
 
 /** Only v6 sessions contain independent RNLE measurements and eligibility. */
-export function hasMeasuredRnle(s:SessionRecord):boolean{return (s.analysisVersion==='field-qa-v6'||s.analysisVersion==='field-qa-v7'||s.analysisVersion==='field-qa-v8')&&Number.isFinite(s.avgNiosh)&&s.snapshots.some(x=>!x.niosh.notApplicable&&typeof x.niosh.components.originRWL==='number');}
+export function hasMeasuredRnle(s:SessionRecord):boolean{return (s.analysisVersion==='field-qa-v6'||s.analysisVersion==='field-qa-v7'||s.analysisVersion==='field-qa-v8'||s.analysisVersion==='release-rc1')&&Number.isFinite(s.avgNiosh)&&s.snapshots.some(x=>!x.niosh.notApplicable&&typeof x.niosh.components.originRWL==='number');}
 
 /** Export capture data without video, names, task name, department or session identifier.
  * Empty expected fields are intentionally NOT reference measurements. */
@@ -36,3 +36,5 @@ export function geometryCapture(s:SessionRecord){
  return {schema:'ergokit-segment-reference-v1',provenance:'cv-vs-independent-reference',frames,
  instruction:'Draft capture only. Add independently measured expected angles before running the benchmark. Never copy the estimated values into expected.'};
 }
+
+export function exposureText(s:SessionRecord){const e=s.exposure;if(!e)return '';return `Sampled exposure (${e.rateHz} Hz): ${e.observedSec.toFixed(1)} s observed / ${e.durationSec.toFixed(1)} s analyzed; ${e.unobservedSec.toFixed(1)} s unobserved. RULA ≥5 or REBA ≥8 candidate posture: ${e.highCandidateSec.toFixed(1)} s; longest consecutive high band ${e.longestHighSec.toFixed(1)} s. These are clip estimates, not full-shift exposure.`;}
