@@ -1,8 +1,5 @@
 name: RTMW3D development accuracy
 on:
-  push:
-    branches: ['validation/rtmw3d-accuracy']
-    paths: ['.github/workflows/holdout-rtmw3d.yml','scripts/holdout-rtmw3d-*','client/src/lib/pose/**','client/src/lib/__tests__/rtmw3d-geometry.test.ts']
   workflow_dispatch:
 permissions:
   contents: read

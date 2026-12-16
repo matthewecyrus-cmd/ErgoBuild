@@ -14,7 +14,9 @@ type Variants=ReturnType<typeof alternatives>;
 export async function evaluate(){
  const manifest=await (await fetch('/manifest.json')).json();
  const allowed=manifest.split==='development'?['1012','1118']:manifest.split==='development-expanded'?['1012','1118','1508','1602']:null;
- if(!allowed||manifest.subjects.length!==allowed.length||allowed.some(s=>!manifest.subjects.includes(s)))throw Error('Expected exact development cohort');
+ if(manifest.split==='independent-validation'){
+  if(manifest.subjects.length!==4||new Set(manifest.subjects).size!==4||manifest.subjects.some((s:string)=>['1012','1118','1508','1602'].includes(s)))throw Error('Independent cohort overlap');
+ }else if(!allowed||manifest.subjects.length!==allowed.length||allowed.some(s=>!manifest.subjects.includes(s)))throw Error('Expected exact development cohort');
  const vision=await FilesetResolver.forVisionTasks('/mediapipe/wasm');
  const rows=manifest.frames.map((f:any)=>({...f,candidates:{},quality:{}}));
  const fullWorld:(Landmark[]|null)[]=rows.map(()=>null);

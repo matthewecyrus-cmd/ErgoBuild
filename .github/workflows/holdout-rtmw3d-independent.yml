@@ -1,0 +1,65 @@
+name: RTMW3D independent frozen validation
+on:
+  push:
+    branches: ['validation/rtmw3d-accuracy']
+    paths: ['.github/workflows/holdout-rtmw3d-independent.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run client/src/lib/__tests__/rtmw3d-geometry.test.ts client/src/lib/__tests__/rtmw3d-refinement.test.ts client/src/lib/__tests__/learned-correction.test.ts
+      - run: pnpm check
+      - run: pnpm run vendor:mediapipe
+      - run: node scripts/comfi-model-compare.mjs
+      - run: pip install remotezip==0.12.3 numpy==1.26.4 opencv-python-headless==4.10.0.84
+      - name: Retrieve independent reference frames
+        env:
+          COMFI_SPLIT: independent-validation
+        run: python -u scripts/comfi-prepare.py
+      - name: Vendor experiment-only browser assets
+        run: |
+          npm install --prefix /tmp/ergokit-browser playwright@1.51.1 onnxruntime-web@1.22.0
+          /tmp/ergokit-browser/node_modules/.bin/playwright install --with-deps chromium
+          mkdir -p benchmark-work/rtm benchmark-work/ort
+          cp /tmp/ergokit-browser/node_modules/onnxruntime-web/dist/*.wasm benchmark-work/ort/
+          cp /tmp/ergokit-browser/node_modules/onnxruntime-web/dist/*.mjs benchmark-work/ort/
+          curl --fail --location --retry 3 -o benchmark-work/rtm/pose.onnx 'https://huggingface.co/Soykaf/RTMW3D-x/resolve/main/onnx/rtmw3d-x_8xb64_cocktail14-384x288-b0a0eab7_20240626.onnx'
+          curl --fail --location --retry 3 -o benchmark-work/rtm/person.tflite 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite'
+          sha256sum benchmark-work/rtm/* > benchmark-work/model-sha256.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: RTMW3D-development-results
+          run-id: 49823135639
+          github-token: ${{ github.token }}
+          path: frozen-development
+      - run: diff frozen-development/model-sha256.txt benchmark-work/model-sha256.txt
+      - run: node scripts/holdout-rtmw3d-run.mjs
+      - run: python scripts/holdout-rtmw3d-independent.py
+      - run: pnpm exec tsx scripts/holdout-rtmw3d-learn-parity.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RTMW3D-independent-results
+          path: |
+            benchmark-work/holdout-results.json
+            benchmark-work/independent-report.json
+            benchmark-work/model-sha256.txt
+            benchmark-work/learned-models.json
+            benchmark-work/learned-parity.json
+          if-no-files-found: warn
+          retention-days: 30
