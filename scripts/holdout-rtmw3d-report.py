@@ -4,7 +4,7 @@ import json, math, statistics
 from pathlib import Path
 d=json.loads(Path('benchmark-work/holdout-results.json').read_text())
 assert d['split']=='development' and set(d['subjects'])=={'1012','1118'}
-rows=d['rows'];names=['full_base','heavy_base','rtmw3d_pinhole','rtmw3d_crop-scale','rtmw3d_posecrop_pinhole','rtmw3d_posecrop_crop-scale']
+rows=d['rows'];names=['full_base','heavy_base','rtmw3d_pinhole','rtmw3d_crop-scale','rtmw3d_posecrop_pinhole','rtmw3d_posecrop_crop-scale','full_ik','rtmw3d_posecrop_ik','rtmw3d_posecrop_prior','rtmw3d_posecrop_prior_ik','fusion_prior_mean','fusion_prior_rtmfirst']
 keys=sorted({k for r in rows for k in r['expected']})
 def err(a,b):return (a-b+180)%360-180
 def band(k,a):
@@ -27,7 +27,7 @@ def calc(rs,name,k):
  m['finalPass']=bool(n and m['coverage']>=.95 and m['mae']<=5 and m['p90']<=10 and (m['bandAgreement'] is None or m['bandAgreement']>=.85))
  return m
 def summarize(rs,name):return {k:m for k in keys if (m:=calc(rs,name,k)) is not None}
-report={'dataset':d['dataset'],'subjects':d['subjects'],'sampleCount':len(rows),'trials':d['trials'],'scope':'Development-only comparison; no holdout or release claim. RTMW3D camera assumptions and confidence proxies are uncalibrated. No wrist/head/full scoring validation.','candidates':{}}
+report={'dataset':d['dataset'],'subjects':d['subjects'],'sampleCount':len(rows),'trials':d['trials'],'scope':'Development-only offline batch comparison; model-derived trial length priors use all sampled frames within each trial, not reference labels; no holdout or release claim. RTMW3D camera assumptions and confidence proxies are uncalibrated. No wrist/head/full scoring validation.','candidates':{}}
 for name in names:
  overall=summarize(rows,name)
  report['candidates'][name]={'overall':overall,'bySubject':{s:summarize([r for r in rows if r['subject']==s],name) for s in d['subjects']},'byCamera':{str(c):summarize([r for r in rows if r['camera']==c],name) for c in sorted({r['camera'] for r in rows})},'byTask':{t:summarize([r for r in rows if r['task']==t],name) for t in sorted({r['task'] for r in rows})},'pilotPassCount':sum(m['pilotPass'] for m in overall.values()),'finalPassCount':sum(m['finalPass'] for m in overall.values())}

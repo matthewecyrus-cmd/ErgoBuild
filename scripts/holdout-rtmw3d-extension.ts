@@ -5,6 +5,9 @@ import {computeSnapshot,normalizeMediaPipeWorld,DEFAULT_TASK_PROFILE} from '../c
 import * as ort from 'onnxruntime-web';
 import {Rtmw3dBackend,type Box} from '../client/src/lib/pose/rtmw3d-backend';
 import {measureSegments} from '../client/src/lib/segment-kinematics';
+import type {Landmark} from '../client/src/lib/pose/interface';
+import {estimateBoneReferences,refineSkeleton} from '../client/src/lib/pose/inverse-kinematics';
+import {fuseAngles} from '../client/src/lib/pose/adaptive-model-fusion';
 ort.env.wasm.wasmPaths='/ort/';
 ort.env.wasm.numThreads=1;
 type Variants=ReturnType<typeof alternatives>;
@@ -13,6 +16,8 @@ export async function evaluate(){
  if(manifest.split!=='development'||manifest.subjects.some((s:string)=>!['1012','1118'].includes(s)))throw Error('Expected development set only');
  const vision=await FilesetResolver.forVisionTasks('/mediapipe/wasm');
  const rows=manifest.frames.map((f:any)=>({...f,candidates:{},quality:{}}));
+ const fullWorld:(Landmark[]|null)[]=rows.map(()=>null);
+ const trialKey=(r:any)=>[r.subject,r.task,r.camera].join('|');
  const fullBoxes:(Box|null)[]=rows.map(()=>null);
  const states:Record<string,Variants>[] = rows.map(()=>({}));
  for(const model of ['full','heavy'] as const){
@@ -39,6 +44,7 @@ export async function evaluate(){
     // Same snapshot admission gate as the original evaluation, regardless of candidate.
     if(!computeSnapshot(normalizeMediaPipeWorld(world),DEFAULT_TASK_PROFILE,undefined,true,{image:raw}))continue;
     r.quality[model].accepted=true;
+    if(model==='full')fullWorld[i]=world.map((p,j)=>({...p,visibility:Math.min(p.visibility??0,raw[j]?.visibility??0)}));
     const v=alternatives(raw,world,img.naturalWidth/img.naturalHeight,model);states[i][model]=v;
     for(const [name,est] of Object.entries(v))r.candidates[model+'_'+name]=flatten(est);
    }
@@ -50,6 +56,17 @@ export async function evaluate(){
    rows[i].candidates['ensemble_'+mode]=flatten(combine(f?.base??{},h?.base??{},mode));
    rows[i].candidates['calibrated_ensemble_'+mode]=flatten(combine(f?.calibrated??{},h?.calibrated??{},mode));
   }
+ }
+ const refsByTrial=new Map<string,ReturnType<typeof estimateBoneReferences>>();
+ for(const key of new Set<string>(rows.map(trialKey))){
+  const frames:Landmark[][]=[];
+  for(let i=0;i<rows.length;i++)if(trialKey(rows[i])===key&&fullWorld[i])frames.push(fullWorld[i]!);
+  refsByTrial.set(key,estimateBoneReferences(frames));
+ }
+ for(let i=0;i<rows.length;i++){
+  const world=fullWorld[i];if(!world)continue;
+  const fit=refineSkeleton(world,refsByTrial.get(trialKey(rows[i]))??[]);
+  rows[i].candidates.full_ik=flatten(measureSegments(normalizeMediaPipeWorld(fit.points)));
  }
  const object=await ObjectDetector.createFromOptions(vision,{baseOptions:{modelAssetPath:'/rtm/person.tflite',delegate:'CPU'},runningMode:'IMAGE',categoryAllowlist:['person'],scoreThreshold:.5,maxResults:5});
  let activeBox:Box|null=null;
@@ -79,14 +96,33 @@ export async function evaluate(){
     const frame=await rtm.processFrame(canvas,row.sourceTime*1000);
     row.quality[label]={detected:!!frame,elapsedMs:performance.now()-start+(label==='rtmw3d'?detMs:row.quality.full.elapsedMs),accepted:false};
     if(!frame)continue;
+    const refs=refsByTrial.get(trialKey(row))??[];
     for(const mode of ['pinhole','crop-scale'] as const){
      const variant=rtm.variant(row.sourceTime*1000,mode);
      if(!variant)continue;
      const estimate=flatten(measureSegments(normalizeMediaPipeWorld(variant.landmarks)));
      row.candidates[label+'_'+mode]=estimate;
      if(Object.keys(estimate).length)row.quality[label].accepted=true;
+     if(label==='rtmw3d_posecrop'&&mode==='pinhole'){
+      const fit=refineSkeleton(variant.landmarks,refs);
+      row.candidates.rtmw3d_posecrop_ik=flatten(measureSegments(normalizeMediaPipeWorld(fit.points)));
+     }
+    }
+    if(label==='rtmw3d_posecrop'){
+     const prior=rtm.priorVariant(row.sourceTime*1000,refs);
+     if(prior){
+      const angles=measureSegments(normalizeMediaPipeWorld(prior.landmarks));
+      row.candidates.rtmw3d_posecrop_prior=flatten(angles);
+      const fit=refineSkeleton(prior.landmarks,refs);
+      row.candidates.rtmw3d_posecrop_prior_ik=flatten(measureSegments(normalizeMediaPipeWorld(fit.points)));
+      row.candidates.fusion_prior_mean=flatten(fuseAngles(states[i].full?.base??{},angles,'mean'));
+      row.candidates.fusion_prior_rtmfirst=flatten(fuseAngles(states[i].full?.base??{},angles,'rtm-first'));
+     }
     }
    }
+   // Explicit fallback candidate must count all reference opportunities.
+   if(!row.candidates.fusion_prior_mean)row.candidates.fusion_prior_mean=flatten(states[i].full?.base??{});
+   if(!row.candidates.fusion_prior_rtmfirst)row.candidates.fusion_prior_rtmfirst=flatten(states[i].full?.base??{});
   }
  }finally{await rtm.close();}
  return {dataset:manifest.dataset,split:manifest.split,subjects:manifest.subjects,trials:manifest.trials,rows};

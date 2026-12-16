@@ -4,6 +4,8 @@ import {mapRtmw3dToMediaPipeStyle,type PoseBackend,type PoseFrame,type Point3} f
  * Tau-J/rtmlib rtmpose3d.py. X/Y are pixels, NOT metric coordinates.
  * Pinhole reconstruction uses explicitly assumed intrinsics/root depth.
  * This is a research candidate, not a calibrated measurement system. */
+import {reconstructWithBonePrior} from './camera-reconstruction';
+import type {BoneReference} from './inverse-kinematics';
 export const W=288,H=384,Z_RANGE=2.1744869;
 export type Box={originX:number;originY:number;width:number;height:number};
 export type Crop={x:number;y:number;w:number;h:number};
@@ -83,6 +85,15 @@ export class Rtmw3dBackend implements PoseBackend{
   const landmarks=mapRtmw3dToMediaPipeStyle(reconstruct(joints,crop,width,height,mode),joints.map(j=>j.score));
   const confidence=[11,12,23,24].reduce((n,i)=>n+landmarks[i].visibility,0)/4;
   return {landmarks,timestampMs,source:'rtmw3d_'+mode,confidence};
+ }
+ priorVariant(timestampMs:number,refs:BoneReference[]):PoseFrame|null{
+  if(!this.last)return null;
+  const {joints,width,height}=this.last;
+  const fitted=reconstructWithBonePrior(joints,width,height,refs);
+  if(!fitted)return null;
+  const landmarks=mapRtmw3dToMediaPipeStyle(fitted.points,joints.map(j=>j.score));
+  const confidence=[11,12,23,24].reduce((s,i)=>s+landmarks[i].visibility,0)/4;
+  return {landmarks,timestampMs,source:'rtmw3d_boneprior',confidence};
  }
  async close(){try{await this.session?.release()}finally{this.session=null;this.last=null;this.detector.close();}}
 }

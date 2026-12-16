@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run client/src/lib/__tests__/rtmw3d-geometry.test.ts
+      - run: pnpm exec vitest run client/src/lib/__tests__/rtmw3d-geometry.test.ts client/src/lib/__tests__/rtmw3d-refinement.test.ts
       - run: pnpm check
       - run: pnpm run vendor:mediapipe
       - run: node scripts/comfi-model-compare.mjs
