@@ -13,7 +13,8 @@ ort.env.wasm.numThreads=1;
 type Variants=ReturnType<typeof alternatives>;
 export async function evaluate(){
  const manifest=await (await fetch('/manifest.json')).json();
- if(manifest.split!=='development'||manifest.subjects.some((s:string)=>!['1012','1118'].includes(s)))throw Error('Expected development set only');
+ const allowed=manifest.split==='development'?['1012','1118']:manifest.split==='development-expanded'?['1012','1118','1508','1602']:null;
+ if(!allowed||manifest.subjects.length!==allowed.length||allowed.some(s=>!manifest.subjects.includes(s)))throw Error('Expected exact development cohort');
  const vision=await FilesetResolver.forVisionTasks('/mediapipe/wasm');
  const rows=manifest.frames.map((f:any)=>({...f,candidates:{},quality:{}}));
  const fullWorld:(Landmark[]|null)[]=rows.map(()=>null);

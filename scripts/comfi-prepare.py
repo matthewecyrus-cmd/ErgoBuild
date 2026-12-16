@@ -42,7 +42,9 @@ frames=[];trials=[]
 with ExitStack() as stack:
  mocap=stack.enter_context(get('mocap.zip'));mn=set(mocap.namelist())
  split=os.environ.get('COMFI_SPLIT','holdout')
- if split not in ('development','holdout'):raise RuntimeError('Unknown split')
+ if split not in ('development','holdout','development-expanded'):raise RuntimeError('Unknown split')
+ development_ids={'1012','1118'} if split=='development' else {'1012','1118','1508','1602'}
+ target_count=len(development_ids) if split!='holdout' else 2
  # COMFI splits participants across six archives. Enumerate archive members
  # rather than assume a shared internal folder prefix.
  locations={}
@@ -57,13 +59,13 @@ with ExitStack() as stack:
    members[(subject,task,name)]=member
   subjects=sorted({k[0] for k in members})
   for subject in subjects:
-   if subject in locations or (split=='holdout' and subject in {'1012','1118'}) or (split=='development' and subject not in {'1012','1118'}):continue
+   if subject in locations or (split=='holdout' and subject in {'1012','1118'}) or (split in ('development','development-expanded') and subject not in development_ids):continue
    if all(f'mocap/aligned/{subject}/{t}/joint_center_positions.csv' in mn and all((subject,t,f'camera_{c}.mp4') in members for c in CAMERAS) for t in TASKS):
     locations[subject]=(video,members,index);selected.append(subject)
-    if len(selected)==2:break
-  if len(selected)==2:break
+    if len(selected)==target_count:break
+  if len(selected)==target_count:break
  print('SPLIT',split,'subjects',selected,'archives',[locations[s][2] for s in selected],flush=True)
- if len(selected)!=2:raise RuntimeError('Insufficient eligible subjects in all six archives')
+ if len(selected)!=target_count:raise RuntimeError('Insufficient eligible subjects in all six archives')
  for subject in selected:
   for task in TASKS:
    source=f'mocap/aligned/{subject}/{task}/joint_center_positions.csv'

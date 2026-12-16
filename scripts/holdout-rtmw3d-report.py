@@ -3,7 +3,7 @@ Compare candidate accuracy and coverage on identical reference opportunities."""
 import json, math, statistics
 from pathlib import Path
 d=json.loads(Path('benchmark-work/holdout-results.json').read_text())
-assert d['split']=='development' and set(d['subjects'])=={'1012','1118'}
+assert (d['split']=='development' and set(d['subjects'])=={'1012','1118'}) or (d['split']=='development-expanded' and set(d['subjects'])=={'1012','1118','1508','1602'})
 rows=d['rows'];names=['full_base','heavy_base','rtmw3d_pinhole','rtmw3d_crop-scale','rtmw3d_posecrop_pinhole','rtmw3d_posecrop_crop-scale','full_ik','rtmw3d_posecrop_ik','rtmw3d_posecrop_prior','rtmw3d_posecrop_prior_ik','fusion_prior_mean','fusion_prior_rtmfirst']
 keys=sorted({k for r in rows for k in r['expected']})
 def err(a,b):return (a-b+180)%360-180

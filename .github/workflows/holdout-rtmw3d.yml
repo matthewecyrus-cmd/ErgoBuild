@@ -9,7 +9,7 @@ permissions:
 jobs:
   benchmark:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -21,14 +21,14 @@ jobs:
         with:
           python-version: '3.11'
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run client/src/lib/__tests__/rtmw3d-geometry.test.ts client/src/lib/__tests__/rtmw3d-refinement.test.ts
+      - run: pnpm exec vitest run client/src/lib/__tests__/rtmw3d-geometry.test.ts client/src/lib/__tests__/rtmw3d-refinement.test.ts client/src/lib/__tests__/learned-correction.test.ts
       - run: pnpm check
       - run: pnpm run vendor:mediapipe
       - run: node scripts/comfi-model-compare.mjs
       - run: pip install remotezip==0.12.3 numpy==1.26.4 opencv-python-headless==4.10.0.84
       - name: Retrieve development reference frames
         env:
-          COMFI_SPLIT: development
+          COMFI_SPLIT: development-expanded
         run: python -u scripts/comfi-prepare.py
       - name: Vendor experiment-only browser assets
         run: |
@@ -42,6 +42,8 @@ jobs:
           sha256sum benchmark-work/rtm/* > benchmark-work/model-sha256.txt
       - run: node scripts/holdout-rtmw3d-run.mjs
       - run: python scripts/holdout-rtmw3d-report.py
+      - run: python scripts/holdout-rtmw3d-learn.py
+      - run: pnpm exec tsx scripts/holdout-rtmw3d-learn-parity.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -50,5 +52,8 @@ jobs:
             benchmark-work/holdout-results.json
             benchmark-work/holdout-report.json
             benchmark-work/model-sha256.txt
+            benchmark-work/learned-report.json
+            benchmark-work/learned-models.json
+            benchmark-work/learned-parity.json
           if-no-files-found: warn
           retention-days: 30
