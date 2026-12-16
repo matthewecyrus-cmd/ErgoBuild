@@ -22,3 +22,23 @@ Preselected multimodel residual candidate from successful development run 498231
 
 ## Continuous-video reconstruction
 Full synchronized COMFI trials decoded sequentially at 40 Hz, inference every fourth source frame (10 Hz); no isolated-pose sampling. Full IMAGE baseline, Full VIDEO tracking, causal One-Euro filtering, robust local linear trajectory smoothing, and RTMW3D/Heavy/learned 3D anchors at 1 Hz. Motion reconstruction interpolates anchor-to-tracker residuals while preserving intervening tracked movement; no extrapolated correction across missing anchors or capture gaps. Frozen learned coefficients from run 49823135639. Source reference labels are held outside the inference manifest. All eight previously examined subjects are development/evaluation only; no new holdout consumed. Per-frame error, coverage, P90, posture bands, velocity error and peak error reported separately; anchor-only comparisons use identical anchor opportunities. Production app unchanged. Runtime is not yet optimized for live use.
+
+## Continuous-video and sequence context results (2026-12-16)
+Run [49871613388](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/49871613388): six of eight subject jobs succeeded; 18 unit tests and TypeScript checks passed in all jobs. 1012 and 1508 failed during Zenodo mocap archive retrieval (HTTP 403) and were retried, not omitted from the intended cohort. Four previously examined, training-excluded participants (1847, 2112, 2198, 2307) provided 11,268 aligned sampled frames across 24 single-camera trials. Two available development participants (1118, 1602) provided 5,302 samples. These are development-stage comparisons, not independent validation.
+
+Run [49890640556](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/49890640556), commit eafbed622a98ff0c6eecedd683870f3820199c5b: completed successfully. Fixed offline residual regressor takes trajectory context at +/- 0.1, 0.3, 0.5 s, model disagreement, neighboring sparse anchors, and cross-joint angular motion, with temporal support bounded to both sides of a missing frame. Training excluded all evaluation participants; only two development participants were available in this run. Comparable pooled per-angle results (MAE / coverage / P90, degrees):
+
+| Angle | Full IMAGE | Prior motion + correction | Sequence residual | Gate |
+|---|---|---|---|---|
+| Left elbow | 24.25 / 89.2% / 44.46 | 11.13 / 95.8% / 22.63 | 10.45 / 98.3% / 21.18 | Fail |
+| Right elbow | 24.97 / 72.4% / 43.08 | 12.51 / 78.6% / 25.82 | 9.04 / 86.6% / 19.05 | Fail |
+| Left knee | 13.57 / 97.1% / 25.93 | 8.53 / 100% / 18.00 | 5.82 / 100% / 13.44 | Fail |
+| Right knee | 9.18 / 95.5% / 20.82 | 7.91 / 97.7% / 16.52 | 6.51 / 99.0% / 13.42 | Fail |
+| Left upper | 19.54 / 90.6% / 32.67 | 10.43 / 96.7% / 21.83 | 7.34 / 98.6% / 14.62 | Fail |
+| Right upper | 15.82 / 74.0% / 25.97 | 10.97 / 79.6% / 23.52 | 7.95 / 87.6% / 19.54 | Fail |
+| Left elevation | 9.51 / 90.6% / 21.18 | 6.83 / 96.7% / 15.04 | 4.89 / 98.6% / 10.43 | Fail |
+| Right elevation | 8.37 / 74.0% / 17.73 | 7.38 / 79.6% / 16.32 | 5.96 / 87.6% / 13.38 | Fail |
+| Trunk pitch | 6.32 / 99.3% / 14.59 | 6.77 / 100% / 13.27 | 4.26 / 100% / 8.44 | Pass |
+| Trunk side | 4.15 / 99.3% / 8.79 | 3.52 / 100% / 7.19 | 2.64 / 100% / 5.35 | Pass |
+
+Equal-angle average of pooled MAEs: 13.57 -> 8.60 -> 6.49 degrees (52.2% reduction relative to baseline, 24.6% from prior motion candidate). Availability sets differ; paired errors and motion metrics are in the uploaded sequence-report.json. Two of ten gates pass (MAE <=5, P90 <=10, coverage >=95%, band agreement >=85% where defined). Do not promote this experimental offline Python model to production. Rerun with all four development subjects if retrieval succeeds, then freeze and evaluate fresh participants. No production changes.
