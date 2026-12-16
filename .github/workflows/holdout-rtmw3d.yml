@@ -37,7 +37,7 @@ jobs:
           mkdir -p benchmark-work/rtm benchmark-work/ort
           cp /tmp/ergokit-browser/node_modules/onnxruntime-web/dist/*.wasm benchmark-work/ort/
           cp /tmp/ergokit-browser/node_modules/onnxruntime-web/dist/*.mjs benchmark-work/ort/
-          curl --fail --location --retry 3 -o benchmark-work/rtm/pose.onnx 'https://huggingface.co/Soykaf/RTMW3D-x/resolve/4f34099f86b124447f84c2f3a0d9a9160cf406c8/onnx/rtmw3d-x_8xb64_cocktail14-384x288-b0a0eab7_20240626.onnx'
+          curl --fail --location --retry 3 -o benchmark-work/rtm/pose.onnx 'https://huggingface.co/Soykaf/RTMW3D-x/resolve/main/onnx/rtmw3d-x_8xb64_cocktail14-384x288-b0a0eab7_20240626.onnx'
           curl --fail --location --retry 3 -o benchmark-work/rtm/person.tflite 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite'
           sha256sum benchmark-work/rtm/* > benchmark-work/model-sha256.txt
       - run: node scripts/holdout-rtmw3d-run.mjs
