@@ -1,0 +1,90 @@
+name: Prespecified eight-subject sequence expansion
+on:
+  push:
+    branches: ['validation/rtmw3d-accuracy']
+    paths: ['scripts/expanded-sequence-validation.py','.github/workflows/expanded-sequence.yml']
+  workflow_dispatch:
+    inputs:
+      training_run:
+        description: Successful eight-subject training run ID
+        required: true
+        type: string
+      recovery_run:
+        description: Successful recovered fresh cohort run ID
+        default: '49921482917'
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  train:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 scikit-learn==1.5.2
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: RTMW3D-temporal-*
+          run-id: 49871613388
+          github-token: ${{ github.token }}
+          path: temporal-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          name: frozen-sequence-model
+          run-id: 49915797569
+          github-token: ${{ github.token }}
+          path: frozen-sequence
+      - run: python -u scripts/expanded-sequence-validation.py train
+        env:
+          OMP_NUM_THREADS: '2'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expanded-eight-subject-model
+          path: expanded-sequence/
+  evaluate:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 scikit-learn==1.5.2
+      - uses: actions/download-artifact@v4
+        with:
+          name: frozen-sequence-model
+          run-id: 49915797569
+          github-token: ${{ github.token }}
+          path: frozen-sequence
+      - uses: actions/download-artifact@v4
+        with:
+          name: expanded-eight-subject-model
+          run-id: ${{ inputs.training_run }}
+          github-token: ${{ github.token }}
+          path: expanded-sequence
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fresh-temporal-*
+          run-id: ${{ inputs.recovery_run }}
+          github-token: ${{ github.token }}
+          path: fresh-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          name: fresh-temporal-1
+          run-id: 49915797569
+          github-token: ${{ github.token }}
+          path: fresh-artifacts/fresh-temporal-1
+      - run: python -u scripts/expanded-sequence-validation.py evaluate
+        env:
+          OMP_NUM_THREADS: '2'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expanded-secondary-validation-results
+          path: expanded-sequence-validation.json
