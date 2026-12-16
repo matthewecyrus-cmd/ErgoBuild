@@ -3,7 +3,7 @@ import {alternatives,combine,flatten} from '../client/src/lib/measurement-candid
 import type {SegmentAngles} from '../client/src/lib/segment-kinematics';
 import {computeSnapshot,normalizeMediaPipeWorld,DEFAULT_TASK_PROFILE} from '../client/src/lib/ergo-engine';
 import * as ort from 'onnxruntime-web';
-import {Rtmw3dBackend} from '../client/src/lib/pose/rtmw3d-backend';
+import {Rtmw3dBackend,type Box} from '../client/src/lib/pose/rtmw3d-backend';
 import {measureSegments} from '../client/src/lib/segment-kinematics';
 ort.env.wasm.wasmPaths='/ort/';
 ort.env.wasm.numThreads=1;
@@ -13,6 +13,7 @@ export async function evaluate(){
  if(manifest.split!=='development'||manifest.subjects.some((s:string)=>!['1012','1118'].includes(s)))throw Error('Expected development set only');
  const vision=await FilesetResolver.forVisionTasks('/mediapipe/wasm');
  const rows=manifest.frames.map((f:any)=>({...f,candidates:{},quality:{}}));
+ const fullBoxes:(Box|null)[]=rows.map(()=>null);
  const states:Record<string,Variants>[] = rows.map(()=>({}));
  for(const model of ['full','heavy'] as const){
   const pose=await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'/mediapipe/models/pose_landmarker_'+model+'.task',delegate:'CPU'},runningMode:'IMAGE',numPoses:1,minPoseDetectionConfidence:.3,minPosePresenceConfidence:.3,minTrackingConfidence:.3});
@@ -22,6 +23,16 @@ export async function evaluate(){
     const start=performance.now(),det=pose.detect(img),elapsed=performance.now()-start;
     const raw=det.landmarks?.[0],world=det.worldLandmarks?.[0];
     r.quality[model]={detected:!!raw?.length&&!!world?.length,elapsedMs:elapsed,accepted:false};
+    if(model==='full'&&raw?.length){
+     // Independent candidate: use only 2D pose landmarks for crop; no reference or MP depth.
+     const pts=raw.filter((p,j)=>[0,11,12,13,14,15,16,23,24,25,26,27,28,29,30,31,32].includes(j)
+      &&(p.visibility??0)>=.3&&Number.isFinite(p.x)&&Number.isFinite(p.y));
+     if(pts.length>=8){
+      const xs=pts.map(p=>p.x*img.naturalWidth),ys=pts.map(p=>p.y*img.naturalHeight);
+      const x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;
+      if(w>10&&h>30)fullBoxes[i]={originX:x,originY:y,width:w,height:h};
+     }
+    }
     if(!raw?.length||!world?.length)continue;
     const visibility=[11,12,23,24,25,26].reduce((n,j)=>n+(raw[j]?.visibility??0),0)/6;
     if(visibility<.35)continue;
@@ -41,34 +52,40 @@ export async function evaluate(){
   }
  }
  const object=await ObjectDetector.createFromOptions(vision,{baseOptions:{modelAssetPath:'/rtm/person.tflite',delegate:'CPU'},runningMode:'IMAGE',categoryAllowlist:['person'],scoreThreshold:.5,maxResults:5});
+ let activeBox:Box|null=null;
  const rtm=new Rtmw3dBackend({
   create:async model=>await ort.InferenceSession.create(model,{executionProviders:['wasm']}) as any,
   tensor:(data,dims)=>new ort.Tensor('float32',data,dims)
  },{
-  detect:canvas=>{
-   const ds=object.detect(canvas).detections.filter(d=>d.categories.some(c=>c.categoryName==='person'));
-   // Do not silently choose an identity in multi-person footage.
-   return ds.length===1?ds[0].boundingBox??null:null;
-  },
+  detect:()=>activeBox,
   close:()=>object.close()
  });
  try{
   await rtm.init();
   const canvas=document.createElement('canvas');
   const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas unavailable');
-  for(const row of rows){
+  for(let i=0;i<rows.length;i++){
+   const row=rows[i];
    const img=new Image();img.src='/'+row.image;await img.decode();
    canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;ctx.drawImage(img,0,0);
-   const start=performance.now();
-   const frame=await rtm.processFrame(canvas,row.sourceTime*1000);
-   row.quality.rtmw3d={detected:!!frame,elapsedMs:performance.now()-start,accepted:false};
-   if(!frame)continue;
-   for(const mode of ['pinhole','crop-scale'] as const){
-    const variant=rtm.variant(row.sourceTime*1000,mode);
-    if(!variant)continue;
-    const estimate=flatten(measureSegments(normalizeMediaPipeWorld(variant.landmarks)));
-    row.candidates['rtmw3d_'+mode]=estimate;
-    if(Object.keys(estimate).length)row.quality.rtmw3d.accepted=true;
+   const detStart=performance.now();
+   const ds=object.detect(canvas).detections.filter(d=>d.categories.some(c=>c.categoryName==='person'));
+   const detMs=performance.now()-detStart;
+   const strict=ds.length===1?ds[0].boundingBox??null:null;
+   row.detectorDiagnostic={personCount:ds.length,strictBox:!!strict,poseBox:!!fullBoxes[i],detectorMs:detMs};
+   for(const [label,box] of [['rtmw3d',strict],['rtmw3d_posecrop',fullBoxes[i]]] as const){
+    activeBox=box;
+    const start=performance.now();
+    const frame=await rtm.processFrame(canvas,row.sourceTime*1000);
+    row.quality[label]={detected:!!frame,elapsedMs:performance.now()-start+(label==='rtmw3d'?detMs:row.quality.full.elapsedMs),accepted:false};
+    if(!frame)continue;
+    for(const mode of ['pinhole','crop-scale'] as const){
+     const variant=rtm.variant(row.sourceTime*1000,mode);
+     if(!variant)continue;
+     const estimate=flatten(measureSegments(normalizeMediaPipeWorld(variant.landmarks)));
+     row.candidates[label+'_'+mode]=estimate;
+     if(Object.keys(estimate).length)row.quality[label].accepted=true;
+    }
    }
   }
  }finally{await rtm.close();}

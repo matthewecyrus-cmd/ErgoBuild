@@ -8,3 +8,6 @@ Single-camera, browser inference only. Production release, scoring, UI and exist
 - Evaluation reports MAE, P90, coverage, bias and posture-band agreement by task/view/subject; thresholds 5°, 10°, 95% unchanged. A successful CI process is not an accuracy pass.
 - Model weights/runtime fetched on CI build host; all evaluation assets are local. No claim of a finished offline HTML package. No final accuracy, full score agreement or physical workstation validation claimed.
 - References: https://github.com/Tau-J/rtmlib/blob/main/rtmlib/tools/pose_estimation/rtmpose3d.py and https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose3d (Apache-2.0).
+
+## Coverage experiment
+The first run (49789903035) produced 57/144 usable RTMW3D frames. A second crop candidate uses the already-computed MediaPipe Full 2D body keypoints, not its depth or reference labels, to construct a person crop for RTMW3D. This is a single-camera hybrid candidate, not a claim of accurate identity tracking. Its latency includes Full detection. Strict EfficientDet remains as an unchanged comparator. Report zero vs multiple detections by task and camera and log paired errors. Both candidates are development only; no production enablement.

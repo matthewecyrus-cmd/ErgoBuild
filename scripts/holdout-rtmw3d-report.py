@@ -4,7 +4,7 @@ import json, math, statistics
 from pathlib import Path
 d=json.loads(Path('benchmark-work/holdout-results.json').read_text())
 assert d['split']=='development' and set(d['subjects'])=={'1012','1118'}
-rows=d['rows'];names=['full_base','heavy_base','rtmw3d_pinhole','rtmw3d_crop-scale']
+rows=d['rows'];names=['full_base','heavy_base','rtmw3d_pinhole','rtmw3d_crop-scale','rtmw3d_posecrop_pinhole','rtmw3d_posecrop_crop-scale']
 keys=sorted({k for r in rows for k in r['expected']})
 def err(a,b):return (a-b+180)%360-180
 def band(k,a):
@@ -37,7 +37,12 @@ for name in names:
   common=[r for r in rows if k in r['expected'] and k in r['candidates'].get(name,{}) and k in r['candidates'].get('full_base',{})]
   if common:paired[k]={'n':len(common),'baselineMAE':statistics.mean(abs(err(r['candidates']['full_base'][k],r['expected'][k])) for r in common),'candidateMAE':statistics.mean(abs(err(r['candidates'][name][k],r['expected'][k])) for r in common)}
  report['candidates'][name]['pairedVsFullRaw']=paired
+ print('PAIRED',name,json.dumps(paired),flush=True)
  print('CANDIDATE',name,'pilot',report['candidates'][name]['pilotPassCount'],'final',report['candidates'][name]['finalPassCount'],json.dumps({k:[round(m['mae'],2) if m['mae'] is not None else None,round(m['coverage'],3),round(m['p90'],2) if m['p90'] is not None else None] for k,m in overall.items()}),flush=True)
-report['inference']={model:{'detected':sum(r['quality'][model]['detected'] for r in rows),'accepted':sum(r['quality'][model]['accepted'] for r in rows),'medianMs':statistics.median(r['quality'][model]['elapsedMs'] for r in rows)} for model in ['full','heavy','rtmw3d']}
-print('HOLDOUT',d['subjects'],len(rows),report['inference'],flush=True)
+report['inference']={model:{'detected':sum(r['quality'][model]['detected'] for r in rows),'accepted':sum(r['quality'][model]['accepted'] for r in rows),'medianMs':statistics.median(r['quality'][model]['elapsedMs'] for r in rows)} for model in ['full','heavy','rtmw3d','rtmw3d_posecrop']}
+def diagnostic(rs):
+ return {'frames':len(rs),'zeroPersons':sum(r['detectorDiagnostic']['personCount']==0 for r in rs),'multiplePersons':sum(r['detectorDiagnostic']['personCount']>1 for r in rs),'singlePerson':sum(r['detectorDiagnostic']['personCount']==1 for r in rs),'strictBox':sum(r['detectorDiagnostic']['strictBox'] for r in rs),'poseBox':sum(r['detectorDiagnostic']['poseBox'] for r in rs)}
+report['detectorDiagnostic']={'overall':diagnostic(rows),'byTask':{t:diagnostic([r for r in rows if r['task']==t]) for t in sorted({r['task'] for r in rows})},'byCamera':{str(c):diagnostic([r for r in rows if r['camera']==c]) for c in sorted({r['camera'] for r in rows})}}
+print('DETECTOR_DIAGNOSTIC',json.dumps(report['detectorDiagnostic']),flush=True)
+print('DEVELOPMENT',d['subjects'],len(rows),report['inference'],flush=True)
 Path('benchmark-work/holdout-report.json').write_text(json.dumps(report,indent=2))
