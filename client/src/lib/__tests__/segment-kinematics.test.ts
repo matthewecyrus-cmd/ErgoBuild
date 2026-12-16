@@ -89,19 +89,17 @@ describe('Synthetic local segment benchmark — exact reference geometry',()=>{
   const world=normalizeMediaPipeWorld(p.map(v=>({...v,y:-v.y})));
   const snap=computeSnapshot(world,DEFAULT_TASK_PROFILE,undefined,true,{image:p})!;
   expect(snap).not.toBeNull();
-  // Scoring path gets COMFI-calibrated values:
-  // trunk pitch: uncalibrated (calibration hurts band agreement) → raw -25
-  // upper: 0.964*30 - 18.7 = 10.22 → signed -10.22
+  // Scoring uses original segment evidence until a correction passes held-out validation.
   expectAngle(snap.angles._p2s?.trunkPitchSigned, -25);
-  expectAngle(snap.angles._p2s?.leftUpperSigned, -(0.964*30 - 18.7));
+  expectAngle(snap.angles._p2s?.leftUpperSigned, -30);
   expect(snap.angles.trunkFlexion).toBeCloseTo(25);
   const q=snap.angles._p2s!;
-  expect(observedCandidate({...q,upperSigned:q.leftUpperSigned},DEFAULT_TASK_PROFILE,'left').upper).toBeCloseTo(-(0.964*30 - 18.7));
+  expect(observedCandidate({...q,upperSigned:q.leftUpperSigned},DEFAULT_TASK_PROFILE,'left').upper).toBeCloseTo(-30);
   // Audit path (segmentAngles) preserves raw uncalibrated geometric evidence
   expect(snap.segmentAngles?.leftUpper?.degrees).toBeCloseTo(-30);
   const record=summarizeSession([snap],DEFAULT_TASK_PROFILE,1,'video-upload',{attemptedSamples:1});
   expect(record.analysisVersion).toBe('field-qa-v7');
-  // Peak angles track scoring values (trunk uncalibrated, upper calibrated)
+  // Peak angles track original scoring values
   expect(record.peakAngles?.trunkPitchSigned).toBeCloseTo(-25);
   expect(record.provisional).toBe(true);
  });
@@ -113,6 +111,11 @@ describe('Synthetic local segment benchmark — exact reference geometry',()=>{
   expect(capture.frames.length).toBe(1);expect(capture.frames[0].landmarks).toHaveLength(33);expect(capture.frames[0].expected).toEqual({});
   expect(record.snapshots[1].geometryLandmarks).toBeUndefined();
   expect(JSON.stringify(capture)).not.toContain('Private');
+ });
+ it('neutral extension remains zero instead of a fitted positive intercept',()=>{
+  const p=stand(),snap=computeSnapshot(p,DEFAULT_TASK_PROFILE,undefined,true,{image:p})!;
+  expect(snap.angles.leftLowerArm).toBeCloseTo(0);expect(snap.angles.rightLowerArm).toBeCloseTo(0);
+  expect(snap.segmentAngles?.leftElbow?.degrees).toBeCloseTo(0);
  });
  it('manual static overrides do not erase original geometric evidence',()=>{
   const p=pose(0,-35,0);const s=computeSnapshot(p,DEFAULT_TASK_PROFILE,undefined,true,{image:p,manual:{leftUpperArm:-20}})!;
