@@ -38,14 +38,16 @@ def feasible(e,p):
 def project(e,signed_p,we,wp):
  p=abs(signed_p)
  if feasible(e,p):return e,signed_p
- # Orthogonal weighted projection onto the two closed feasible triangles.
- # For an infeasible input with e,p in [0,180], the closest point of each
- # triangle is on the shared-angle diagonal, clipped to that triangle.
- # If already in one triangle we returned above.
+ # Project onto each closed triangle, first clamping to its bounding
+ # square. If the clamped point violates the ordering, project onto
+ # the diagonal using the weighted mean and clamp to the diagonal.
  t=(we*e+wp*p)/(we+wp)
- candidates=(max(0,min(90,t)),max(90,min(180,t)))
- v=min(candidates,key=lambda q:we*(q-e)**2+wp*(q-p)**2)
- return v,(-v if signed_p<0 else v)
+ low=(min(90,e),min(90,p))
+ high=(max(90,e),max(90,p))
+ if low[1]>low[0]:low=(min(90,t),)*2
+ if high[1]<high[0]:high=(max(90,t),)*2
+ a,b=min((low,high),key=lambda q:we*(q[0]-e)**2+wp*(q[1]-p)**2)
+ return a,(-b if signed_p<0 else b)
 def project_all(pred,weights):
  out={i:dict(q) for i,q in pred.items()};counts=Counter()
  for q in out.values():
@@ -64,6 +66,8 @@ def selftest():
  assert project(20,40,1,1)==(30,30)
  assert project(160,-140,1,1)==(150,-150)
  assert project(30,-50,3,1)==(35,-35)
+ assert project(180,0,1,1)==(90,0)
+ assert project(0,180,1,1)==(0,90)
  for x in (-.8,-.4,.4,.8):
   for y in (-.5,-.2,.2,.5):
    z=math.sqrt(1-x*x-y*y)
