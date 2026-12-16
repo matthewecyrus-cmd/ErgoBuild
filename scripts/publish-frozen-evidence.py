@@ -10,11 +10,13 @@ P='frozen_sequence';B='full_base';M=f.s.PRIMARY;E='expanded_eight_train'
 def read(p):return json.loads(Path(p).read_text())
 def pct(x):return 'n/a' if x is None else f'{100*x:.1f}%'
 def deg(x):return 'n/a' if x is None else f'{x:.2f}°'
-def macro(report):
+def macro(report,require_complete=True):
  v=list(report['overall'].values())
- assert len(v)==len(f.m.KEYS) and all(q['mae'] is not None and q['coverage'] is not None for q in v)
- return {'macroMAE':statistics.mean(q['mae'] for q in v),
-         'macroCoverage':statistics.mean(q['coverage'] for q in v),
+ assert len(v)==len(f.m.KEYS)
+ complete=all(q['mae'] is not None and q['coverage'] is not None for q in v)
+ if require_complete:assert complete
+ return {'macroMAE':statistics.mean(q['mae'] for q in v) if complete else None,
+         'macroCoverage':statistics.mean(q['coverage'] for q in v) if all(q['coverage'] is not None for q in v) else None,
          'gateCount':sum(q['finalPass'] for q in v)}
 def main():
  primary=read('fresh-validation-report.json');secondary=read('expanded-sequence-validation.json')
@@ -41,7 +43,7 @@ def main():
  assert len({(g[1],g[2]) for g in groups})==6
  methods=secondary['methods'];summ={n:macro(a) for n,a in methods.items()}
  matched={k:f.s.paired(rows,pred[P],pred[B],k) for k in f.m.KEYS}
- subjects={sub:{n:macro({'overall':a['bySubject'][sub]}) for n,a in methods.items()} for sub in sorted(cohort)}
+ subjects={sub:{n:macro({'overall':a['bySubject'][sub]},require_complete=False) for n,a in methods.items()} for sub in sorted(cohort)}
  report={'scope':'Untouched participant evaluation of two prespecified offline models; same dataset and camera/task protocols, not a field-site or live-mode validation. No model selection or release approval. Repeated frames and camera views are not independent people.',
          'cohort':cohort,'frames':len(rows),'singleCameraTrials':len(groups),'primarySHA256':prior['modelSHA256'],'secondarySHA256':expanded['modelSHA256'],'summary':summ,'primaryMatchedVsRaw':matched,'bySubject':subjects,'methods':methods,'secondaryPairedVsPrimary':secondary['pairedExpandedVsPrimary']}
  f.dump('verified-accuracy-evidence.json',report)
