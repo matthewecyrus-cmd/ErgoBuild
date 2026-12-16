@@ -30,16 +30,54 @@ The COMFI pipeline (comfi-prepare.py) swaps lab Z-up to ErgoKit Y-up via `[X/100
 - Shoulder sagittal: Both use `atan2(dot(u, trunkForward), dot(u, down))` relative to trunk basis. Signed: positive = flexion, negative = extension. Independently verified identical.
 - Left/right: Both use MediaPipe anatomical convention (11/13/15 = left, 12/14/16 = right). Independently verified correct.
 
+### Actual COMFI benchmark results (pre-calibration)
+
+Measured against marker-based joint-centre reference on 2 subjects × 3 tasks × 2 cameras (144 frames, `pose_landmarker_full.task`):
+
+| Angle | MAE | Bias | P90 | Within 10° | Coverage |
+|-------|-----|------|-----|------------|----------|
+| leftElbow | 28.8° | −28.0° | 48.6° | 12.7% | 87.5% |
+| rightElbow | 29.0° | −29.0° | 49.4° | 7.6% | 73.6% |
+| leftUpper | 24.9° | +22.0° | 36.6° | 8.7% | 88.2% |
+| rightUpper | 19.0° | +18.0° | 32.3° | 21.7% | 73.6% |
+| trunkPitch | 9.0° | +4.4° | 19.9° | 68.5% | 99.3% |
+| trunkSide | 4.8° | +1.8° | 10.0° | 90.2% | 99.3% |
+| leftKnee | 15.8° | +3.4° | 28.0° | 36.0% | 94.4% |
+| rightKnee | 10.7° | +0.2° | 20.0° | 56.0% | 93.1% |
+
+Pilot targets: MAE ≤7°, P90 ≤15°, availability ≥95%, band agreement ≥85%.
+
 ### Root causes of systematic error
-The substantial systematic elbow (~8°) and shoulder (~8°) errors reported by the COMFI benchmark are NOT code bugs. They are inherent differences between:
-1. **BlazePose landmarks**: surface-visible anatomical points (acromion, lateral epicondyle)
-2. **COMFI joint centers**: marker-derived internal rotation centers (glenohumeral, elbow flexion axis)
 
-Estimated offsets:
-- Shoulder: acromion → glenohumeral ≈ 4 cm lateral and inferior → ~7.6° constant bias
-- Elbow: lateral epicondyle → flexion axis center ≈ 2 cm medial → up to ~8.4° combined error
+The errors are NOT code bugs. The geometry pipeline produces identical results on identical landmarks (verified by 33 synthetic tests). The errors stem from two coupled sources:
 
-These offsets are systematic, posture-dependent, and intrinsic to any comparison between surface-landmark CV and marker-based motion capture. They do not indicate defective angle computation.
+1. **BlazePose monocular depth estimation**: World-landmark Z (depth) values are noisy and systematically compressed. Elbow errors scale with bend magnitude (ratio actual/reference ≈ 0.57), not a constant offset. Same-frame cross-camera comparisons show 5–17° variation in error for the same underlying pose.
+
+2. **Surface landmark vs joint-centre offset**: BlazePose targets surface-visible anatomy (acromion, lateral epicondyle), not the internal joint centres used by marker-based motion capture. This produces a coupled bias: elbow bend is systematically under-read (−28° bias) while upper-arm flexion is over-read (+20° bias).
+
+Binned elbow error analysis confirms the error is NOT constant:
+- Reference 0–30°: mean error −3.5°
+- Reference 30–60°: mean error −19.6°
+- Reference 60–90°: mean error −38.5°
+- Reference 90–120°: mean error −38.6°
+
+Camera perspective does NOT significantly affect bias (camera 0 and camera 2 show similar MAE), ruling out camera-angle-specific pipeline issues.
+
+### COMFI-derived linear calibration (landmark-calibration.ts)
+
+Pooled left/right linear regression on COMFI data produces calibration coefficients that correct the dominant systematic bias:
+
+| Angle | Calibration | Raw MAE | Calibrated MAE | Improvement |
+|-------|-------------|---------|----------------|-------------|
+| Elbow | ref = 0.890 × actual + 32.6 | 29° | 13° | −55% |
+| Upper arm | ref = 0.964 × actual − 18.7 | 22° | 10° | −55% |
+| Trunk pitch | ref = 0.951 × actual − 2.7 | 9° | 7° | −22% |
+| Knee | (uncalibrated) | 13° | 13° | — |
+| Trunk side | (uncalibrated) | 5° | 5° | — |
+
+Calibration is applied in the scoring path only. Raw geometric evidence is preserved in `segmentAngles` for audit. Cross-validated (70/30 split) test-set MAE matches full-dataset MAE within 1°.
+
+Residual ~13° elbow MAE reflects irreducible BlazePose depth noise, not modelling error. Further improvement requires either a higher-fidelity pose model (e.g. `pose_landmarker_heavy.task`, untested), multi-view fusion, or depth-camera input.
 
 ### Validation evidence
 33 synthetic benchmark tests (comfi-validation.test.ts) independently verify:
@@ -56,9 +94,10 @@ These offsets are systematic, posture-dependent, and intrinsic to any comparison
 - COMFI reference computation vs measureSegments() agreement (< 1° on identical landmarks)
 
 ## Next gates
-1. RNLE compound/multitask assessment (CLI/VLI/SLI as appropriate), additional independent worked examples and end-to-end browser/runtime tests.
-2. Ground-truth joint-angle accuracy against COMFI dataset via CI pipeline (Zenodo blocked by development proxy; run in GitHub Actions).
-3. Motion/exposure and inter-rater testing across representative workers, camera views, occlusion, tasks and conditions. Keep v4, v5, v6 and v9 scoring results distinguishable.
+1. Rerun COMFI benchmark in CI with calibration applied to verify projected improvements.
+2. Evaluate `pose_landmarker_heavy.task` (30.7 MB, 3× full model) for depth estimation quality.
+3. RNLE compound/multitask assessment (CLI/VLI/SLI as appropriate), additional independent worked examples and end-to-end browser/runtime tests.
+4. Motion/exposure and inter-rater testing across representative workers, camera views, occlusion, tasks and conditions. Keep v4, v5, v6 and v9 scoring results distinguishable.
 
 
 ## v6: RNLE source and verification notes

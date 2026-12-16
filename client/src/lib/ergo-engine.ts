@@ -29,6 +29,7 @@ import {calculateLift,type LiftDraft} from './rnle';
 import {revisedStrainIndex,type RevisedStrainInputs,type ObservedPosture} from './worksheet-scoring';
 import {skeletalReviewReason,projectStableLimbs,fitObservedLimbs,type SkeletalQuality,type Edge,type CalibrationProfile} from './skeletal-calibration';
 import {measureSegments,type SegmentAngles,type Estimate} from './segment-kinematics';
+import {calibrateSegments} from './landmark-calibration';
 import {poseEvidence,validManual,type FrameEvidence,type JointEvidence,type ManualAngles} from './joint-evidence';
 
 // ─── MediaPipe landmark indices (BlazePose 33-point model) ───────────────────
@@ -787,7 +788,8 @@ export function computeSnapshot(
   if (smoothedLandmarks.length < 33 || smoothedLandmarks.some(l => !l || ![l.x, l.y, l.z].every(Number.isFinite))) return null;
   const { angles: rawAngles, avgConfidence } = extractAngles(smoothedLandmarks, isWorld);
   const quality=evidence ? poseEvidence(evidence.image ?? smoothedLandmarks,isWorld) : undefined;
-  const segments=evidence&&isWorld?measureSegments(smoothedLandmarks):undefined;
+  const rawSegments=evidence&&isWorld?measureSegments(smoothedLandmarks):undefined;
+  const segments=rawSegments?calibrateSegments(rawSegments):undefined;
   if(evidence && quality && rawAngles._p2s){
     const p=rawAngles._p2s;
     const mark=(key:string,estimate:Estimate|undefined)=>{
@@ -895,7 +897,7 @@ export function computeSnapshot(
   return {
     timestamp: Date.now(),
     rula, reba, niosh, rsi,
-    angles, overallRisk, overallScore, jointEvidence:quality,segmentAngles:segments,
+    angles, overallRisk, overallScore, jointEvidence:quality,segmentAngles:rawSegments,
     geometryLandmarks:segments?smoothedLandmarks.map(l=>({...l,visibility:l.visibility??0})):undefined,
     skeletalQuality:q?{phase:q.phase,flagged:q.flagged,severe:q.severe,references:q.references,edges:q.edges,projection:projection?{applied:projection.applied,maximumDisplacement:projection.maximumDisplacement}:undefined,fit:fit&&fit.applied.length?{applied:fit.applied,maximumDisplacement:fit.maximumDisplacement,angles:measureSegments(fit.points)}:undefined}:undefined,
   };

@@ -1,8 +1,8 @@
 name: COMFI independent accuracy baseline
 on:
   push:
-    branches: ['validation/independent-accuracy']
-    paths: ['scripts/comfi-*','.github/workflows/comfi-validation.yml']
+    branches: ['validation/independent-accuracy', 'field-qa-v9-benchmark']
+    paths: ['scripts/comfi-*','client/src/lib/landmark-calibration.ts','.github/workflows/comfi-validation.yml']
   workflow_dispatch:
 permissions:
   contents: read
