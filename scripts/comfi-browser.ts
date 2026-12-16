@@ -3,10 +3,11 @@ import {computeSnapshot,normalizeMediaPipeWorld,DEFAULT_TASK_PROFILE} from '../c
 import {SegmentCalibration} from '../client/src/lib/skeletal-calibration';
 import {measureSegments} from '../client/src/lib/segment-kinematics';
 import {calibrateSegments} from '../client/src/lib/landmark-calibration';
-export async function evaluate(){
+export async function evaluate(modelName='pose_landmarker_full.task'){
  const manifest=await (await fetch('/manifest.json')).json();
  const vision=await FilesetResolver.forVisionTasks('/mediapipe/wasm');
- const pose=await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'/mediapipe/models/pose_landmarker_full.task',delegate:'CPU'},runningMode:'IMAGE',numPoses:1,minPoseDetectionConfidence:.3,minPosePresenceConfidence:.3,minTrackingConfidence:.3});
+ const modelPath=`/mediapipe/models/${modelName}`;
+ const pose=await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:modelPath,delegate:'CPU'},runningMode:'IMAGE',numPoses:1,minPoseDetectionConfidence:.3,minPosePresenceConfidence:.3,minTrackingConfidence:.3});
  const rows=[];let prev='',cal=new SegmentCalibration();
  for(const f of manifest.frames){
   const key=f.subject+'-'+f.task+'-'+f.camera;
@@ -33,6 +34,6 @@ export async function evaluate(){
   }
   rows.push({...f,actual,actualRaw,review,accepted,fit});
  }
- pose.close();return {dataset:manifest.dataset,subjects:manifest.subjects,trials:manifest.trials,rows};
+ pose.close();return {dataset:manifest.dataset,subjects:manifest.subjects,trials:manifest.trials,model:modelName,rows};
 }
 (globalThis as any).evaluate= evaluate;

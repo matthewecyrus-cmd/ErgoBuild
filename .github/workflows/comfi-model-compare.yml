@@ -1,0 +1,46 @@
+name: COMFI model comparison (full vs heavy)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        model: [pose_landmarker_full.task, pose_landmarker_heavy.task]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run vendor:mediapipe
+      - name: Download heavy model (if needed)
+        if: matrix.model == 'pose_landmarker_heavy.task'
+        run: |
+          curl -L -o client/public/mediapipe/models/pose_landmarker_heavy.task \
+            'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task'
+          ls -la client/public/mediapipe/models/pose_landmarker_heavy.task
+      - run: pip install remotezip==0.12.3 numpy==1.26.4 opencv-python-headless==4.10.0.84
+      - run: python -u scripts/comfi-prepare.py
+      - run: |
+          npm install --prefix /tmp/ergokit-browser playwright@1.51.1
+          /tmp/ergokit-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Run benchmark with ${{ matrix.model }}
+        run: node scripts/comfi-run.mjs '${{ matrix.model }}'
+      - run: python scripts/comfi-report.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: COMFI-${{ matrix.model == 'pose_landmarker_full.task' && 'full' || 'heavy' }}
+          path: |
+            benchmark-work/results.json
+            benchmark-work/report.json
+          if-no-files-found: error
+          retention-days: 30
