@@ -1,7 +1,7 @@
 import {FilesetResolver,PoseLandmarker} from '@mediapipe/tasks-vision';
 import {computeSnapshot,normalizeMediaPipeWorld,DEFAULT_TASK_PROFILE} from '../client/src/lib/ergo-engine';
 import {SegmentCalibration} from '../client/src/lib/skeletal-calibration';
-import {measureSegments} from '../client/src/lib/segment-kinematics';
+import {measureSegments,measure2DLimbAngles} from '../client/src/lib/segment-kinematics';
 import {calibrateSegments} from '../client/src/lib/landmark-calibration';
 export async function evaluate(modelName='pose_landmarker_full.task'){
  const manifest=await (await fetch('/manifest.json')).json();
@@ -28,6 +28,9 @@ export async function evaluate(modelName='pose_landmarker_full.task'){
      for(const [k,e] of Object.entries(calibrated))if(typeof e==='object'&&e&&'degrees' in e)actual[k]=e.degrees;
      // Fall back to raw for angles without calibration
      for(const [k,v] of Object.entries(actualRaw))if(!(k in actual))actual[k]=v;
+     // 2D image-plane limb angles for comparison (not used in scoring)
+     const limb2d=measure2DLimbAngles(raw);
+     for(const [k,e] of Object.entries(limb2d))if(typeof e==='object'&&e&&'degrees' in e)fit[k+'_2d']=e.degrees;
      for(const [k,e] of Object.entries(snap.skeletalQuality?.fit?.angles??{}))if(typeof e==='object'&&e&&'degrees' in e)fit[k]=e.degrees;
     }
    }

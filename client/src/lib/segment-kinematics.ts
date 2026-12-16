@@ -59,6 +59,37 @@ function sagittal(v:V,forward:V,up:V):number|undefined{
 function coronal(v:V,right:V,up:V){
  return clean(deg(Math.atan2(dot(v,right),dot(v,up))));
 }
+/** Compute elbow/knee angles from 2D image-plane landmarks.
+ * Image landmarks have no depth noise, so the 3-point bend angle is more
+ * stable when the arm plane is roughly parallel to the camera plane (side view).
+ * Returns only elbow and knee angles; trunk/shoulder need 3D data. */
+export function measure2DLimbAngles(p:Point[]):Partial<SegmentAngles>{
+ const out:Partial<SegmentAngles>={};
+ const valid2d=(ids:number[])=>ids.every(i=>p[i]&&Number.isFinite(p[i].x)&&Number.isFinite(p[i].y)&&(p[i].visibility??0)>=.35);
+ const angle2d=(a:Point,b:Point,c:Point)=>{
+  // 2D angle: use only x,y, ignore z
+  const ux=b.x-a.x,uy=b.y-a.y,vx=c.x-b.x,vy=c.y-b.y;
+  const lu=Math.hypot(ux,uy),lv=Math.hypot(vx,vy);
+  if(lu<1e-6||lv<1e-6)return undefined;
+  const d=(ux*vx+uy*vy)/(lu*lv);
+  return clean(deg(Math.acos(Math.max(-1,Math.min(1,d)))));
+ };
+ for(const side of ['left','right'] as const){
+  const off=side==='left'?0:1;
+  const elbowIds=[11+off,13+off,15+off];
+  if(valid2d(elbowIds)){
+   const a=angle2d(p[elbowIds[0]],p[elbowIds[1]],p[elbowIds[2]]);
+   if(a!==undefined)out[side==='left'?'leftElbow':'rightElbow']=est(a,visible(p,elbowIds),'2D image-plane bend; foreshortened if arm reaches toward/away from camera');
+  }
+  const kneeIds=[23+off,25+off,27+off];
+  if(valid2d(kneeIds)){
+   const a=angle2d(p[kneeIds[0]],p[kneeIds[1]],p[kneeIds[2]]);
+   if(a!==undefined)out[side==='left'?'leftKnee':'rightKnee']=est(a,visible(p,kneeIds),'2D image-plane bend');
+  }
+ }
+ return out;
+}
+
 export function measureSegments(p:Point[],gravityUp:V=UP):SegmentAngles{
  const out:SegmentAngles={};
  if(!gravityUp||![gravityUp.x,gravityUp.y,gravityUp.z].every(Number.isFinite))return out;
