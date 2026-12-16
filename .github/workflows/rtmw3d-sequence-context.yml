@@ -1,0 +1,32 @@
+name: ErgoKit artifact-only motion context benchmark
+on:
+  push:
+    branches: ['validation/rtmw3d-accuracy']
+    paths: ['.github/workflows/rtmw3d-sequence-context.yml','scripts/sequence-context-benchmark.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  sequence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 scikit-learn==1.5.2
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: RTMW3D-temporal-*
+          run-id: 49871613388
+          github-token: ${{ github.token }}
+          path: temporal-artifacts
+      - run: python -u scripts/sequence-context-benchmark.py
+        env:
+          OMP_NUM_THREADS: '2'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: temporal-sequence-context-results
+          path: sequence-report.json
