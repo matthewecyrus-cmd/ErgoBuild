@@ -19,6 +19,10 @@ CHECKSUMS={
  'videos6.zip':'cb099beeb33f4f19ce9d94dddd2d0f27',
 }
 RECORDS=(18163808,17223909)
+# Alternate official Zenodo file-content endpoint; same published version and bytes.
+SOURCES=tuple((record,url) for record in RECORDS for url in (
+ 'https://zenodo.org/records/{record}/files/{name}?download=1',
+ 'https://zenodo.org/api/records/{record}/files/{name}/content'))
 class Archive:
  def __init__(self,name):
   if name not in CHECKSUMS:raise ValueError(name)
@@ -27,10 +31,10 @@ class Archive:
  def _next(self):
   self.close()
   last=None
-  while self.index+1<len(RECORDS):
+  while self.index+1<len(SOURCES):
    self.index+=1
-   record=RECORDS[self.index]
-   url=f'https://zenodo.org/records/{record}/files/{self.name}?download=1'
+   record,template=SOURCES[self.index]
+   url=template.format(record=record,name=self.name)
    try:
     # Do not allow an endpoint that ignores byte ranges to initiate a huge download.
     with requests.get(url,headers={'Range':'bytes=0-0'},stream=True,timeout=(15,45)) as r:
@@ -38,11 +42,11 @@ class Archive:
      if r.status_code!=206 or not r.headers.get('Content-Range','').startswith('bytes 0-0/'):
       raise RemoteIOError('Endpoint does not honor byte ranges')
     self.zip=RemoteZip(url,timeout=120)
-    print('COMFI_ARCHIVE',self.name,record,'published_md5',CHECKSUMS[self.name],flush=True)
+    print('COMFI_ARCHIVE',self.name,record,url,'published_md5',CHECKSUMS[self.name],flush=True)
     return
    except (RemoteIOError,requests.RequestException,BadZipFile,OSError) as e:
     last=e
-    print('COMFI_SOURCE_UNAVAILABLE',record,self.name,str(e),flush=True)
+    print('COMFI_SOURCE_UNAVAILABLE',record,self.name,url,str(e),flush=True)
   raise RuntimeError(f'No usable official source for {self.name}') from last
  def namelist(self):
   return self.zip.namelist()
