@@ -2,7 +2,7 @@ name: Held-out industrial pose accuracy
 on:
   push:
     branches: ['validation/holdout-model-selection']
-    paths: ['.github/workflows/holdout.yml','scripts/holdout-*']
+    paths: ['.github/workflows/holdout.yml','scripts/holdout-*','scripts/comfi-prepare.py','client/src/lib/measurement-candidates.ts']
   workflow_dispatch:
 permissions:
   contents: read
