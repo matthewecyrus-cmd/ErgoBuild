@@ -7,11 +7,14 @@ function est(degrees: number): Estimate {
 }
 
 describe('landmark-calibration', () => {
-  describe('COMFI_COEFFS', () => {
-    it('has elbow and upper coefficients (trunkPitch removed — hurts band agreement)', () => {
+  describe('COMFI_COEFFS (full model default)', () => {
+    it('has elbow and upper coefficients', () => {
       expect(COMFI_COEFFS.elbow).toBeDefined();
       expect(COMFI_COEFFS.upper).toBeDefined();
-      expect(COMFI_COEFFS.trunkPitch).toBeUndefined();
+    });
+
+    it('does not have trunkSide for full model (low bias)', () => {
+      expect(COMFI_COEFFS.trunkSide).toBeUndefined();
     });
 
     it('elbow slope is in reasonable range (0.5–1.5)', () => {
@@ -20,7 +23,7 @@ describe('landmark-calibration', () => {
     });
   });
 
-  describe('calibrateSegments', () => {
+  describe('calibrateSegments (full model)', () => {
     it('calibrates elbow angles using COMFI coefficients', () => {
       const raw: SegmentAngles = {
         leftElbow: est(40),
@@ -44,7 +47,7 @@ describe('landmark-calibration', () => {
       expect(Math.abs(cal.rightUpper!.degrees)).toBe(0); // clamped to 0
     });
 
-    it('passes through trunk pitch unchanged (calibration removed — hurts band agreement)', () => {
+    it('passes through trunk pitch unchanged (calibration hurts band agreement)', () => {
       const raw: SegmentAngles = {
         trunkPitch: est(20),
       };
@@ -100,6 +103,34 @@ describe('landmark-calibration', () => {
       const raw: SegmentAngles = { leftElbow: est(blazeReading) };
       const cal = calibrateSegments(raw);
       expect(cal.leftElbow!.degrees).toBeCloseTo(90, 0);
+    });
+  });
+
+  describe('calibrateSegments (heavy model)', () => {
+    it('uses different coefficients for heavy model', () => {
+      const raw: SegmentAngles = { leftElbow: est(40) };
+      const calFull = calibrateSegments(raw, 'full');
+      const calHeavy = calibrateSegments(raw, 'heavy');
+      // Different model coefficients should produce different results
+      expect(calFull.leftElbow!.degrees).not.toBeCloseTo(calHeavy.leftElbow!.degrees, 0);
+    });
+
+    it('calibrates trunk side for heavy model (larger bias)', () => {
+      const raw: SegmentAngles = { trunkSide: est(10) };
+      const calFull = calibrateSegments(raw, 'full');
+      const calHeavy = calibrateSegments(raw, 'heavy');
+      // Full model: trunk side passes through unchanged
+      expect(calFull.trunkSide!.degrees).toBe(10);
+      // Heavy model: trunk side is calibrated
+      expect(calHeavy.trunkSide!.degrees).not.toBe(10);
+      expect(calHeavy.trunkSide!.reason).toContain('[COMFI-calibrated]');
+    });
+
+    it('defaults to full model when no model specified', () => {
+      const raw: SegmentAngles = { leftElbow: est(50) };
+      const calDefault = calibrateSegments(raw);
+      const calFull = calibrateSegments(raw, 'full');
+      expect(calDefault.leftElbow!.degrees).toBe(calFull.leftElbow!.degrees);
     });
   });
 });

@@ -77,7 +77,26 @@ Pooled left/right linear regression on COMFI data produces calibration coefficie
 
 Calibration is applied in the scoring path only. Raw geometric evidence is preserved in `segmentAngles` for audit. Cross-validated (70/30 split) test-set MAE matches full-dataset MAE within 1°.
 
-Residual ~13° elbow MAE reflects irreducible BlazePose depth noise, not modelling error. Further improvement requires either a higher-fidelity pose model (e.g. `pose_landmarker_heavy.task`, untested), multi-view fusion, or depth-camera input.
+Residual ~13° elbow MAE with the full model reflects irreducible BlazePose depth noise, not modelling error.
+
+### Heavy model comparison (pose_landmarker_heavy.task, 30.7 MB, 3× full)
+
+COMFI benchmark CI run comparing full vs heavy model (both with model-specific calibration):
+
+| Angle | Full MAE | Heavy MAE | Full Band | Heavy Band | Full Cov | Heavy Cov |
+|-------|----------|-----------|-----------|------------|----------|-----------|
+| leftElbow | 13.4° | 9.0° | 52% | 77% | 88% | 85% |
+| rightElbow | 13.3° | 11.1° | 66% | 73% | 74% | 59% |
+| leftUpper | 13.1° | 13.4° | 90% | 86% | 88% | 86% |
+| rightUpper | 13.2° | 12.1° | 85% | 93% | 74% | 59% |
+| trunkPitch | 9.0° | 7.1° | 73% | 84% | 99% | 94% |
+| trunkSide | 4.8° | 6.2° | 90% | 80% | 99% | 94% |
+| leftKnee | 15.8° | 15.0° | 79% | 74% | 94% | 88% |
+| rightKnee | 10.7° | 12.0° | 90% | 82% | 93% | 76% |
+
+Heavy model wins on elbow MAE and trunk pitch; loses on coverage (especially right side), trunk side, and knee. The tradeoff is posture-dependent.
+
+2D image-plane angles were also evaluated: elbow MAE 42.9° (vs 13.3° for 3D calibrated). The COMFI cameras are not pure side-view, so 2D projection is heavily foreshortened. 2D approach ruled out for this dataset.
 
 ### Validation evidence
 33 synthetic benchmark tests (comfi-validation.test.ts) independently verify:
@@ -94,10 +113,11 @@ Residual ~13° elbow MAE reflects irreducible BlazePose depth noise, not modelli
 - COMFI reference computation vs measureSegments() agreement (< 1° on identical landmarks)
 
 ## Next gates
-1. Rerun COMFI benchmark in CI with calibration applied to verify projected improvements.
-2. Evaluate `pose_landmarker_heavy.task` (30.7 MB, 3× full model) for depth estimation quality.
-3. RNLE compound/multitask assessment (CLI/VLI/SLI as appropriate), additional independent worked examples and end-to-end browser/runtime tests.
-4. Motion/exposure and inter-rater testing across representative workers, camera views, occlusion, tasks and conditions. Keep v4, v5, v6 and v9 scoring results distinguishable.
+1. ~~Rerun COMFI benchmark in CI with calibration applied~~ ✓ Confirmed: calibrated MAE matches projections.
+2. ~~Evaluate `pose_landmarker_heavy.task`~~ ✓ Heavy model tested. Elbow MAE 9° (vs 13°), trunk pitch 7° (vs 9°), but coverage drops and trunk side/knee regress. Model-specific calibration coefficients implemented.
+3. Decision: choose full (better coverage, worse elbows) or heavy (better elbows/trunk, worse coverage). Heavy model is not vendored — requires 30.7 MB download in CI and would need vendoring for offline deployment.
+4. RNLE compound/multitask assessment (CLI/VLI/SLI as appropriate), additional independent worked examples and end-to-end browser/runtime tests.
+5. Motion/exposure and inter-rater testing across representative workers, camera views, occlusion, tasks and conditions. Keep v4, v5, v6 and v9 scoring results distinguishable.
 
 
 ## v6: RNLE source and verification notes

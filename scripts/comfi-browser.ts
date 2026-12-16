@@ -2,7 +2,7 @@ import {FilesetResolver,PoseLandmarker} from '@mediapipe/tasks-vision';
 import {computeSnapshot,normalizeMediaPipeWorld,DEFAULT_TASK_PROFILE} from '../client/src/lib/ergo-engine';
 import {SegmentCalibration} from '../client/src/lib/skeletal-calibration';
 import {measureSegments,measure2DLimbAngles} from '../client/src/lib/segment-kinematics';
-import {calibrateSegments} from '../client/src/lib/landmark-calibration';
+import {calibrateSegments,type PoseModel} from '../client/src/lib/landmark-calibration';
 export async function evaluate(modelName='pose_landmarker_full.task'){
  const manifest=await (await fetch('/manifest.json')).json();
  const vision=await FilesetResolver.forVisionTasks('/mediapipe/wasm');
@@ -23,8 +23,9 @@ export async function evaluate(modelName='pose_landmarker_full.task'){
     if(snap){accepted=true;
      // segmentAngles = raw geometric evidence (uncalibrated)
      for(const [k,e] of Object.entries(snap.segmentAngles??{}))if(typeof e==='object'&&e&&'degrees' in e){actualRaw[k]=e.degrees;if(e.review)review.push(k);}
-     // Apply COMFI calibration for the primary comparison
-     const calibrated=snap.segmentAngles?calibrateSegments(snap.segmentAngles):{};
+     // Apply COMFI calibration for the primary comparison (model-specific coefficients)
+     const poseModel:PoseModel=modelName.includes('heavy')?'heavy':'full';
+     const calibrated=snap.segmentAngles?calibrateSegments(snap.segmentAngles,poseModel):{};
      for(const [k,e] of Object.entries(calibrated))if(typeof e==='object'&&e&&'degrees' in e)actual[k]=e.degrees;
      // Fall back to raw for angles without calibration
      for(const [k,v] of Object.entries(actualRaw))if(!(k in actual))actual[k]=v;
