@@ -1,0 +1,101 @@
+name: RTMW3D independent research verification
+on:
+  push:
+    branches: ['validation/rtmw3d-verification']
+    paths: ['.github/workflows/rtmw3d-independent-verification.yml','scripts/rtmw3d-verification-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  freeze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4
+      - name: Obtain successful expanded development evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=49823135639
+          for i in $(seq 1 180); do
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .head_sha)
+            test "$sha" = '3512fc930cc7173365a954e1344f0d0c828a4515'
+            status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .status)
+            if [ "$status" = completed ]; then
+              test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .conclusion)" = success
+              gh run download "$run" --repo "$GITHUB_REPOSITORY" --name RTMW3D-development-results --dir development-evidence
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "Development run did not complete successfully within polling window"; exit 1
+      - run: python scripts/rtmw3d-verification-freeze.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RTMW3D-frozen-candidate
+          path: frozen-evidence/
+          if-no-files-found: error
+          retention-days: 90
+  verify:
+    needs: freeze
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: RTMW3D-frozen-candidate
+          path: frozen-evidence
+      - run: cd frozen-evidence && sha256sum -c frozen.sha256
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run client/src/lib/__tests__/rtmw3d-geometry.test.ts client/src/lib/__tests__/rtmw3d-refinement.test.ts client/src/lib/__tests__/learned-correction.test.ts
+      - run: pnpm check
+      - run: pnpm run vendor:mediapipe
+      - run: node scripts/comfi-model-compare.mjs
+      - run: pip install remotezip==0.12.3 numpy==1.26.4 opencv-python-headless==4.10.0.84
+      - name: Retrieve four previously untouched reference participants
+        env:
+          COMFI_SPLIT: verification
+        run: python -u scripts/comfi-prepare.py
+      - run: python scripts/rtmw3d-verification-hide.py
+      - name: Vendor experiment-only browser assets
+        run: |
+          npm install --prefix /tmp/ergokit-browser playwright@1.51.1 onnxruntime-web@1.22.0
+          /tmp/ergokit-browser/node_modules/.bin/playwright install --with-deps chromium
+          mkdir -p benchmark-work/rtm benchmark-work/ort
+          cp /tmp/ergokit-browser/node_modules/onnxruntime-web/dist/*.wasm benchmark-work/ort/
+          cp /tmp/ergokit-browser/node_modules/onnxruntime-web/dist/*.mjs benchmark-work/ort/
+          curl --fail --location --retry 3 -o benchmark-work/rtm/pose.onnx 'https://huggingface.co/Soykaf/RTMW3D-x/resolve/main/onnx/rtmw3d-x_8xb64_cocktail14-384x288-b0a0eab7_20240626.onnx'
+          curl --fail --location --retry 3 -o benchmark-work/rtm/person.tflite 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite'
+          sha256sum benchmark-work/rtm/* > benchmark-work/model-sha256.txt
+      - name: Confirm identical model bytes to development
+        run: sha256sum -c frozen-evidence/model-sha256.txt
+      - run: node scripts/holdout-rtmw3d-run.mjs
+      - run: pnpm exec tsx scripts/rtmw3d-verification-predict.ts
+      - run: python scripts/rtmw3d-verification-score.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RTMW3D-independent-verification
+          path: |
+            benchmark-work/verification-predictions.json
+            benchmark-work/verification-report.json
+            benchmark-work/model-sha256.txt
+            frozen-evidence/frozen.json
+            frozen-evidence/frozen.sha256
+          if-no-files-found: warn
+          retention-days: 90
