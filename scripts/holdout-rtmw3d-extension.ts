@@ -1,0 +1,77 @@
+import {FilesetResolver,PoseLandmarker,ObjectDetector} from '@mediapipe/tasks-vision';
+import {alternatives,combine,flatten} from '../client/src/lib/measurement-candidates';
+import type {SegmentAngles} from '../client/src/lib/segment-kinematics';
+import {computeSnapshot,normalizeMediaPipeWorld,DEFAULT_TASK_PROFILE} from '../client/src/lib/ergo-engine';
+import * as ort from 'onnxruntime-web';
+import {Rtmw3dBackend} from '../client/src/lib/pose/rtmw3d-backend';
+import {measureSegments} from '../client/src/lib/segment-kinematics';
+ort.env.wasm.wasmPaths='/ort/';
+ort.env.wasm.numThreads=1;
+type Variants=ReturnType<typeof alternatives>;
+export async function evaluate(){
+ const manifest=await (await fetch('/manifest.json')).json();
+ if(manifest.split!=='development'||manifest.subjects.some((s:string)=>!['1012','1118'].includes(s)))throw Error('Expected development set only');
+ const vision=await FilesetResolver.forVisionTasks('/mediapipe/wasm');
+ const rows=manifest.frames.map((f:any)=>({...f,candidates:{},quality:{}}));
+ const states:Record<string,Variants>[] = rows.map(()=>({}));
+ for(const model of ['full','heavy'] as const){
+  const pose=await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'/mediapipe/models/pose_landmarker_'+model+'.task',delegate:'CPU'},runningMode:'IMAGE',numPoses:1,minPoseDetectionConfidence:.3,minPosePresenceConfidence:.3,minTrackingConfidence:.3});
+  try{
+   for(let i=0;i<rows.length;i++){
+    const r=rows[i],img=new Image();img.src='/'+r.image;await img.decode();
+    const start=performance.now(),det=pose.detect(img),elapsed=performance.now()-start;
+    const raw=det.landmarks?.[0],world=det.worldLandmarks?.[0];
+    r.quality[model]={detected:!!raw?.length&&!!world?.length,elapsedMs:elapsed,accepted:false};
+    if(!raw?.length||!world?.length)continue;
+    const visibility=[11,12,23,24,25,26].reduce((n,j)=>n+(raw[j]?.visibility??0),0)/6;
+    if(visibility<.35)continue;
+    // Same snapshot admission gate as the original evaluation, regardless of candidate.
+    if(!computeSnapshot(normalizeMediaPipeWorld(world),DEFAULT_TASK_PROFILE,undefined,true,{image:raw}))continue;
+    r.quality[model].accepted=true;
+    const v=alternatives(raw,world,img.naturalWidth/img.naturalHeight,model);states[i][model]=v;
+    for(const [name,est] of Object.entries(v))r.candidates[model+'_'+name]=flatten(est);
+   }
+  }finally{pose.close();}
+ }
+ for(let i=0;i<rows.length;i++){
+  const f=states[i].full,h=states[i].heavy;
+  for(const mode of ['preferred','weighted','agreement'] as const){
+   rows[i].candidates['ensemble_'+mode]=flatten(combine(f?.base??{},h?.base??{},mode));
+   rows[i].candidates['calibrated_ensemble_'+mode]=flatten(combine(f?.calibrated??{},h?.calibrated??{},mode));
+  }
+ }
+ const object=await ObjectDetector.createFromOptions(vision,{baseOptions:{modelAssetPath:'/rtm/person.tflite',delegate:'CPU'},runningMode:'IMAGE',categoryAllowlist:['person'],scoreThreshold:.5,maxResults:5});
+ const rtm=new Rtmw3dBackend({
+  create:async model=>await ort.InferenceSession.create(model,{executionProviders:['wasm']}) as any,
+  tensor:(data,dims)=>new ort.Tensor('float32',data,dims)
+ },{
+  detect:canvas=>{
+   const ds=object.detect(canvas).detections.filter(d=>d.categories.some(c=>c.categoryName==='person'));
+   // Do not silently choose an identity in multi-person footage.
+   return ds.length===1?ds[0].boundingBox??null:null;
+  },
+  close:()=>object.close()
+ });
+ try{
+  await rtm.init();
+  const canvas=document.createElement('canvas');
+  const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas unavailable');
+  for(const row of rows){
+   const img=new Image();img.src='/'+row.image;await img.decode();
+   canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;ctx.drawImage(img,0,0);
+   const start=performance.now();
+   const frame=await rtm.processFrame(canvas,row.sourceTime*1000);
+   row.quality.rtmw3d={detected:!!frame,elapsedMs:performance.now()-start,accepted:false};
+   if(!frame)continue;
+   for(const mode of ['pinhole','crop-scale'] as const){
+    const variant=rtm.variant(row.sourceTime*1000,mode);
+    if(!variant)continue;
+    const estimate=flatten(measureSegments(normalizeMediaPipeWorld(variant.landmarks)));
+    row.candidates['rtmw3d_'+mode]=estimate;
+    if(Object.keys(estimate).length)row.quality.rtmw3d.accepted=true;
+   }
+  }
+ }finally{await rtm.close();}
+ return {dataset:manifest.dataset,split:manifest.split,subjects:manifest.subjects,trials:manifest.trials,rows};
+}
+(globalThis as any).evaluate=evaluate;
