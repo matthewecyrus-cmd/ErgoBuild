@@ -15,6 +15,7 @@ import {reviewSummary} from '@/lib/report-evidence';
  * 7. Executive Summary
  */
 
+import {toast} from 'sonner';
 import { useState, useMemo, useCallback } from 'react';
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -895,17 +896,18 @@ export default function Reports() {
   }, []);
 
   const handleComparisonExport = useCallback(async () => {
-    const src = useMockData ? MOCK_SESSIONS_MULTI : sessions;
+    if(useMockData)return;
+    const src = sessions;
     const toExport = selectedIds.size > 0
       ? src.filter(s => selectedIds.has(s.id))
-      : src.slice(0, Math.min(src.length, 6));
+      : src;
     if (toExport.length === 0) return;
     setExportingComparison(true);
     try {
       const { exportComparisonPdf } = await import('@/lib/pdf-comparison');
       await exportComparisonPdf(toExport);
     } catch (e) {
-      console.error('[ErgoKit] Comparison PDF failed:', e);
+      console.error('[ErgoKit] Comparison PDF failed:', e);toast.error('Comparison PDF failed. Please try again.');
     } finally {
       setExportingComparison(false);
     }
@@ -913,10 +915,14 @@ export default function Reports() {
 
   const effectiveSessions = useMemo(() => {
     const src = useMockData ? MOCK_SESSIONS_MULTI : sessions;
-    return src.length > 0 ? src : MOCK_SESSIONS_MULTI;
+    return src;
   }, [sessions, useMockData]);
 
-  const firstSession = effectiveSessions[0] ?? MOCK_SESSION_BASELINE;
+  const reportSessions=selectedIds.size?effectiveSessions.filter(s=>selectedIds.has(s.id)):effectiveSessions;
+  const firstSession=reportSessions[0];
+  const after=reportSessions.find(s=>s.baselineSessionId&&reportSessions.some(b=>b.id===s.baselineSessionId))??(selectedIds.size===2||useMockData?reportSessions[0]:undefined);
+  const before=after?.baselineSessionId?reportSessions.find(s=>s.id===after.baselineSessionId):after?reportSessions[1]:undefined;
+  const comparison=before&&after&&before.id!==after.id?{before,after}:null;
 
   return (
     <div className="min-h-screen" style={{ background: '#F8FAFC' }}>
@@ -926,13 +932,13 @@ export default function Reports() {
           <h1 className="text-2xl font-black" style={{ color: BRAND.navy, fontFamily: BRAND.font }}>Reports</h1>
           <p className="text-sm text-gray-500" style={{ fontFamily: BRAND.fontBody }}>
             {sessions.length > 0 ? `${sessions.length} real session${sessions.length !== 1 ? 's' : ''}` : 'No sessions yet'}
-            {' · '}{useMockData || sessions.length === 0 ? 'Showing sample data' : 'Showing real data'}
+            {' · '}{useMockData ? 'SAMPLE DATA — not actual assessments' : 'Showing real data'}
           </p>
         </div>
         <div className="flex items-center gap-3">
-          {sessions.length > 0 && (
+          {(
             <button
-              onClick={() => setUseMockData(v => !v)}
+              onClick={() => {setUseMockData(v=>!v);setSelectedIds(new Set());}}
               className="text-xs font-semibold px-3 py-1.5 rounded border transition-colors"
               style={{ borderColor: BRAND.teal, color: useMockData ? BRAND.teal : BRAND.navy, fontFamily: BRAND.font }}
             >
@@ -949,7 +955,7 @@ export default function Reports() {
           </button>
           <button
             onClick={handleComparisonExport}
-            disabled={exportingComparison}
+            disabled={exportingComparison||useMockData||!reportSessions.length}
             className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold border transition-colors disabled:opacity-50"
             style={{ borderColor: BRAND.coral, color: BRAND.coral, fontFamily: BRAND.font }}
           >
@@ -958,6 +964,7 @@ export default function Reports() {
           </button>
           <button
             onClick={() => window.print()}
+            disabled={useMockData||!reportSessions.length}
             className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white hover:opacity-90 transition-opacity"
             style={{ background: BRAND.navy, fontFamily: BRAND.font }}
           >
@@ -972,7 +979,7 @@ export default function Reports() {
       {showSelector && (
         <div className="border-b bg-slate-50 px-6 py-3" style={{ borderColor: BRAND.gray }}>
           <p className="text-xs font-semibold mb-2" style={{ color: BRAND.navy, fontFamily: BRAND.font }}>
-            Select sessions to include in the Comparison PDF (leave all unchecked to include all):
+            Select sessions for reports and comparison PDF (leave all unchecked to include all):
           </p>
           <div className="flex flex-wrap gap-2">
             {effectiveSessions.map((s, idx) => {
@@ -1039,13 +1046,15 @@ export default function Reports() {
       {/* Report content */}
       <div className="px-4 py-8">
         <div className="bg-white rounded-xl shadow-sm border p-8" style={{ borderColor: BRAND.gray }}>
-          {activeTab === 'individual'   && <IndividualReport session={firstSession} />}
-          {activeTab === 'before-after' && <BeforeAfterReport before={effectiveSessions[0] ?? MOCK_SESSION_BASELINE} after={effectiveSessions[1] ?? MOCK_SESSION_FOLLOWUP} />}
-          {activeTab === 'job-profile'  && <JobProfileReport sessions={effectiveSessions.slice(0, 4)} />}
-          {activeTab === 'rollup'       && <RollupReport sessions={effectiveSessions} />}
-          {activeTab === 'trend'        && <TrendReport sessions={effectiveSessions} />}
-          {activeTab === 'compliance'   && <ComplianceReport session={firstSession} />}
-          {activeTab === 'executive'    && <ExecutiveSummary sessions={effectiveSessions} />}
+          {useMockData&&<p className="font-bold text-red-700 mb-4">DEMONSTRATION ONLY — synthetic sample assessments</p>}
+          {!firstSession&&<p className="text-sm text-gray-500">No assessments selected. Upload a video or record a live assessment to generate a report.</p>}
+          {activeTab === 'individual' && firstSession && <IndividualReport session={firstSession} />}
+          {activeTab === 'before-after' && (comparison?<BeforeAfterReport before={comparison.before} after={comparison.after}/>:<p className="text-sm">Select at least two assessments, preferably a linked baseline and reassessment.</p>)}
+          {activeTab === 'job-profile'  && firstSession && <JobProfileReport sessions={reportSessions} />}
+          {activeTab === 'rollup'       && firstSession && <RollupReport sessions={reportSessions} />}
+          {activeTab === 'trend'        && firstSession && <TrendReport sessions={reportSessions} />}
+          {activeTab === 'compliance'   && firstSession && <ComplianceReport session={firstSession} />}
+          {activeTab === 'executive'    && firstSession && <ExecutiveSummary sessions={reportSessions} />}
         </div>
       </div>
 

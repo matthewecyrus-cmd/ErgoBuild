@@ -1,5 +1,4 @@
-// Real offline browser smoke test. Browser dependency installed in CI only.
-// Uses a public sample image converted into a short video before network isolation.
+// Real offline browser workflow. Public MediaPipe fixture, no employee data.
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -7,39 +6,66 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const require=createRequire('/tmp/ergokit-browser/package.json');
 const {chromium}=require('playwright');
-const browser=await chromium.launch({headless:true,args:['--no-sandbox','--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({headless:true,args:['--no-sandbox','--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-video-capture=/tmp/ergokit-fixture.y4m']});
 try{
  const context=await browser.newContext({offline:true,acceptDownloads:true,viewport:{width:1440,height:1000}});
  const page=await context.newPage(), external=[],errors=[];
+ page.setDefaultTimeout(60000);
  await context.route(/^https?:\/\//,route=>{external.push(route.request().url());return route.abort();});
  page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message);});
  page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.log('BROWSER',m.text().slice(0,400));});
  const base=pathToFileURL(resolve('release/ErgoKit-QA.html')).href;
- await page.goto(base+'#/upload',{waitUntil:'load',timeout:90000});
- await page.getByText('Video Analysis',{exact:true}).first().waitFor({timeout:60000});
+ const goto=async(route)=>{await page.goto(base+'#'+route,{waitUntil:'load',timeout:90000});};
+ const waitStored=async(expected,status)=>page.waitForFunction(({expected,status})=>new Promise(resolve=>{
+  const req=indexedDB.open('ergokit_assessments',1);req.onerror=()=>resolve(false);
+  req.onsuccess=()=>{const db=req.result;try{const r=db.transaction('records','readonly').objectStore('records').get('sessions');r.onsuccess=()=>{const records=r.result;resolve(Array.isArray(records)&&records.length===expected&&(!status||records.some(s=>s.actions.some(a=>a.status===status))));db.close();};r.onerror=()=>{resolve(false);db.close();};}catch{db.close();resolve(false);}};
+ }),{expected,status},{timeout:30000});
+ await goto('/reports');
+ await page.getByText('No assessments selected.',{exact:false}).waitFor();
+ await goto('/settings');
+ await page.getByRole('textbox',{name:'Organization name'}).fill('QA Plant');
+ await page.getByRole('textbox',{name:'Site / location'}).fill('QA Bay');
+ await page.getByRole('button',{name:'Save organization'}).click();
+ await page.getByRole('textbox',{name:'Assessor name'}).fill('QA Assessor');
+ await page.getByRole('textbox',{name:'Assessor email'}).fill('qa@example.test');
+ await page.getByRole('button',{name:'Add assessor'}).click();
+ await page.getByRole('combobox',{name:'Default assessor'}).selectOption({label:'QA Assessor'});
+ await page.reload();assert.equal(await page.getByRole('textbox',{name:'Organization name'}).inputValue(),'QA Plant');
+ await goto('/setup');await page.getByRole('button',{name:'Start Live Scan'}).click();
+ await page.getByText('Start Camera to Begin',{exact:true}).waitFor();
+ await goto('/upload');await page.getByText('Video Analysis',{exact:true}).first().waitFor();
+ assert.equal(await page.getByPlaceholder('e.g. Line 3, Bay 7').inputValue(),'QA Plant — QA Bay');
+ assert.equal(await page.getByPlaceholder('Optional',{exact:true}).inputValue(),'QA Assessor');
  await page.locator('#video-input').setInputFiles('/tmp/ergokit-fixture.webm');
  await page.getByRole('button',{name:/Video meets these requirements/}).click();
  await page.getByRole('button',{name:'Analyze Video',exact:true}).click();
  await page.getByText('Analysis complete',{exact:true}).waitFor({timeout:180000});
  await page.getByRole('button',{name:/View Report/}).first().click();
- await page.getByText('Sampled task exposure',{exact:true}).waitFor({timeout:30000});
+ await page.getByText('Sampled task exposure',{exact:true}).waitFor();
  await page.getByText('Subject segment-length consistency',{exact:true}).waitFor();
+ const recordURL=page.url();
+ const action=page.getByText('Verify joint evidence and RULA/REBA worksheet inputs;', {exact:false}).first();
+ await action.click();await page.getByRole('combobox',{name:'Action status'}).click();await page.getByRole('option',{name:'Completed',exact:true}).click();
+ await waitStored(1,'completed');
  const [qa]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'QA data',exact:true}).click()]);
- const data=JSON.parse(await readFile(await qa.path(),'utf8'));
- assert.ok(data.frames.length>0 && data.frames[0].landmarks.length===33,'No peak geometry exported');
+ const data=JSON.parse(await readFile(await qa.path(),'utf8'));assert.ok(data.frames.length>0&&data.frames[0].landmarks.length===33);
  const [pdf]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Export PDF',exact:true}).click()]);
- const bytes=await readFile(await pdf.path());assert.equal(bytes.subarray(0,4).toString(),'%PDF');
- // Wait for the durable IndexedDB transaction rather than sleeping.
- await page.waitForFunction(async()=>{
-  return await new Promise(resolve=>{
-   const req=indexedDB.open('ergokit_assessments',1);
-   req.onerror=()=>resolve(false);
-   req.onsuccess=()=>{const db=req.result;try{const r=db.transaction('records','readonly').objectStore('records').get('sessions');r.onsuccess=()=>{resolve(Array.isArray(r.result)&&r.result.length>0);db.close();};r.onerror=()=>{resolve(false);db.close();};}catch{db.close();resolve(false);}};
-  });
- },{},{timeout:30000});
- await page.reload({waitUntil:'load'});
- await page.getByText('Sampled task exposure',{exact:true}).waitFor({timeout:30000});
+ assert.equal((await readFile(await pdf.path())).subarray(0,4).toString(),'%PDF');
+ await page.reload();await page.getByText('Sampled task exposure',{exact:true}).waitFor();
+ await action.click();assert.match(await page.getByRole('combobox',{name:'Action status'}).innerText(),/Completed/i);
+ await goto('/reports');await page.getByText('Showing real data',{exact:false}).waitFor();
+ await page.getByRole('button',{name:'Before & After'}).click();await page.getByText('Select at least two assessments',{exact:false}).waitFor();
+ await page.getByRole('button',{name:'Sample Data →'}).click();await page.getByText('DEMONSTRATION ONLY',{exact:false}).waitFor();assert.ok(await page.getByRole('button',{name:'Comparison PDF'}).isDisabled());
+ await page.getByRole('button',{name:'← Real Data'}).click();
+ await goto('/scan');await page.getByRole('button',{name:'Enable Camera'}).click();
+ await page.getByText('Tracking Active',{exact:true}).waitFor({timeout:120000});
+ await page.getByRole('button',{name:'Record',exact:true}).click();
+ await page.waitForTimeout(4500);await page.getByRole('button',{name:'Stop',exact:true}).click();
+ await waitStored(2);await page.getByRole('button',{name:'Disable camera'}).click();
+ await goto('/sessions');await page.getByText('Assessment Records',{exact:true}).first().waitFor();
+ await page.getByText('2 total',{exact:false}).waitFor();
+ await page.goto(recordURL);await page.getByText('Sampled task exposure',{exact:true}).waitFor();
  assert.deepEqual(external,[],'Unexpected external requests');assert.deepEqual(errors,[],'Uncaught browser errors');
- console.log('OFFLINE E2E PASS: real model inference, upload, report, QA JSON, PDF, IndexedDB persistence and reload; no HTTP(S) requests or uncaught errors.');
+ console.log('OFFLINE E2E PASS: settings persistence, upload model inference, action update, PDF/QA exports, durable reload, report selection, simulated live camera recording and stop, no HTTP(S) requests or uncaught page errors.');
  await context.close();
 }finally{await browser.close();}

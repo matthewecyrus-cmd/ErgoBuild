@@ -1,7 +1,7 @@
 name: ErgoKit standalone HTML QA
 on:
   push:
-    branches: ['audit/ergo-remediation-pass2', 'field-qa-v5-scoring', 'field-qa-v6-rnle', 'field-qa-v7-biomechanics', 'field-qa-v8-calibration', 'release/ergokit-rc1']
+    branches: ['audit/ergo-remediation-pass2', 'field-qa-v5-scoring', 'field-qa-v6-rnle', 'field-qa-v7-biomechanics', 'field-qa-v8-calibration', 'release/ergokit-rc1', 'release/ergokit-hardening']
     paths:
       - '.github/workflows/html-validation.yml'
       - 'scripts/**'
@@ -26,7 +26,7 @@ jobs:
       - name: Full regression suite
         run: pnpm exec vitest run
       - name: Geometry benchmark CLI smoke test
-        if: github.ref_name == 'field-qa-v7-biomechanics' || github.ref_name == 'field-qa-v8-calibration' || github.ref_name == 'release/ergokit-rc1'
+        if: github.ref_name == 'field-qa-v7-biomechanics' || github.ref_name == 'field-qa-v8-calibration' || (github.ref_name == 'release/ergokit-rc1' || github.ref_name == 'release/ergokit-hardening')
         run: node scripts/benchmark-geometry.mjs benchmarks/synthetic-neutral.json
       - name: TypeScript check
         run: pnpm run check
@@ -39,7 +39,7 @@ jobs:
           pnpm run verify:offline
           node scripts/build-standalone-html.mjs pack
       - name: Install isolated browser smoke-test dependencies
-        if: github.ref_name == 'release/ergokit-rc1'
+        if: (github.ref_name == 'release/ergokit-rc1' || github.ref_name == 'release/ergokit-hardening')
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y ffmpeg
@@ -47,20 +47,22 @@ jobs:
           /tmp/ergokit-browser/node_modules/.bin/playwright install --with-deps chromium
           curl -fL --retry 3 'https://raw.githubusercontent.com/google-ai-edge/mediapipe-samples/main/examples/pose_landmarker/android/app/src/main/assets/sample_pose.jpg' -o /tmp/ergokit-fixture.jpg
           ffmpeg -hide_banner -loglevel error -loop 1 -i /tmp/ergokit-fixture.jpg -t 4 -r 24 -vf 'scale=960:-2' -c:v libvpx-vp9 -pix_fmt yuv420p -y /tmp/ergokit-fixture.webm
+          ffmpeg -hide_banner -loglevel error -loop 1 -i /tmp/ergokit-fixture.jpg -t 4 -r 24 -vf 'scale=640:-2' -pix_fmt yuv420p -y /tmp/ergokit-fixture.y4m
       - name: Offline browser end-to-end smoke test
-        if: github.ref_name == 'release/ergokit-rc1'
+        if: (github.ref_name == 'release/ergokit-rc1' || github.ref_name == 'release/ergokit-hardening')
         run: node scripts/smoke-offline-browser.mjs
       - name: Package release candidate
-        if: github.ref_name == 'release/ergokit-rc1'
+        if: (github.ref_name == 'release/ergokit-rc1' || github.ref_name == 'release/ergokit-hardening')
         run: |
           mkdir -p release/RC1
           cp release/ErgoKit-QA.html release/RC1/ErgoKit.html
           cp RELEASE_RC1.md release/RC1/START-HERE.md
+          if [ -f RELEASE_HARDENING_AUDIT.md ]; then cp RELEASE_HARDENING_AUDIT.md release/RC1/; fi
           cp ASSESSMENT_METHODS.md BIOMECHANICS_V7.md SKELETAL_CALIBRATION_V8.md release/RC1/
           cd release/RC1
           sha256sum ErgoKit.html > SHA256SUMS.txt
       - name: Upload verified release candidate
-        if: github.ref_name == 'release/ergokit-rc1'
+        if: (github.ref_name == 'release/ergokit-rc1' || github.ref_name == 'release/ergokit-hardening')
         uses: actions/upload-artifact@v4
         with:
           name: ErgoKit-RC1-Offline

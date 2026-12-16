@@ -41,6 +41,7 @@ export default function Sessions() {
   const handleDelete = (id: string, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if(!confirm('Delete this assessment and its stored video?'))return;
     deleteSession(id);
     toast.success('Session deleted');
   };

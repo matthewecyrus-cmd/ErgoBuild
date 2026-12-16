@@ -65,13 +65,15 @@ export function usePoseDetection(
   const taskProfileRef = useRef<TaskProfile>(DEFAULT_TASK_PROFILE);
   const fpsCounterRef = useRef({ frames: 0, lastTime: performance.now() });
   const runningRef = useRef(false);
+  const generationRef=useRef(0);
+  const startingRef=useRef(false);
   // Last camera-frame time processed, to skip redundant inference when the
   // animation-frame loop fires faster than the camera's actual frame rate.
   const lastVideoTimeRef = useRef(-1);
 
   // Load MediaPipe model
   const loadModel = useCallback(async () => {
-    if (poseLandmarkerRef.current) return; // already loaded
+    if (poseLandmarkerRef.current) return true; // already loaded
     setStatus('loading-model');
     try {
       const { PoseLandmarker, FilesetResolver } = await import('@mediapipe/tasks-vision');
@@ -93,11 +95,11 @@ export function usePoseDetection(
         console.warn('[ErgoKit] GPU delegate unavailable for live scan; falling back to CPU:', gpuErr);
         poseLandmarkerRef.current = await PoseLandmarker.createFromOptions(vision, makeOpts('CPU'));
       }
-      setStatus('ready');
+      return true;
     } catch (err) {
       console.error('[ErgoKit] Failed to load MediaPipe model:', err);
       setError('Failed to load the pose-detection model. Try restarting the app.');
-      setStatus('error');
+      setStatus('error');return false;
     }
   }, []);
 
@@ -175,7 +177,7 @@ export function usePoseDetection(
       // Draw skeleton overlay
       drawSkeleton(canvas, video, smoothed, snap);
     } else {
-      setSnapshot(null); setAvgConfidence(0);
+      setLandmarks(null);setWorldLandmarks(null);setSnapshot(null); setAvgConfidence(0);
       emaFilterRef.current.reset();
       setStatus('no-person');
       // Clear canvas
@@ -189,21 +191,25 @@ export function usePoseDetection(
   }, [videoRef, canvasRef]);
 
   const startCamera = useCallback(async () => {
+    if(startingRef.current||runningRef.current)return;
+    startingRef.current=true;const generation=++generationRef.current;
     setError(null);
-    await loadModel();
-    if (status === 'error') return;
+    const loaded=await loadModel();
+    if(generation!==generationRef.current){poseLandmarkerRef.current?.close();poseLandmarkerRef.current=null;startingRef.current=false;return;}
+    if(!loaded){startingRef.current=false;return;}
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
         audio: false,
       });
+      if(generation!==generationRef.current){stream.getTracks().forEach(t=>t.stop());return;}
       streamRef.current = stream;
       const video = videoRef.current;
-      if (video) {
-        video.srcObject = stream;
-        await video.play();
-      }
+      if(!video){stream.getTracks().forEach(t=>t.stop());streamRef.current=null;return;}
+      video.srcObject=stream;await video.play();
+      if(generation!==generationRef.current){stream.getTracks().forEach(t=>t.stop());return;}
+      stream.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>{if(generation===generationRef.current){runningRef.current=false;setSnapshot(null);setError('Camera disconnected. Stop the recording and retry.');setStatus('error');}},{once:true}));
       emaFilterRef.current.reset();
       calibrationRef.current.reset(); lastWorldTimeRef.current=undefined;
       lastVideoTimeRef.current = -1;
@@ -212,13 +218,13 @@ export function usePoseDetection(
       setStatus('running');
       rafRef.current = requestAnimationFrame(detectLoop);
     } catch (err: any) {
-      setError(err.message ?? 'Camera access denied.');
-      setStatus('error');
-    }
-  }, [loadModel, detectLoop, status, videoRef]);
+      streamRef.current?.getTracks().forEach(t=>t.stop());streamRef.current=null;
+      if(generation===generationRef.current){setError(err.message ?? 'Camera access denied.');setStatus('error');}
+    }finally{startingRef.current=false;if(generation!==generationRef.current){poseLandmarkerRef.current?.close();poseLandmarkerRef.current=null;}}
+  }, [loadModel, detectLoop, videoRef]);
 
   const stopCamera = useCallback(() => {
-    runningRef.current = false;
+    generationRef.current++;runningRef.current = false;
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(t => t.stop());
@@ -229,9 +235,10 @@ export function usePoseDetection(
     emaFilterRef.current.reset();
     calibrationRef.current.reset(); lastWorldTimeRef.current=undefined;
     setStatus('idle');
-    setLandmarks(null);
+    setLandmarks(null);setWorldLandmarks(null);setAvgConfidence(0);setFps(0);
     setSnapshot(null);
-  }, [videoRef]);
+    const canvas=canvasRef.current;canvas?.getContext('2d')?.clearRect(0,0,canvas.width,canvas.height);
+  }, [videoRef,canvasRef]);
 
   const resetCalibration=useCallback(()=>{calibrationRef.current.reset();lastWorldTimeRef.current=undefined;setSnapshot(null);},[]);
   const setTaskProfile = useCallback((profile: TaskProfile) => {
@@ -241,9 +248,10 @@ export function usePoseDetection(
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      runningRef.current = false;
+      generationRef.current++;runningRef.current = false;
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       if (streamRef.current) streamRef.current.getTracks().forEach(t => t.stop());
+      if(!startingRef.current){poseLandmarkerRef.current?.close();poseLandmarkerRef.current=null;}
     };
   }, []);
 
@@ -293,8 +301,9 @@ const SEG_R_LOWER = [14, 16, 18, 20, 22];
 const SEG_L_LEG   = [23, 25, 27, 29, 31];
 const SEG_R_LEG   = [24, 26, 28, 30, 32];
 
-function buildLiveColors(lm: Landmarks): Record<number, string> {
-  const { angles } = extractAngles(lm);
+function buildLiveColors(snap:ErgoSnapshot|null): Record<number,string> {
+  if(!snap)return {};
+  const {angles}=snap;
   const neckColor   = angleToColor(Math.abs(angles.neckFlexion),        10, 20, 30);
   const trunkColor  = angleToColor(angles.trunkFlexion,                 10, 20, 60);
   const lUpperColor = angleToColor(angles.leftUpperArm,                 20, 45, 90);
@@ -338,16 +347,12 @@ function drawSkeleton(
   const rawW = video.videoWidth  || 640;
   const rawH = video.videoHeight || 480;
   // Rotation-aware letterbox: detect if browser has rotated the video
-  const displayAR = (video.clientWidth || cW) / (video.clientHeight || cH);
-  const rawAR = rawW / rawH;
-  const isRotated = Math.abs(displayAR - rawAR) > 0.3 && Math.abs(displayAR - (1 / rawAR)) < 0.3;
-  const effW = isRotated ? rawH : rawW;
-  const effH = isRotated ? rawW : rawH;
+  const effW=rawW,effH=rawH;
   // Canvas is transparent — video element is visible underneath (handles rotation correctly)
   const lb = letterboxRectLive(cW, cH, effW, effH);
   ctx.clearRect(0, 0, cW, cH);
 
-  const colorMap = buildLiveColors(lm);
+  const colorMap = buildLiveColors(_snap);
   const px = (lmx: number) => lb.x + lmx * lb.w;
   const py = (lmy: number) => lb.y + lmy * lb.h;
 
@@ -372,8 +377,8 @@ function drawSkeleton(
     const vaB = lb2.visibility ?? 0;
     if (vaA < CONF_FLOOR || vaB < CONF_FLOOR) continue;
     const isDashed = vaA < CONF_SOLID || vaB < CONF_SOLID;
-    const cA = colorMap[a] ?? C_SAFE;
-    const cB = colorMap[b] ?? C_SAFE;
+    const cA = colorMap[a] ?? '#94a3b8';
+    const cB = colorMap[b] ?? '#94a3b8';
     if (isDashed) {
       ctx.setLineDash([4, 4]);
       ctx.globalAlpha = 0.4;
@@ -417,7 +422,7 @@ function drawSkeleton(
       ctx.globalAlpha = 0.4;
       ctx.beginPath();
       ctx.arc(px(pt.x), py(pt.y), 3, 0, Math.PI * 2);
-      ctx.strokeStyle = colorMap[i] ?? C_SAFE;
+      ctx.strokeStyle = colorMap[i] ?? '#94a3b8';
       ctx.lineWidth = 1.5;
       ctx.setLineDash([2, 2]);
       ctx.stroke();
@@ -427,7 +432,7 @@ function drawSkeleton(
       ctx.globalAlpha = 1.0;
       ctx.beginPath();
       ctx.arc(px(pt.x), py(pt.y), 2.5, 0, Math.PI * 2);
-      ctx.fillStyle = colorMap[i] ?? C_SAFE;
+      ctx.fillStyle = colorMap[i] ?? '#94a3b8';
       ctx.fill();
     }
   }

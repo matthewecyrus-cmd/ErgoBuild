@@ -27,3 +27,17 @@ export async function saveSessions(records:SessionRecord[]):Promise<void>{
   tx.objectStore(STORE).put(records,KEY);
  });}finally{db.close();}
 }
+
+/** Merge only changes made by this window in one read/write transaction. */
+export function mergeSessionChanges(current:SessionRecord[],upserts:SessionRecord[],deletes:string[]):SessionRecord[]{
+ const removed=new Set(deletes),changed=new Map(upserts.map(r=>[r.id,r]));
+ return [...upserts.filter(r=>!removed.has(r.id)&&!current.some(c=>c.id===r.id)),...current.filter(r=>!removed.has(r.id)).map(r=>changed.get(r.id)??r)];
+}
+export async function applySessionChanges(upserts:SessionRecord[],deletes:string[]):Promise<void>{
+ const db=await open();
+ try{await new Promise<void>((resolve,reject)=>{
+  const tx=db.transaction(STORE,'readwrite'),store=tx.objectStore(STORE),r=store.get(KEY);
+  tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error??Error('Write aborted'));
+  r.onsuccess=()=>{const current=r.result;if(current!==undefined&&!Array.isArray(current)){tx.abort();return;}store.put(mergeSessionChanges(current??[],upserts,deletes),KEY);};
+ });}finally{db.close();}
+}

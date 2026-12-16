@@ -93,7 +93,7 @@ function resolveRequestPath(reqUrl) {
   if (p === '/' || p === '') p = '/index.html';
   // Block path traversal.
   const full = path.normalize(path.join(APP_ROOT, p));
-  if (!full.startsWith(APP_ROOT)) return path.join(APP_ROOT, 'index.html');
+  if (full!==APP_ROOT&&!full.startsWith(APP_ROOT+path.sep)) return path.join(APP_ROOT, 'index.html');
   return full;
 }
 
@@ -129,7 +129,7 @@ function lockDownNetwork(sess) {
   const BLOCK = ['http:', 'https:', 'ws:', 'wss:', 'ftp:'];
   sess.webRequest.onBeforeRequest((details, cb) => {
     const url = details.url || '';
-    if (isDev && url.startsWith('http://localhost')) { cb({ cancel: false }); return; } // vite dev server
+     // vite dev server
     if (BLOCK.some((s) => url.startsWith(s))) {
       console.warn('[egress-blocked]', url);
       cb({ cancel: true });
@@ -223,6 +223,6 @@ app.on('window-all-closed', () => {
 app.on('web-contents-created', (_e, contents) => {
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));
   contents.on('will-navigate', (e, url) => {
-    if (!url.startsWith(`${APP_SCHEME}://`)) e.preventDefault();
+    if (!url.startsWith(`${APP_SCHEME}://app/`)) e.preventDefault();
   });
 });

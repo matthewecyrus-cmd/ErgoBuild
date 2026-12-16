@@ -20,6 +20,7 @@ import { useSession, SessionContext } from '@/contexts/SessionContext';
 import { SegmentCalibration } from '@/lib/skeletal-calibration';
 import { computeSnapshot, riskLabel, summarizeSession, extractAngles, resetAngleState, normalizeMediaPipeWorld, validateAngles, MOTION_PROFILES, inferMotionProfile } from '@/lib/ergo-engine';
 import type { TaskProfile, ErgoSnapshot, SessionSource, SessionRecord, BodyAngles, MotionProfileKey } from '@/lib/ergo-engine';
+import {workspaceDefaults} from '@/lib/workspace-settings';
 import { saveVideo } from '@/lib/video-store';
 import { sampleCount, sampleTime, seekDecodedFrame } from '@/lib/video-sampling';
 import {matchHands,validManual,type ManualAngles,type HandMeasurement,type Side} from '@/lib/joint-evidence';
@@ -166,11 +167,7 @@ function drawSkeleton(
   const rawW = video?.videoWidth  || W;
   const rawH = video?.videoHeight || H;
   // Rotation detection: if the browser auto-rotated the video, swap effective dims
-  const displayAR = W / H;
-  const rawAR = rawW / rawH;
-  const isRotated = Math.abs(displayAR - rawAR) > 0.3 && Math.abs(displayAR - (1 / rawAR)) < 0.3;
-  const effW = isRotated ? rawH : rawW;
-  const effH = isRotated ? rawW : rawH;
+  const effW=rawW,effH=rawH;
   const lb = letterboxRect(W, H, effW, effH);
 
   const px = (nx: number) => lb.x + nx * lb.w;
@@ -251,12 +248,13 @@ export default function VideoUpload() {
   const [riskColors, setRiskColors] = useState(true); // ON by default — risk colors are the primary value of the overlay
   const [framesAnalyzed, setFramesAnalyzed] = useState(0);
 
-  const [assessor, setAssessor] = useState('');
+  const [assessor, setAssessor] = useState(()=>workspaceDefaults().assessor);
   const [department, setDepartment] = useState('');
-  const [workLocation, setWorkLocation] = useState('');
+  const [workLocation, setWorkLocation] = useState(()=>workspaceDefaults().location);
   const [notes, setNotes] = useState('');
   const [baselineId, setBaselineId] = useState('');
   const [configOpen, setConfigOpen] = useState(true);
+  const [videoReady,setVideoReady]=useState(false);
   const [videoAspect, setVideoAspect] = useState<string>('16 / 9');
   const [motionProfileKey, setMotionProfileKey] = useState<MotionProfileKey>(() => inferMotionProfile(taskProfile.taskName));
   const motionProfileKeyRef = useRef<MotionProfileKey>(motionProfileKey);
@@ -272,6 +270,9 @@ export default function VideoUpload() {
   const [handStatus,setHandStatus] = useState<'pending'|'ready'|'unavailable'>('pending');
   const [manualStatic,setManualStatic] = useState(false);
   const runIdRef = useRef(0);
+  const mountedRef=useRef(true);
+  const loadingRef=useRef(false);
+  const frozenMotionRef=useRef<MotionProfileKey>(motionProfileKey);
   const taskProfileRef = useRef<TaskProfile>(taskProfile);
   const analysisTaskRef = useRef<TaskProfile>(taskProfile);
 
@@ -320,17 +321,16 @@ export default function VideoUpload() {
     ro.observe(canvas);
     sizeCanvasToVideoRect();
     return () => ro.disconnect();
-  }, [sizeCanvasToVideoRect]);
+  }, [sizeCanvasToVideoRect,videoUrl]);
 
   const handleFile = useCallback((file: File) => {
     if (analysisState === 'analyzing' || analysisState === 'loading-model') return;
-    if (!file.type.startsWith('video/')) {
+    if (!file.type.startsWith('video/') && !/\.(mp4|mov|webm|avi|m4v|mkv)$/i.test(file.name)) {
       toast.error('Please upload a video file (mp4, mov, webm, avi).');
       return;
     }
-    if (videoUrl) URL.revokeObjectURL(videoUrl);
     const url = URL.createObjectURL(file);
-    setVideoFile(file);
+    setVideoReady(false);setVideoFile(file);
     setVideoUrl(url);
     setAnalysisState('idle');
     setProgress(0);
@@ -338,7 +338,7 @@ export default function VideoUpload() {
     setResultId(null);
     setErrorMsg(null);
     setLiveScores(null);
-    const resetSupport={...taskProfileRef.current,seatedSupport:false,cameraRollDeg:0,staticManualAngles:undefined,worksheet:undefined,rsiInputs:undefined,rnle:undefined}; taskProfileRef.current=resetSupport; setTaskProfile(resetSupport); setManualStatic(false);
+    const resetSupport={...taskProfileRef.current,seatedSupport:false,cameraRollDeg:0,staticManualAngles:undefined,worksheet:undefined,rsiInputs:undefined,rnle:undefined}; taskProfileRef.current=resetSupport; setTaskProfile(resetSupport); setManualStatic(false);setBaselineId('');setNotes('');
     setProtocolAcknowledged(false); // require re-acknowledgement for each new video
   }, [videoUrl, setTaskProfile, analysisState]);
 
@@ -352,6 +352,7 @@ export default function VideoUpload() {
   const handleInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) handleFile(file);
+    e.target.value='';
   }, [handleFile]);
 
   const loadModel = useCallback(async () => {
@@ -398,7 +399,7 @@ export default function VideoUpload() {
     sessionCtx?.addSession(record);
   }, [sessionCtx]);
 
-  const finishAnalysis = useCallback(() => {
+  const finishAnalysis = useCallback(async () => {
     if (!isRunningRef.current) return;
     stopLoops();
     const snapshots = snapshotsRef.current;
@@ -432,7 +433,7 @@ export default function VideoUpload() {
         sampleRate:analysisTaskRef.current.videoSampleRate??3,
         exposureDurationSec:Math.min(video.duration,(lastSampleBucketRef.current+1)/(analysisTaskRef.current.videoSampleRate??3)),
         trackingDiagnostics: {...diagnosticRef.current},
-        motionProfileKey: motionProfileKeyRef.current,
+        motionProfileKey: frozenMotionRef.current,
       },
     );
     if (baselineId) (record as any).baselineSessionId = baselineId;
@@ -443,7 +444,10 @@ export default function VideoUpload() {
 
     const d = diagnosticRef.current;
     if (record.trackingQuality === 'poor') toast.warning('Incomplete analysis', { description: `Accepted ${snapshots.length}/${lastSampleBucketRef.current + 1} scheduled samples. No pose: ${Math.max(0,d.attempts - d.detected - d.inferenceErrors)}; low visibility: ${d.lowVisibility}; rejected: ${d.rejected}; processing errors: ${d.inferenceErrors}. ${d.lastInvalid || d.lastError}`, duration: 12000 });
+    // Commit the replay blob before exposing the saved assessment to deletion/navigation.
+    if(videoFile){try{await saveVideo(record.id,videoFile);}catch(err){console.warn("[ErgoKit] Could not save replay",err);toast.warning("Video not saved",{description:"Assessment scores remain available, but replay storage failed."});}}
     addSession(record);
+    if(!mountedRef.current)return;
     setResultId(record.id);
     setAnalysisState('done');
     setProgress(100);
@@ -474,19 +478,6 @@ export default function VideoUpload() {
       video.addEventListener('seeked', onSeeked);
       // Fallback: draw after 600ms regardless
       setTimeout(drawFinalFrame, 600);
-    }
-
-    // Persist video blob to IDB (doesn't block UI). If it fails, tell the user —
-    // the assessment is saved but its video replay won't be available, and they
-    // shouldn't discover that silently later.
-    if (videoFile) {
-      saveVideo(record.id, videoFile).catch(err => {
-        console.warn('[ErgoKit] Could not save video to IDB:', err);
-        toast.warning('Video not saved', {
-          description: 'The assessment and scores were saved, but the video for replay could not be stored (storage may be full).',
-          duration: 8000,
-        });
-      });
     }
 
     toast.success('Analysis complete!', {
@@ -530,7 +521,7 @@ export default function VideoUpload() {
             hands=matchHands(handResult,raw,worldRaw,video.videoWidth,video.videoHeight);
           } catch(error){console.warn('Hand inference failed for sample',i,error);}
         }
-        const snap = computeSnapshot(world, analysisTaskRef.current, MOTION_PROFILES[motionProfileKeyRef.current], true,{hands,image:raw,skeletal,manual:analysisTaskRef.current.staticManualAngles});
+        const snap = computeSnapshot(world, analysisTaskRef.current, MOTION_PROFILES[frozenMotionRef.current], true,{hands,image:raw,skeletal,manual:analysisTaskRef.current.staticManualAngles});
         const sized = sizeCanvasToVideoRect();
         if (sized) {
           ctx.setTransform(sized.dpr, 0, 0, sized.dpr, 0, 0);
@@ -575,7 +566,8 @@ export default function VideoUpload() {
   }, [sizeCanvasToVideoRect]);
 
   const analyzeVideo = useCallback(async () => {
-    if (!videoFile || !videoUrl) return;
+    if (!videoFile || !videoUrl || !videoReady || loadingRef.current || isRunningRef.current) return;
+    loadingRef.current=true;const runId=++runIdRef.current;frozenMotionRef.current=motionProfileKeyRef.current;
     analysisTaskRef.current={...taskProfileRef.current,staticManualAngles:manualStatic?{...taskProfileRef.current.staticManualAngles}:undefined,worksheet:taskProfileRef.current.worksheet?{...taskProfileRef.current.worksheet,staticPosture:manualStatic?taskProfileRef.current.worksheet.staticPosture:undefined}:undefined};
     setAnalysisState('loading-model');
     setErrorMsg(null);
@@ -604,14 +596,17 @@ export default function VideoUpload() {
     }
 
     try { await loadModel(); } catch {
+      loadingRef.current=false;if(!mountedRef.current||runId!==runIdRef.current)return;
       setErrorMsg('Failed to load the local full pose model. Check the browser console or use a complete offline build.');
       setAnalysisState('error');
       return;
     }
 
+    loadingRef.current=false;
+    if(!mountedRef.current||runId!==runIdRef.current){if(!mountedRef.current){poseLandmarkerRef.current?.close();handLandmarkerRef.current?.close();poseLandmarkerRef.current=null;handLandmarkerRef.current=null;}return;}
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    if (!video || !canvas) return;
+    if (!video || !canvas){setAnalysisState('error');setErrorMsg('Video unavailable. Select the source again.');return;}
 
     // Canvas sizing is handled by sizeCanvasToVideoRect() inside startOverlayLoop
     // on every frame — no need to pre-size here.
@@ -623,27 +618,29 @@ export default function VideoUpload() {
     setAnalysisState('analyzing');
 
     video.pause();
-    const runId = ++runIdRef.current;
     try {
       await analyzeFrames(video, canvas, runId);
-      if (isRunningRef.current && runIdRef.current === runId) finishAnalysis();
+      if (isRunningRef.current && runIdRef.current === runId) await finishAnalysis();
     } catch (error) {
       if (runIdRef.current !== runId) return;
       stopLoops();
       setErrorMsg(error instanceof Error ? error.message : String(error));
       setAnalysisState('error');
     }
-  }, [videoFile, videoUrl, loadModel, analyzeFrames, finishAnalysis, stopLoops, manualStatic]);
+  }, [videoFile, videoUrl, loadModel, analyzeFrames, finishAnalysis, stopLoops, manualStatic,videoReady]);
 
   const stopAnalysis = useCallback(() => {
+    if(loadingRef.current){stopLoops();setAnalysisState('idle');return;}
     finishAnalysis();
-  }, [finishAnalysis]);
+  }, [finishAnalysis,stopLoops]);
 
   // Cleanup on unmount
   useEffect(() => {
-    return () => { stopLoops(); };
+    mountedRef.current=true;
+    return () => { mountedRef.current=false;stopLoops();if(!loadingRef.current){poseLandmarkerRef.current?.close();handLandmarkerRef.current?.close();poseLandmarkerRef.current=null;handLandmarkerRef.current=null;} };
   }, [stopLoops]);
 
+  useEffect(()=>()=>{if(videoUrl)URL.revokeObjectURL(videoUrl);},[videoUrl]);
   const isAnalyzing = analysisState === 'analyzing' || analysisState === 'loading-model';
 
   const updateProfile = (patch: Partial<TaskProfile>) => {
@@ -696,7 +693,7 @@ export default function VideoUpload() {
                   <p className="text-xs text-muted-foreground">{(videoFile.size / 1024 / 1024).toFixed(1)} MB</p>
                 </div>
                 <Button variant="ghost" size="icon" className="shrink-0 h-7 w-7"
-                  onClick={() => { stopLoops(); setVideoFile(null); setVideoUrl(null); setAnalysisState('idle'); setLiveScores(null); }}
+                  onClick={() => { stopLoops(); setVideoFile(null); setVideoUrl(null);setVideoReady(false); setAnalysisState('idle'); setLiveScores(null); }}
                   disabled={isAnalyzing}>
                   <X className="w-4 h-4" />
                 </Button>
@@ -719,6 +716,8 @@ export default function VideoUpload() {
                   preload="auto"
                   playsInline
                   muted
+                  onLoadedData={()=>setVideoReady(true)}
+                  onError={()=>{stopLoops();setVideoReady(false);setAnalysisState('error');setErrorMsg('This video cannot be decoded by the browser. Use an MP4 (H.264) or WebM file.');}}
                   onLoadedMetadata={e => {
                     const v = e.currentTarget;
                     if (v.videoWidth && v.videoHeight) {
@@ -757,7 +756,7 @@ export default function VideoUpload() {
                       <Button size="sm"
                         className="h-7 px-3 bg-white/20 hover:bg-white/30 text-white border border-white/30 gap-1.5 text-xs shrink-0 font-semibold"
                         onClick={stopAnalysis}>
-                        <StopCircle className="w-3.5 h-3.5" /> Stop &amp; Finish
+                        <StopCircle className="w-3.5 h-3.5" /> {analysisState==='loading-model'?'Cancel loading':'Stop & finish'}
                       </Button>
                     </div>
 
@@ -848,7 +847,7 @@ export default function VideoUpload() {
           )}
           <Button
             className="w-full gap-2 bg-sky-600 hover:bg-sky-700 text-white h-12 text-base font-semibold shadow-md disabled:opacity-40"
-            disabled={!videoFile || isAnalyzing || (!!videoFile && !protocolAcknowledged && analysisState === 'idle')}
+            disabled={!videoFile || !videoReady || isAnalyzing || !protocolAcknowledged}
             onClick={analyzeVideo}
           >
             {isAnalyzing ? (
@@ -890,7 +889,7 @@ export default function VideoUpload() {
                 <div className="space-y-1.5">
                   <Label className="text-xs">Repetitions/min: <span className="font-semibold">{taskProfile.repRate}</span></Label>
                   <Slider value={[taskProfile.repRate]} onValueChange={([v]) => updateProfile({ repRate: v })}
-                    min={1} max={60} step={1} className="py-1" />
+                    min={0} max={60} step={1} className="py-1" />
                 </div>
                 <div className="space-y-1.5">
                   <label className="flex items-center gap-2 text-xs mb-3"><input type="checkbox" checked={taskProfile.seatedSupport === true} onChange={e => updateProfile({seatedSupport:e.target.checked})} disabled={isAnalyzing} /> Seated with feet supported (confirm for this task)</label>
@@ -949,7 +948,7 @@ export default function VideoUpload() {
             <CardHeader className="pb-2">
               <CardTitle className="text-sm">Assessment Details</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3 pt-0">
+            <CardContent className="space-y-3 pt-0"><fieldset disabled={isAnalyzing} className="space-y-3">
               <div className="space-y-1.5">
                 <Label className="text-xs">Assessor Name</Label>
                 <Input value={assessor} onChange={e => setAssessor(e.target.value)} placeholder="Optional" className="h-8 text-sm" />
@@ -964,7 +963,7 @@ export default function VideoUpload() {
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Reassessment of</Label>
-                <Select value={baselineId || 'none'} onValueChange={v => setBaselineId(v === 'none' ? '' : v)}>
+                <Select disabled={isAnalyzing} value={baselineId || 'none'} onValueChange={v => setBaselineId(v === 'none' ? '' : v)}>
                   <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="None (new assessment)" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">None (new assessment)</SelectItem>
@@ -977,7 +976,7 @@ export default function VideoUpload() {
               <div className="space-y-1.5">
                 <Label className="text-xs">Notes</Label>
                 <Input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional reviewer notes" className="h-8 text-sm" />
-              </div>
+              </div></fieldset>
             </CardContent>
           </Card>
 

@@ -1,70 +1,19 @@
-/**
- * video-store.ts — ErgoKit
- * ========================
- * IndexedDB-backed store for video blobs.
- * localStorage cannot hold large binary data; IDB handles it natively.
- *
- * API:
- *   saveVideo(sessionId, blob)   → stores blob keyed by sessionId
- *   loadVideo(sessionId)         → returns a fresh Object URL (caller must revoke)
- *   deleteVideo(sessionId)       → removes the blob
- *   clearAllVideos()             → wipes the entire store
- */
-
-const DB_NAME = 'ergokit_videos';
-const STORE   = 'videos';
-const DB_VER  = 1;
-
-function openDB(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VER);
-    req.onupgradeneeded = () => {
-      req.result.createObjectStore(STORE);
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror   = () => reject(req.error);
-  });
+/** Local video storage. Close each connection after committed operations. */
+const DB_NAME='ergokit_videos',STORE='videos';
+function openDB():Promise<IDBDatabase>{
+ return new Promise((resolve,reject)=>{
+  const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE);};
+  r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('Video storage blocked by another window'));
+ });
 }
-
-export async function saveVideo(sessionId: string, blob: Blob): Promise<void> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put(blob, sessionId);
-    tx.oncomplete = () => resolve();
-    tx.onerror    = () => reject(tx.error);
-  });
+async function transact<T>(mode:IDBTransactionMode,operation:(store:IDBObjectStore)=>IDBRequest<T>):Promise<T>{
+ const db=await openDB();
+ try{return await new Promise<T>((resolve,reject)=>{
+  const tx=db.transaction(STORE,mode),r=operation(tx.objectStore(STORE));
+  tx.oncomplete=()=>resolve(r.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error??Error('Video transaction aborted'));
+ });}finally{db.close();}
 }
-
-export async function loadVideo(sessionId: string): Promise<string | null> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx  = db.transaction(STORE, 'readonly');
-    const req = tx.objectStore(STORE).get(sessionId);
-    req.onsuccess = () => {
-      const blob = req.result as Blob | undefined;
-      resolve(blob ? URL.createObjectURL(blob) : null);
-    };
-    req.onerror = () => reject(req.error);
-  });
-}
-
-export async function deleteVideo(sessionId: string): Promise<void> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).delete(sessionId);
-    tx.oncomplete = () => resolve();
-    tx.onerror    = () => reject(tx.error);
-  });
-}
-
-export async function clearAllVideos(): Promise<void> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).clear();
-    tx.oncomplete = () => resolve();
-    tx.onerror    = () => reject(tx.error);
-  });
-}
+export async function saveVideo(sessionId:string,blob:Blob){await transact('readwrite',s=>s.put(blob,sessionId));}
+export async function loadVideo(sessionId:string):Promise<string|null>{const blob=await transact('readonly',s=>s.get(sessionId));return blob instanceof Blob?URL.createObjectURL(blob):null;}
+export async function deleteVideo(sessionId:string){await transact('readwrite',s=>s.delete(sessionId));}
+export async function clearAllVideos(){await transact('readwrite',s=>s.clear());}

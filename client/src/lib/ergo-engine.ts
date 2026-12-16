@@ -1087,7 +1087,7 @@ export function buildBodyRegions(snapshots: ErgoSnapshot[], task?: TaskProfile):
   ];
   // Heuristic posture indicators: omit context-inappropriate bars, not actual angles.
   const needsReview=(key:string)=>snapshots.some(s=>s.jointEvidence?.[key]?.review);
-  return regions.filter(r => !(r.region==='L. Wrist' && needsReview('leftWrist')) && !(r.region==='R. Wrist' && needsReview('rightWrist')) && !(r.region==='Neck' && needsReview('neckFlexion')) && !(r.region==='L. Shoulder' && (needsReview('leftUpperArm')||needsReview('leftShoulderAbduction'))) && !(r.region==='R. Shoulder' && (needsReview('rightUpperArm')||needsReview('rightShoulderAbduction'))) && !(r.region==='Knees' && (needsReview('leftKnee')||needsReview('rightKnee'))) && !(r.region==='Hips' && needsReview('hipFlexion')) && !(r.region.endsWith('Back') && (needsReview('trunkFlexion')||needsReview('trunkLateral')||needsReview('trunkRotation'))) && !(task?.seatedSupport && (r.region === 'Knees' || r.region === 'Hips')) && !(task && task.loadWeight === 0 && task.repRate <= 1 && r.region.endsWith('Elbow'))).sort((a,b) => b.score-a.score);
+  return regions.filter(r => !(r.region==='L. Elbow' && needsReview('leftLowerArm')) && !(r.region==='R. Elbow' && needsReview('rightLowerArm')) && !(r.region==='L. Wrist' && needsReview('leftWrist')) && !(r.region==='R. Wrist' && needsReview('rightWrist')) && !(r.region==='Neck' && needsReview('neckFlexion')) && !(r.region==='L. Shoulder' && (needsReview('leftUpperArm')||needsReview('leftShoulderAbduction'))) && !(r.region==='R. Shoulder' && (needsReview('rightUpperArm')||needsReview('rightShoulderAbduction'))) && !(r.region==='Knees' && (needsReview('leftKnee')||needsReview('rightKnee'))) && !(r.region==='Hips' && needsReview('hipFlexion')) && !(r.region.endsWith('Back') && (needsReview('trunkFlexion')||needsReview('trunkLateral')||needsReview('trunkRotation'))) && !(task?.seatedSupport && (r.region === 'Knees' || r.region === 'Hips')) && !(task && task.loadWeight === 0 && task.repRate <= 1 && r.region.endsWith('Elbow'))).sort((a,b) => b.score-a.score);
 }
 
 // ─── AI RECOMMENDATIONS GENERATOR ────────────────────────────────────────────
@@ -1206,7 +1206,7 @@ export function summarizeSession(
     if (s.reba.score > peakRebaScore) { peakRebaScore = s.reba.score; peakRebaFrame = i; }
   });
   const timeInHighRiskPct = snapshots.length
-    ? Math.round(snapshots.filter(s => s.reba.score >= 8).length / snapshots.length * 100)
+    ? Math.round(snapshots.filter(s => s.rula.score >=5 || s.reba.score >= 8).length / snapshots.length * 100)
     : 0;
 
   // Tracking quality: count low-confidence accepted samples and missing samples.
@@ -1261,7 +1261,7 @@ export function summarizeSession(
   const calibrated=snapshots.filter(s=>s.skeletalQuality);
   const skeletalSummary:SessionRecord['skeletalSummary']=calibrated.length?{samples:calibrated.length,ready:calibrated.filter(s=>s.skeletalQuality?.phase==='ready').length,flagged:calibrated.filter(s=>s.skeletalQuality!.flagged.length>0).length,severe:calibrated.filter(s=>s.skeletalQuality!.severe.length>0).length,references:calibrated[calibrated.length-1].skeletalQuality?.references??{},byEdge:calibrated.reduce<Partial<Record<Edge,number>>>((acc,s)=>{for(const k of s.skeletalQuality!.flagged)acc[k]=(acc[k]??0)+1;return acc;},{})}:undefined;
   return {
-    id: `ERG-${Date.now().toString(36).toUpperCase()}`,
+    id: `ERG-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2,8).toUpperCase()}`,
     taskName: task.taskName,
     date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
     duration: durationSec,
@@ -1269,7 +1269,7 @@ export function summarizeSession(
     avgRula: Math.round(avg(s => s.rula.score) * 10) / 10,
     avgReba: Math.round(avg(s => s.reba.score) * 10) / 10,
     avgNiosh: calcNIOSH(task,1).score,
-    avgRsi: Math.round(avg(s => s.rsi.score) * 10) / 10,
+    avgRsi: snapshots[0]?.rsi.score??0,
     peakRula: peakRulaScore,
     peakReba: peakRebaScore,
     peakRulaFrame,

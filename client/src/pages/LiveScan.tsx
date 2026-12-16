@@ -30,6 +30,9 @@ export default function LiveScan() {
   const [poseState, poseControls] = usePoseDetection(videoRef, canvasRef);
   const { isRecording, sessionDuration, startRecording, stopRecording, pushSnapshot, taskProfile, setTaskProfile } = useSession();
 
+  // Navigation or a disconnected camera must not leave a hidden recording running.
+  useEffect(()=>()=>{stopRecording();},[stopRecording]);
+  useEffect(()=>{if(poseState.status==='error'&&isRecording)stopRecording();},[poseState.status,isRecording,stopRecording]);
   // Push snapshots into session
   useEffect(() => {
     if (poseState.snapshot && poseState.status === 'running' && isRecording) {
@@ -216,6 +219,7 @@ export default function LiveScan() {
           {isActive && (
             <button
               onClick={handleStopCamera}
+              aria-label="Disable camera"
               className="absolute bottom-3 right-3 p-2 rounded-full bg-[oklch(0.20_0.04_240)]/80 hover:bg-[oklch(0.28_0.07_240)] transition-colors text-slate-400 hover:text-white"
             >
               <CameraOff className="w-4 h-4" />
@@ -244,7 +248,7 @@ export default function LiveScan() {
               }`}>
                 <div className="flex items-center justify-between">
                   <p className="text-xs text-slate-400 font-medium uppercase tracking-widest" style={{ fontFamily: "'DM Sans', sans-serif" }}>
-                    Overall Risk
+                    Candidate risk
                   </p>
                   <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${riskBgClass(snap.overallRisk)}`}>
                     {riskLabel(snap.overallRisk)}
@@ -269,7 +273,7 @@ export default function LiveScan() {
                 <ScoreCard label="RULA" result={snap.rula} max={7} description="Upper limb" />
                 <ScoreCard label="REBA" result={snap.reba} max={15} description="Whole body" />
                 <ScoreCard label="NIOSH LI" result={snap.niosh} max={3} description="Lifting index" isLI />
-                <ScoreCard label="RSI" result={snap.rsi} max={100} description="Strain index" />
+                <ScoreCard label="RSI" result={snap.rsi} max={10} description="Strain index (threshold 10)" isLI />
               </div>
 
               {/* Live angles */}
@@ -330,7 +334,7 @@ function ScoreCard({ label, result, max, description, isLI }: {
   description: string;
   isLI?: boolean;
 }) {
-  const pct = isLI ? Math.min(1, result.score / max) : result.score / max;
+  const pct = result.notApplicable?0:Math.min(1,result.score/max);
   const displayScore = result.notApplicable ? "N/A" : isLI ? result.score.toFixed(2) : result.score;
 
   return (
@@ -341,7 +345,7 @@ function ScoreCard({ label, result, max, description, isLI }: {
           <span className="text-xs text-slate-400 ml-1.5">{description}</span>
         </div>
         <span className={`text-xs font-medium px-1.5 py-0.5 rounded border ${riskBgClass(result.riskLevel)}`}>
-          {riskLabel(result.riskLevel)}
+          {result.notApplicable?'Not applicable':riskLabel(result.riskLevel)}
         </span>
       </div>
       <div className="flex items-center gap-2">
@@ -354,7 +358,7 @@ function ScoreCard({ label, result, max, description, isLI }: {
             style={{ width: `${pct * 100}%`, backgroundColor: riskColor(result.riskLevel) }}
           />
         </div>
-        <span className="text-xs text-slate-500">/{max}</span>
+        <span className="text-xs text-slate-500">{isLI?'':('/'+max)}</span>
       </div>
       <p className="text-xs text-slate-500 mt-1 leading-snug">{result.interpretation}</p>
     </div>

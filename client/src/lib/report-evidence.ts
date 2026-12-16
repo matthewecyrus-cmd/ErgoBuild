@@ -31,7 +31,7 @@ export function geometryCapture(s:SessionRecord){
  const frames=indices.flatMap(i=>{
   const f=s.snapshots[i];
   if(!f?.geometryLandmarks||f.geometryLandmarks.length!==33)return [];
-  return [{id:'sample-'+(f.sampleIndex??i),group:'field',landmarks:f.geometryLandmarks.map(p=>({x:p.x,y:p.y,z:p.z,visibility:p.visibility??0})),expected:{},estimated:f.segmentAngles??{},sampleTimeMs:f.timestamp,skeletalQuality:f.skeletalQuality}];
+  return [{id:'sample-'+(f.sampleIndex??i),group:'field',landmarks:f.geometryLandmarks.map(p=>({x:p.x,y:p.y,z:p.z,visibility:p.visibility??0})),expected:{},estimated:f.segmentAngles??{},sampleTimeMs:s.source==='camera'?f.timestamp-s.snapshots[0].timestamp:f.timestamp,skeletalQuality:f.skeletalQuality}];
  });
  return {schema:'ergokit-segment-reference-v1',provenance:'cv-vs-independent-reference',frames,
  instruction:'Draft capture only. Add independently measured expected angles before running the benchmark. Never copy the estimated values into expected.'};

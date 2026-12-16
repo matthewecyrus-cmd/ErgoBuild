@@ -27,7 +27,7 @@ export default function TaskSetup() {
   }
 
   function handleStart() {
-    setTaskProfile(form);
+    setTaskProfile({...form,staticManualAngles:undefined,worksheet:form.worksheet?{...form.worksheet,staticPosture:undefined}:undefined});
     toast.success('Task profile saved', { description: `Starting scan for: ${form.taskName}` });
     navigate('/scan');
   }
@@ -39,7 +39,7 @@ export default function TaskSetup() {
           Task Setup
         </h1>
         <p className="text-sm text-muted-foreground mt-0.5">
-          Configure the task parameters used by the Hybrid Inference Engine for NIOSH and RSI calculations.
+          Configure independently observed worksheet and lifting inputs before a live scan.
         </p>
       </div>
 

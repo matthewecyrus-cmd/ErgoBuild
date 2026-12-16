@@ -4,9 +4,9 @@
  */
 import { createContext, useContext, useState, useRef, useCallback, useEffect } from 'react';
 import { toast } from 'sonner';
-import type { ErgoSnapshot, SessionRecord, TaskProfile } from '@/lib/ergo-engine';
+import type { ErgoSnapshot, SessionRecord, TaskProfile, ActionStatus } from '@/lib/ergo-engine';
 import { summarizeSession, DEFAULT_TASK_PROFILE } from '@/lib/ergo-engine';
-import {loadSessions,saveSessions} from '@/lib/session-store';
+import {loadSessions,applySessionChanges} from '@/lib/session-store';
 import { deleteVideo } from '@/lib/video-store';
 
 const STORAGE_KEY = 'ergokit_sessions_v2';
@@ -25,6 +25,7 @@ interface SessionContextValue {
   // Saved sessions
   sessions: SessionRecord[];
   addSession: (record: SessionRecord) => void;
+  updateActionStatus: (sessionId:string, actionId:string, status:ActionStatus) => void;
   deleteSession: (id: string) => void;
   clearAllSessions: () => void;
 }
@@ -60,7 +61,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const recordingRef = useRef(false);
   const snapshotsRef = useRef<ErgoSnapshot[]>([]);
   const lastPoseTime = useRef(-Infinity);
-  const persistedIdsRef = useRef(new Set(sessions.map(s => s.id)));
+  const persistedRecordsRef=useRef<SessionRecord[]>([]);
   const pendingDeleteRef = useRef(new Set<string>());
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // Throttle snapshot storage to every 2 seconds
@@ -74,7 +75,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if(!active)return;
       if(records!==undefined){
         if(!Array.isArray(records))throw Error('Invalid assessment database');
-        persistedIdsRef.current=new Set(records.map(s=>s.id));setSessions(records);
+        persistedRecordsRef.current=records;setSessions(records);
       }
     }).catch(error=>{
       if(!active)return;
@@ -90,12 +91,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     writeQueue.current=writeQueue.current.catch(()=>{}).then(async()=>{
       try{
         if(storageMode.current==='idb'){
-          await saveSessions(sessions);
+          const old=persistedRecordsRef.current;
+          const oldMap=new Map(old.map(r=>[r.id,r]));
+          const nextIds=new Set(sessions.map(r=>r.id));
+          await applySessionChanges(sessions.filter(r=>oldMap.get(r.id)!==r),old.filter(r=>!nextIds.has(r.id)).map(r=>r.id));
           try{localStorage.removeItem(STORAGE_KEY);}catch{}
         }else localStorage.setItem(STORAGE_KEY,JSON.stringify(sessions));
         const nextIds=new Set(sessions.map(s=>s.id));
-        for(const id of Array.from(persistedIdsRef.current))if(!nextIds.has(id))pendingDeleteRef.current.add(id);
-        persistedIdsRef.current=nextIds;
+        for(const r of persistedRecordsRef.current)if(!nextIds.has(r.id))pendingDeleteRef.current.add(r.id);
+        persistedRecordsRef.current=sessions;
         const onDeleteError=(error:unknown)=>{console.error('[ErgoKit] Video deletion failed',error);toast.error('Video deletion failed',{description:'Retry deletion or clear stored assessments.'});};
         // Delete only videos whose metadata was successfully committed as removed.
         for(const id of Array.from(pendingDeleteRef.current)){
@@ -142,7 +146,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const record = summarizeSession(snaps, recordedTaskRef.current, Math.floor(elapsed / 1000), 'camera', {
       attemptedSamples: Math.max(snaps.length, Math.ceil(elapsed / 2000)),
     });
-    setSessions(prev => [record, ...prev].slice(0, 100));
+    setSessions(prev => [record, ...prev.filter(s=>s.id!==record.id)]);
     return record;
   }, []);
 
@@ -162,9 +166,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => () => { if (timerRef.current) clearInterval(timerRef.current); }, []);
 
   const addSession = useCallback((record: SessionRecord) => {
-    setSessions(prev => [record, ...prev].slice(0, 100));
+    setSessions(prev => [record, ...prev.filter(s=>s.id!==record.id)]);
   }, []);
 
+  const updateActionStatus=useCallback((sessionId:string,actionId:string,status:ActionStatus)=>setSessions(prev=>prev.map(s=>s.id===sessionId?{...s,actions:(s.actions??[]).map(a=>a.id===actionId?{...a,status}:a)}:s)),[]);
   const deleteSession = useCallback((id: string) => {
     setSessions(prev => prev.filter(s => s.id !== id));
     pendingDeleteRef.current.add(id);
@@ -179,7 +184,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     <SessionContext.Provider value={{
       isRecording, sessionDuration, currentSnapshots, taskProfile,
       setTaskProfile, startRecording, stopRecording, pushSnapshot,
-      sessions, addSession, deleteSession, clearAllSessions,
+      sessions, addSession, updateActionStatus, deleteSession, clearAllSessions,
     }}>
       {children}
     </SessionContext.Provider>

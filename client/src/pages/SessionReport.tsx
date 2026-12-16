@@ -492,12 +492,14 @@ function VideoReplay({ session }: { session: SessionRecord }) {
   const snapshots = session.snapshots;
 
   // Sort snapshots by timestamp once
-  const sortedSnaps = snapshots.slice().sort((a, b) => a.timestamp - b.timestamp);
+  const sortedSnaps = useMemo(()=>snapshots.slice().sort((a,b)=>a.timestamp-b.timestamp),[snapshots]);
 
   // Interpolate landmarks AND angles between two adjacent snapshots
   const interpolatedLandmarks = useCallback((t: number): { lm: any[]; angles: BodyAngles | null } | null => {
     if (!sortedSnaps.length) return null;
     const tMs = t * 1000;
+    const tolerance=1000/(session.exposure?.rateHz??3);
+    if(tMs<sortedSnaps[0].timestamp-tolerance||tMs>sortedSnaps[sortedSnaps.length-1].timestamp+tolerance)return null;
     // Find bracketing pair
     let lo = 0;
     for (let i = 0; i < sortedSnaps.length - 1; i++) {
@@ -510,6 +512,7 @@ function VideoReplay({ session }: { session: SessionRecord }) {
       return { lm: snapA.landmarks ?? [], angles: snapA.angles ?? null };
     }
     const dt = snapB.timestamp - snapA.timestamp;
+    if(dt>tolerance*1.5&&tMs>snapA.timestamp+tolerance/2&&tMs<snapB.timestamp-tolerance/2)return null;
     const alpha = dt > 0 ? Math.min(1, Math.max(0, (tMs - snapA.timestamp) / dt)) : 0;
     if (alpha <= 0 || !snapB.landmarks?.length) {
       return { lm: snapA.landmarks, angles: snapA.angles ?? null };
@@ -555,7 +558,7 @@ function VideoReplay({ session }: { session: SessionRecord }) {
       angles = aA;
     }
     return { lm, angles };
-  }, [sortedSnaps]);
+  }, [sortedSnaps,session.exposure?.rateHz]);
 
   // Size canvas buffer once on mount (not every frame)
   const sizeCanvas = useCallback(() => {
@@ -709,7 +712,7 @@ function VideoReplay({ session }: { session: SessionRecord }) {
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-sm flex items-center gap-2"><Eye className="w-4 h-4 text-sky-500" />Video Replay with Skeleton Overlay</CardTitle>
-        <p className="text-xs text-muted-foreground">The colored skeleton shows the AI's joint tracking. Green = safe, amber = caution, red = high risk.</p>
+        <p className="text-xs text-muted-foreground">The colored skeleton shows the AI's joint tracking. Colors indicate candidate posture bands, not validated safety. Missing intervals have no interpolated evidence.</p>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex justify-center w-full">
@@ -830,7 +833,7 @@ function ActionRow({ action, onStatusChange }: { action: CorrectiveAction; onSta
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium">Update status:</span>
             <Select value={action.status} onValueChange={v => onStatusChange(action.id, v as ActionStatus)}>
-              <SelectTrigger className="h-7 text-xs w-36"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Action status" className="h-7 text-xs w-36"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="open">Open</SelectItem>
                 <SelectItem value="in-progress">In Progress</SelectItem>
@@ -959,14 +962,14 @@ function AngleSection({ session, motionProfile }: { session: SessionRecord; moti
 export default function SessionReport() {
   const { id } = useParams<{ id: string }>();
   const [, navigate] = useLocation();
-  const { sessions } = useSession();
+  const { sessions,updateActionStatus } = useSession();
   const session = sessions.find(s => s.id === id);
-  const [actions, setActions] = useState<CorrectiveAction[]>(session?.actions ?? []);
+  const actions=session?.actions??[];
 
   const handleStatusChange = useCallback((actionId: string, status: ActionStatus) => {
-    setActions(prev => prev.map(a => a.id === actionId ? { ...a, status } : a));
+    if(id)updateActionStatus(id,actionId,status);
     toast.success('Action status updated');
-  }, []);
+  }, [id,updateActionStatus]);
 
   const [exporting, setExporting] = useState(false);
   const handleExportPdf = useCallback(async () => {
@@ -1004,7 +1007,7 @@ export default function SessionReport() {
     : 0;
   const useTimestamps = tSpread > 1;
   const chartData = filteredSnaps.map((s, i) => {
-    const t = useTimestamps ? Math.round(s.timestamp / 1000) : i;
+    const t = Number(((s.timestamp-(session.source==='camera'?session.snapshots[0].timestamp:0))/1000).toFixed(2));
     // Use raw angles for continuous variation; fall back to score if angles missing
     const neck   = s.angles ? Math.round(Math.abs(s.angles.neckFlexion) * 10) / 10 : s.rula.score;
     const trunk  = s.angles ? Math.round(Math.abs(s.angles.trunkFlexion) * 10) / 10 : s.reba.score;
@@ -1209,7 +1212,7 @@ export default function SessionReport() {
       {session.skeletalSummary&&<Card><CardHeader><CardTitle className="text-sm">Subject segment-length consistency</CardTitle><p className="text-xs text-muted-foreground">{skeletalSummaryText(session)}</p></CardHeader><CardContent><div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">{Object.entries(session.skeletalSummary.references).map(([name,r])=><div key={name} className="border rounded p-2"><strong>{name}</strong><p>{(r.meters*100).toFixed(1)} cm · {r.samples} observations</p><p>{Math.round(r.relativeMad*100)}% relative MAD</p></div>)}</div><p className="text-xs mt-3 text-muted-foreground">Experimental reference from model estimates, not measured body dimensions. Length projection and two-link inverse-kinematics fitting are diagnostic only; no scoring angles have been replaced.</p></CardContent></Card>}
       {session.scoreReview && <Card><CardHeader><CardTitle className="text-sm">Measurement evidence and scoring inputs</CardTitle><p className="text-xs text-muted-foreground">{reviewSummary(session)}</p></CardHeader><CardContent className="space-y-4">{peakEvidence(session).map(item=><div key={item.method} className="border rounded p-3 text-xs"><h4 className="font-semibold">{item.method} candidate peak {item.score} · {item.side} side · sample {item.index+1}{item.range?` · conditional range ${item.range.join('–')}`:''}</h4><div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">{Object.entries(item.components).map(([name,value])=><div key={name}><span className="text-muted-foreground">{name}: </span><strong>{value}</strong></div>)}</div><div className="mt-3 space-y-1">{Object.entries(item.evidence).map(([name,q])=><div key={name}>{name}: <strong>{q.source}</strong>{q.visibility!==undefined?` (${Math.round(q.visibility*100)}% min visibility)`:''} · {q.review?'review required':'estimate available'} — {q.reason}</div>)}</div></div>)}</CardContent></Card>}
       {/* Video Replay */}
-      <VideoReplay session={session} />
+      <VideoReplay key={session.id} session={session} />
 
       {/* Body-region posture indicators */}
       {regionData.length > 0 && (
