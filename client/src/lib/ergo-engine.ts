@@ -29,7 +29,6 @@ import {calculateLift,type LiftDraft} from './rnle';
 import {revisedStrainIndex,type RevisedStrainInputs,type ObservedPosture} from './worksheet-scoring';
 import {skeletalReviewReason,projectStableLimbs,fitObservedLimbs,type SkeletalQuality,type Edge,type CalibrationProfile} from './skeletal-calibration';
 import {measureSegments,type SegmentAngles,type Estimate} from './segment-kinematics';
-import {calibrateSegments} from './landmark-calibration';
 import {poseEvidence,validManual,type FrameEvidence,type JointEvidence,type ManualAngles} from './joint-evidence';
 
 // ─── MediaPipe landmark indices (BlazePose 33-point model) ───────────────────
@@ -789,7 +788,8 @@ export function computeSnapshot(
   const { angles: rawAngles, avgConfidence } = extractAngles(smoothedLandmarks, isWorld);
   const quality=evidence ? poseEvidence(evidence.image ?? smoothedLandmarks,isWorld) : undefined;
   const rawSegments=evidence&&isWorld?measureSegments(smoothedLandmarks):undefined;
-  const segments=rawSegments?calibrateSegments(rawSegments):undefined;
+  // COMFI regressions are experimental; do not score with in-sample fitted angles.
+  const segments=rawSegments;
   if(evidence && quality && rawAngles._p2s){
     const p=rawAngles._p2s;
     const mark=(key:string,estimate:Estimate|undefined)=>{
