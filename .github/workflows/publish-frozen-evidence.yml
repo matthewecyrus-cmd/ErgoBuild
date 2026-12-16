@@ -1,0 +1,89 @@
+name: Publish locked primary and secondary continuous-video evidence
+on:
+  push:
+    branches: ['validation/rtmw3d-accuracy']
+    paths: ['.github/workflows/publish-frozen-evidence.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: frozen-comfi-evidence-49921482917
+  cancel-in-progress: false
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for the three already-running recovered fresh artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS+5700))
+          while (( SECONDS < deadline )); do
+            names=$(gh api repos/"$GH_REPO"/actions/runs/49921482917/artifacts --jq '[.artifacts[] | select(.expired == false) | .name]')
+            if jq -e 'index("fresh-temporal-0") != null and index("fresh-temporal-2") != null and index("fresh-temporal-3") != null' <<< "$names" >/dev/null; then
+              echo "All three recovered ranks are ready; no additional video inference needed."
+              exit 0
+            fi
+            jobs=$(gh api repos/"$GH_REPO"/actions/runs/49921482917/jobs)
+            if jq -e '[.jobs[] | select(.name | startswith("fresh (")) | select(.status == "completed" and .conclusion != "success")] | length > 0' <<< "$jobs" >/dev/null; then
+              echo "::error::A required fresh rank failed; do not substitute or silently omit it."
+              exit 1
+            fi
+            sleep 60
+          done
+          echo "::error::Fresh cohort not complete before deadline; retry this evidence-only job when all ranks are available."
+          exit 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 scikit-learn==1.5.2
+      - uses: actions/download-artifact@v4
+        with:
+          name: frozen-sequence-model
+          run-id: 49915797569
+          github-token: ${{ github.token }}
+          path: frozen-sequence
+      - uses: actions/download-artifact@v4
+        with:
+          name: expanded-eight-subject-model
+          run-id: 49922666939
+          github-token: ${{ github.token }}
+          path: expanded-sequence
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fresh-temporal-*
+          run-id: 49921482917
+          github-token: ${{ github.token }}
+          path: fresh-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          name: fresh-temporal-1
+          run-id: 49915797569
+          github-token: ${{ github.token }}
+          path: fresh-artifacts/fresh-temporal-1
+      - name: Reproduce locked primary aggregate
+        run: python -u scripts/frozen-sequence-validation.py aggregate
+      - name: Evaluate the prespecified locked eight-participant model
+        run: python -u scripts/expanded-sequence-validation.py evaluate
+        env:
+          OMP_NUM_THREADS: '2'
+      - name: Verify identical sample opportunities and publish paired evidence
+        run: |
+          python -u scripts/publish-frozen-evidence.py
+          cat verified-accuracy-evidence.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-continuous-video-evidence
+          path: |
+            verified-accuracy-evidence.md
+            verified-accuracy-evidence.json
+            fresh-validation-report.json
+            expanded-sequence-validation.json
+          if-no-files-found: error
+          retention-days: 90
