@@ -42,7 +42,11 @@ with get('mocap.zip') as mocap,get('videos1.zip') as video:
  vn=set(video.namelist());mn=set(mocap.namelist())
  subjects=sorted({p.split('/')[1] for p in vn if p.endswith('.mp4') and len(p.split('/'))==4})
  eligible=[s for s in subjects if all(f'mocap/aligned/{s}/{t}/joint_center_positions.csv' in mn and all(f'videos1/{s}/{t}/camera_{c}.mp4' in vn for c in CAMERAS) for t in TASKS)]
- selected=eligible[:2]
+ split=os.environ.get('COMFI_SPLIT','holdout')
+ if split not in ('development','holdout'):raise RuntimeError('Unknown split')
+ selected=eligible[:2] if split=='development' else eligible[2:4]
+ if split=='holdout' and set(selected)&{'1012','1118'}:raise RuntimeError('Development subject leaked into holdout')
+ print('SPLIT',split,'subjects',selected,flush=True)
  if len(selected)!=2:raise RuntimeError(f'Insufficient eligible subjects: {eligible}')
  for subject in selected:
   for task in TASKS:
@@ -66,5 +70,5 @@ with get('mocap.zip') as mocap,get('videos1.zip') as video:
      frames.append(dict(id=f'{stem}-{i}',subject=subject,task=task,camera=cam,frame=i,sourceTime=i/40,image=image,expected=expected))
     cap.release();filename.unlink()
     trials.append(dict(subject=subject,task=task,camera=cam,sourceFrames=n))
-(ROOT/'manifest.json').write_text(json.dumps(dict(dataset='COMFI v4 DOI 10.5281/zenodo.17223909',subjects=selected,trials=trials,frames=frames),indent=2))
+(ROOT/'manifest.json').write_text(json.dumps(dict(dataset='COMFI v4 DOI 10.5281/zenodo.17223909',split=split,subjects=selected,trials=trials,frames=frames),indent=2))
 print('PREPARED',len(frames),'frames',flush=True)
