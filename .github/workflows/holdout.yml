@@ -1,0 +1,43 @@
+name: Held-out industrial pose accuracy
+on:
+  push:
+    branches: ['validation/holdout-model-selection']
+    paths: ['.github/workflows/holdout.yml','scripts/holdout-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run vendor:mediapipe
+      - run: node scripts/comfi-model-compare.mjs
+      - run: pip install remotezip==0.12.3 numpy==1.26.4 opencv-python-headless==4.10.0.84
+      - name: Retrieve held-out reference frames
+        env:
+          COMFI_SPLIT: holdout
+        run: python -u scripts/comfi-prepare.py
+      - run: |
+          npm install --prefix /tmp/ergokit-browser playwright@1.51.1
+          /tmp/ergokit-browser/node_modules/.bin/playwright install --with-deps chromium
+      - run: node scripts/holdout-run.mjs
+      - run: python scripts/holdout-report.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: COMFI-held-out-model-selection
+          path: |
+            benchmark-work/holdout-results.json
+            benchmark-work/holdout-report.json
+          if-no-files-found: error
+          retention-days: 30
