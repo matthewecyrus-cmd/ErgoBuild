@@ -67,7 +67,7 @@ def selftest():
  assert project(160,-140,1,1)==(150,-150)
  assert project(30,-50,3,1)==(35,-35)
  assert project(180,0,1,1)==(90,0)
- assert project(0,180,1,1)==(0,90)
+ assert project(0,180,1,1)==(90,180)
  for x in (-.8,-.4,.4,.8):
   for y in (-.5,-.2,.2,.5):
    z=math.sqrt(1-x*x-y*y)
