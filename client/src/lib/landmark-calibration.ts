@@ -46,11 +46,10 @@ export const COMFI_COEFFS: Record<string, CalibrationCoeffs> = {
    */
   upper: { slope: 0.964, intercept: -18.7 },
 
-  /**
-   * Trunk pitch: 0.951 × actual − 2.7
-   * Raw MAE 9° → calibrated MAE 7°. Already near target; small improvement.
-   */
-  trunkPitch: { slope: 0.951, intercept: -2.7 },
+  // Trunk pitch: calibration (0.951 × actual − 2.7) reduces MAE by only 0.4°
+  // but drops RULA/REBA band agreement from 73.4% to 62.9%. The small constant
+  // offset pushes borderline values across scoring boundaries. Removed from
+  // calibration because band agreement matters more than sub-degree MAE gains.
 };
 
 // Knee and trunk side: calibration adds noise or is marginal. Left uncalibrated.
@@ -98,7 +97,6 @@ export function calibrateSegments(raw: SegmentAngles): SegmentAngles {
     // Upper arm: signed sagittal angle, preserve flexion/extension direction
     leftUpper: calibrateSignedEstimate(raw.leftUpper, COMFI_COEFFS.upper),
     rightUpper: calibrateSignedEstimate(raw.rightUpper, COMFI_COEFFS.upper),
-    // Trunk pitch: signed, preserve direction
-    trunkPitch: calibrateSignedEstimate(raw.trunkPitch, COMFI_COEFFS.trunkPitch),
+    // Trunk pitch: left uncalibrated — calibration hurts band agreement
   };
 }

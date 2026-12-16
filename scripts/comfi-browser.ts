@@ -29,8 +29,11 @@ export async function evaluate(modelName='pose_landmarker_full.task'){
      // Fall back to raw for angles without calibration
      for(const [k,v] of Object.entries(actualRaw))if(!(k in actual))actual[k]=v;
      // 2D image-plane limb angles for comparison (not used in scoring)
-     const limb2d=measure2DLimbAngles(raw);
+     // Convert NormalizedLandmark[] to Point[] — MediaPipe may use different property names
+     const rawPts=raw.map((lm:any)=>({x:lm.x,y:lm.y,z:lm.z??0,visibility:lm.visibility??lm.score??0}));
+     const limb2d=measure2DLimbAngles(rawPts);
      for(const [k,e] of Object.entries(limb2d))if(typeof e==='object'&&e&&'degrees' in e)fit[k+'_2d']=e.degrees;
+     if(rows.length===0)console.log('2D debug: lm11 vis=',raw[11]?.visibility,'keys=',Object.keys(raw[11]||{}).join(','),'2d entries=',Object.keys(limb2d).length);
      for(const [k,e] of Object.entries(snap.skeletalQuality?.fit?.angles??{}))if(typeof e==='object'&&e&&'degrees' in e)fit[k]=e.degrees;
     }
    }

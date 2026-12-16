@@ -8,10 +8,10 @@ function est(degrees: number): Estimate {
 
 describe('landmark-calibration', () => {
   describe('COMFI_COEFFS', () => {
-    it('has elbow, upper, and trunkPitch coefficients', () => {
+    it('has elbow and upper coefficients (trunkPitch removed — hurts band agreement)', () => {
       expect(COMFI_COEFFS.elbow).toBeDefined();
       expect(COMFI_COEFFS.upper).toBeDefined();
-      expect(COMFI_COEFFS.trunkPitch).toBeDefined();
+      expect(COMFI_COEFFS.trunkPitch).toBeUndefined();
     });
 
     it('elbow slope is in reasonable range (0.5–1.5)', () => {
@@ -44,22 +44,25 @@ describe('landmark-calibration', () => {
       expect(Math.abs(cal.rightUpper!.degrees)).toBe(0); // clamped to 0
     });
 
-    it('calibrates trunk pitch preserving sign', () => {
+    it('passes through trunk pitch unchanged (calibration removed — hurts band agreement)', () => {
       const raw: SegmentAngles = {
         trunkPitch: est(20),
       };
       const cal = calibrateSegments(raw);
-      expect(cal.trunkPitch!.degrees).toBeCloseTo(0.951 * 20 - 2.7, 1);
+      expect(cal.trunkPitch!.degrees).toBe(20);
+      expect(cal.trunkPitch!.reason).not.toContain('[COMFI-calibrated]');
     });
 
     it('passes through uncalibrated angles unchanged', () => {
       const raw: SegmentAngles = {
         trunkSide: est(5),
+        trunkPitch: est(15),
         leftKnee: est(30),
         rightKnee: est(45),
       };
       const cal = calibrateSegments(raw);
       expect(cal.trunkSide!.degrees).toBe(5);
+      expect(cal.trunkPitch!.degrees).toBe(15);
       expect(cal.leftKnee!.degrees).toBe(30);
       expect(cal.rightKnee!.degrees).toBe(45);
     });

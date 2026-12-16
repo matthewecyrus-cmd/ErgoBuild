@@ -90,19 +90,19 @@ describe('Synthetic local segment benchmark — exact reference geometry',()=>{
   const snap=computeSnapshot(world,DEFAULT_TASK_PROFILE,undefined,true,{image:p})!;
   expect(snap).not.toBeNull();
   // Scoring path gets COMFI-calibrated values:
-  // trunk: 0.951*25 - 2.7 = 21.075 → signed -21.075
+  // trunk pitch: uncalibrated (calibration hurts band agreement) → raw -25
   // upper: 0.964*30 - 18.7 = 10.22 → signed -10.22
-  expectAngle(snap.angles._p2s?.trunkPitchSigned, -(0.951*25 - 2.7));
+  expectAngle(snap.angles._p2s?.trunkPitchSigned, -25);
   expectAngle(snap.angles._p2s?.leftUpperSigned, -(0.964*30 - 18.7));
-  expect(snap.angles.trunkFlexion).toBeCloseTo(0.951*25 - 2.7);
+  expect(snap.angles.trunkFlexion).toBeCloseTo(25);
   const q=snap.angles._p2s!;
   expect(observedCandidate({...q,upperSigned:q.leftUpperSigned},DEFAULT_TASK_PROFILE,'left').upper).toBeCloseTo(-(0.964*30 - 18.7));
   // Audit path (segmentAngles) preserves raw uncalibrated geometric evidence
   expect(snap.segmentAngles?.leftUpper?.degrees).toBeCloseTo(-30);
   const record=summarizeSession([snap],DEFAULT_TASK_PROFILE,1,'video-upload',{attemptedSamples:1});
   expect(record.analysisVersion).toBe('field-qa-v7');
-  // Peak angles track calibrated scoring values
-  expect(record.peakAngles?.trunkPitchSigned).toBeCloseTo(-(0.951*25 - 2.7));
+  // Peak angles track scoring values (trunk uncalibrated, upper calibrated)
+  expect(record.peakAngles?.trunkPitchSigned).toBeCloseTo(-25);
   expect(record.provisional).toBe(true);
  });
  it('exports only distinct peak coordinates with empty independent reference fields',()=>{
