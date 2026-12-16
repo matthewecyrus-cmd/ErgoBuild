@@ -1,6 +1,7 @@
 """Extract a predetermined COMFI subset. Independent reference angles from
 marker-based joint centers, not the evaluated pose-estimation software."""
 import csv, io, json, math, os, pathlib, tempfile
+from contextlib import ExitStack
 import numpy as np
 import cv2
 from remotezip import RemoteZip
@@ -38,22 +39,37 @@ def refs(row):
   if math.hypot(f,d)>=.15:result[k+'Upper']=math.degrees(math.atan2(f,d))
  return result
 frames=[];trials=[]
-with get('mocap.zip') as mocap,get('videos1.zip') as video:
- vn=set(video.namelist());mn=set(mocap.namelist())
- subjects=sorted({p.split('/')[1] for p in vn if p.endswith('.mp4') and len(p.split('/'))==4})
- eligible=[s for s in subjects if all(f'mocap/aligned/{s}/{t}/joint_center_positions.csv' in mn and all(f'videos1/{s}/{t}/camera_{c}.mp4' in vn for c in CAMERAS) for t in TASKS)]
+with ExitStack() as stack:
+ mocap=stack.enter_context(get('mocap.zip'));mn=set(mocap.namelist())
  split=os.environ.get('COMFI_SPLIT','holdout')
  if split not in ('development','holdout'):raise RuntimeError('Unknown split')
- selected=eligible[:2] if split=='development' else eligible[2:4]
- if split=='holdout' and set(selected)&{'1012','1118'}:raise RuntimeError('Development subject leaked into holdout')
- print('SPLIT',split,'subjects',selected,flush=True)
- if len(selected)!=2:raise RuntimeError(f'Insufficient eligible subjects: {eligible}')
+ # COMFI splits participants across six archives. Enumerate archive members
+ # rather than assume a shared internal folder prefix.
+ locations={}
+ selected=[]
+ for index in range(1,7):
+  video=stack.enter_context(get(f'videos{index}.zip'))
+  members={}
+  for member in video.namelist():
+   parts=member.strip('/').split('/')
+   if len(parts)<4 or not parts[-1].endswith('.mp4'):continue
+   subject,task,name=parts[-3:]
+   members[(subject,task,name)]=member
+  subjects=sorted({k[0] for k in members})
+  for subject in subjects:
+   if subject in locations or (split=='holdout' and subject in {'1012','1118'}) or (split=='development' and subject not in {'1012','1118'}):continue
+   if all(f'mocap/aligned/{subject}/{t}/joint_center_positions.csv' in mn and all((subject,t,f'camera_{c}.mp4') in members for c in CAMERAS) for t in TASKS):
+    locations[subject]=(video,members,index);selected.append(subject)
+    if len(selected)==2:break
+  if len(selected)==2:break
+ print('SPLIT',split,'subjects',selected,'archives',[locations[s][2] for s in selected],flush=True)
+ if len(selected)!=2:raise RuntimeError('Insufficient eligible subjects in all six archives')
  for subject in selected:
   for task in TASKS:
    source=f'mocap/aligned/{subject}/{task}/joint_center_positions.csv'
    rows=list(csv.DictReader(io.StringIO(mocap.read(source).decode('utf-8-sig'))))
    for cam in CAMERAS:
-    stem=f'{subject}-{task}-{cam}';member=f'videos1/{subject}/{task}/camera_{cam}.mp4'
+    stem=f'{subject}-{task}-{cam}';video,members,_=locations[subject];member=members[(subject,task,f'camera_{cam}.mp4')]
     filename=ROOT/(stem+'.mp4');filename.write_bytes(video.read(member))
     cap=cv2.VideoCapture(str(filename));n=int(cap.get(cv2.CAP_PROP_FRAME_COUNT));fps=cap.get(cv2.CAP_PROP_FPS)
     print('TRIAL',stem,'video frames',n,'mocap rows',len(rows),'fps',fps,flush=True)
