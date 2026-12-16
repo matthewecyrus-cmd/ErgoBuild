@@ -1,0 +1,38 @@
+name: Development-only angle consistency and robust ensemble
+on:
+  push:
+    branches: ['validation/rtmw3d-accuracy']
+    paths: ['scripts/angle-consistency-benchmark.py','.github/workflows/angle-consistency.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 scikit-learn==1.5.2
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: RTMW3D-temporal-*
+          run-id: 49871613388
+          github-token: ${{ github.token }}
+          path: temporal-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          name: frozen-sequence-model
+          run-id: 49915797569
+          github-token: ${{ github.token }}
+          path: frozen-sequence
+      - run: python -u scripts/angle-consistency-benchmark.py
+        env:
+          OMP_NUM_THREADS: '2'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: angle-consistency-development-results
+          path: angle-consistency-report.json
