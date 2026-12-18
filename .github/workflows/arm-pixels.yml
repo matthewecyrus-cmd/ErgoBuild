@@ -1,0 +1,48 @@
+name: Single-view arm and palm trajectories
+on:
+  push:
+    branches: ['validation/rtmw3d-accuracy']
+    paths: ['.github/workflows/arm-pixels.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  tracks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 145
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: A
+            subjects: '1012,1118,1508,1602'
+          - group: B
+            subjects: '1847,2112,2198,2307'
+          - group: C
+            subjects: '3361,4162,4216,4279'
+          - group: D
+            subjects: '4509,4612,4665,4687'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install numpy==1.26.4 onnxruntime==1.22.0 opencv-contrib-python==4.10.0.84 remotezip==0.12.3
+          curl -fsSL --retry 3 -o model.zip https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-l_simcc-ucoco_dw-ucoco_270e-384x288-2438fd99_20230728.zip
+      - uses: actions/download-artifact@v4
+        with:
+          name: trajectories-${{ matrix.group }}-1
+          run-id: 50370235837
+          github-token: ${{ github.token }}
+          path: tracks
+      - run: python -u scripts/arm-pixels.py
+        env:
+          SUBJECTS: ${{ matrix.subjects }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arm-${{ matrix.group }}-${{ github.run_attempt }}
+          path: arms/
+          if-no-files-found: warn
