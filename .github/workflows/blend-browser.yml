@@ -1,0 +1,52 @@
+name: Browser replay of the locked motion correction
+on:
+  push:
+    branches: ['validation/rtmw3d-accuracy']
+    paths: ['.github/workflows/blend-browser.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install numpy==1.26.4 scipy==1.13.1 scikit-learn==1.5.2 playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49921482917
+          github-token: ${{ github.token }}
+          name: fresh-temporal-0
+          path: prior/0
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49915797569
+          github-token: ${{ github.token }}
+          name: fresh-temporal-1
+          path: prior/1
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49921482917
+          github-token: ${{ github.token }}
+          name: fresh-temporal-2
+          path: prior/2
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49925627475
+          github-token: ${{ github.token }}
+          name: fresh-temporal-3
+          path: prior/3
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49922666939
+          github-token: ${{ github.token }}
+          name: expanded-eight-subject-model
+          path: eight
+      - run: OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2 python -u scripts/verify-blend-browser.py
