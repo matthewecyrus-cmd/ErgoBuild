@@ -1,5 +1,29 @@
 # RTMW3D experimental branch
 
+## Locked blend on four new participants — December 18, 2026
+
+[Detailed results](validation/locked-blend-results.json) · [Scoring](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/50306145961) · [Fourth input](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/50305804553) · [Chromium replay](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/50306797887)
+
+Participants 4509, 4612, 4665 and 4687 were excluded from all earlier development and evaluation. The 24 independent single-camera analyses include two views of each task, yielding 10,072 synchronized 10 Hz samples. Views and frames are correlated. Both methods use the same observed opportunities. Equal-angle mean absolute error fell from 6.336° for the eight-participant model to 5.913° for the locked blend, a 6.7% reduction. Mean coverage was 99.64% for both. All four participant averages and all six task/view averages improved. The raw Full IMAGE mean was 16.569° on its own available estimates.
+
+| Angle | Earlier model MAE | Blend MAE | Blend P90 | Full check |
+|---|---:|---:|---:|---|
+| leftElbow | 8.90° | 8.23° | 18.32° | Fail |
+| rightElbow | 8.26° | 7.85° | 17.90° | Fail |
+| leftKnee | 5.34° | 5.16° | 11.26° | Fail |
+| rightKnee | 7.02° | 7.02° | 15.99° | Fail |
+| leftUpper | 7.30° | 6.70° | 13.63° | Fail |
+| rightUpper | 8.82° | 7.98° | 16.81° | Fail |
+| leftElevation | 5.26° | 4.70° | 9.83° | Pass |
+| rightElevation | 6.26° | 5.50° | 12.22° | Fail |
+| trunkPitch | 3.68° | 3.66° | 7.25° | Pass |
+| trunkSide | 2.51° | 2.32° | 5.31° | Pass |
+
+Only trunk pitch and side bend passed in every task/view combination. Left elevation passed overall. Right knee remained unchanged by design and was especially weak during crouching at 16.78° and 11.89° MAE. This evaluation used the same dataset and laboratory setup. The experimental offline pipeline is separate from production.
+
+Rechecking the four source hashes, unique frame IDs, reference denominators, MAEs and nearest-rank P90s reproduced all 40 summaries. Local replay from saved tree estimates matched 100,355 blend predictions within 6e-14°. The Chromium test used the earlier 24 trials and precomputed tree estimates, with maximum discrepancy 0.000009° over 109,322 predictions. It covers the JavaScript motion postprocessor only. Full browser video-to-angle performance remains unverified.
+
+
 ## Exploratory motion refinement — December 18, 2026
 
 [Implementation](scripts/temporal-blend.py) · [Per-angle and subgroup metrics](validation/temporal-blend-results.json)
