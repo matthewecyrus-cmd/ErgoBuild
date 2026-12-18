@@ -10,7 +10,7 @@ with zipfile.ZipFile('model.zip') as z:
 (root/'model.sha256').write_text(hashlib.sha256(raw).hexdigest())
 opts=ort.SessionOptions();opts.intra_op_num_threads=2
 net=ort.InferenceSession(raw,opts,providers=['CPUExecutionProvider'])
-name=net.get_inputs()[0].name
+input_name=net.get_inputs()[0].name
 def sample(frame,pts):
     good=pts[(pts[:,:,6]>.25)&np.isfinite(pts[:,:,0]),:2]
     if len(good)<6:return np.full((50,3),np.nan)
@@ -22,13 +22,14 @@ def sample(frame,pts):
     mat=np.array([[scale,0,144-center[0]*scale],[0,scale,192-center[1]*scale]])
     img=cv2.warpAffine(frame,mat,(288,384)).astype('f')
     img=(img-[103.53,116.28,123.675])/[57.375,57.12,58.395]
-    res=net.run(None,{name:img.transpose(2,0,1)[None].astype('f')})
+    res=net.run(None,{input_name:img.transpose(2,0,1)[None].astype('f')})
     x,y=sorted(res,key=lambda v:v.shape[-1])
     assert x.shape[1:]==(133,576) and y.shape[1:]==(133,768)
     p=np.stack([x[0].argmax(1)/2,y[0].argmax(1)/2],1)
     p=(p-[144,192])/scale+center
     confidence=np.minimum(x[0].max(1),y[0].max(1))
     return np.column_stack([p,confidence])[[*range(5,13),*range(91,133)]]
+assert sample(np.zeros((384,288,3),np.uint8),np.ones((2,16,7))).shape==(50,3)
 def extract(source,member,stem):
     p=Path('trial.mp4');p.write_bytes(source.read(member))
     prior=np.load('tracks/'+stem+'.npz',allow_pickle=False)
