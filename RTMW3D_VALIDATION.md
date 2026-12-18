@@ -1,5 +1,27 @@
 # RTMW3D experimental branch
 
+## Exploratory motion refinement — December 18, 2026
+
+[Implementation](scripts/temporal-blend.py) · [Per-angle and subgroup metrics](validation/temporal-blend-results.json)
+
+This experiment reuses the 10,970 samples from the completed evaluation below. The eight training participants and four scoring participants are disjoint. We chose knee handling after examining the scoring cohort, so these results are exploratory. The original evaluation remains the independent participant comparison. No production change.
+
+Three neural networks jointly estimate ten angles using single-camera measurements, missingness, within-trial medians and motion differences up to two seconds either side. Their mean receives 35% weight and the eight-participant model receives 65%. Gaussian smoothing of the existing estimate stays within continuous valid segments. The left knee uses the unsmoothed blend. The right knee retains the existing estimate because both blend variants increased its mean error. Missing estimates stay missing.
+
+| Equal-angle MAE | Eight-participant baseline | Candidate |
+|---|---:|---:|
+| All samples | 5.612° | 5.270° |
+| Crouching | 5.643° | 5.379° |
+| Lifting | 4.834° | 4.482° |
+| SideOverhead | 5.947° | 5.584° |
+
+The candidate retained 99.66% coverage. All four participant averages decreased, but only three pooled angles passed. Left knee MAE fell to 4.94° with P90 10.96°. Right upper-arm P90 fell from 18.07° to 15.99°. Crouching still trails the original four-participant model. Left upper-arm error during crouching increased from 6.15° to 6.80°. Participant 4216 lost the left elevation pass at 10.12° P90. These regressions warrant keeping the candidate experimental.
+
+### Reproduction
+
+Use the eight RTMW3D-temporal-{subject}.zip files from run 49871613388 and the four fresh-temporal-{rank}.zip archives described below. Extract the verified evidence JSON in the working directory and the expanded model from run 49922666939 under eight/. Run OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2 python scripts/temporal-blend.py with NumPy, SciPy, joblib and the training version of scikit-learn (1.5.2). Local testing used scikit-learn 1.8 with a compatibility adapter for the serialized absolute-error loss. The script checks the model digest and exact equality of all ten baseline metric summaries with the pinned run before reporting results. Training can vary across numerical libraries. The script emits temporal-weights.npz, expanded.json, blend-predictions.json and comparison.json. The standalone neural estimate averaged about 6.08° error. Smoothing alone yielded 5.562°, the uniform blend 5.316° and the smoothed uniform blend 5.311°.
+
+
 ## Completed four-participant evaluation — December 18, 2026
 
 [Scoring run](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/49925627475) · [Detailed results archive](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/49925627475/artifacts/17058962596)
