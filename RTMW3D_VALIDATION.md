@@ -1,5 +1,39 @@
 # RTMW3D experimental branch
 
+## Single-camera arm measurements • December 18, 2026
+
+[Trial and group scores](validation/palm-final.json) · [Model comparisons](validation/palm-ablation.json) · [Extraction run](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/50390577993) · [Independent metric audit](scripts/check-palm.py)
+
+Seven of ten angles pass the pooled development checks. The equal-angle mean absolute error fell from 4.680° to 4.487°. Mean coverage stayed at 99.65%. Each knee, elevation and trunk prediction stayed identical on every frame. The audit independently recomputed both methods across 66 groups and ten angles from the reference files. All 1,320 summaries matched.
+
+| Measurement | Prior MAE | MAE | P90 | Coverage | Band agreement | Pooled result |
+|---|---:|---:|---:|---:|---:|---|
+| Left elbow | 5.77° | 5.18° | 11.05° | 99.91% | 85.58% | Fail |
+| Right elbow | 6.24° | 5.62° | 12.39° | 99.36% | 85.43% | Fail |
+| Left upper arm, sagittal | 5.14° | 4.84° | 9.98° | 99.45% | 85.40% | Pass |
+| Right upper arm, sagittal | 6.05° | 5.63° | 12.68° | 99.18% | 84.36% | Fail |
+
+Each angle requires MAE ≤5°, P90 ≤10°, coverage ≥95% and band agreement ≥85% where defined. Left upper arm cleared P90 by only 0.015°. Its crouching MAE remained 5.97°. SideOverhead MAE remained 5.90° and 6.84° for the elbows and 6.54° for right upper arm. Seven participant averages improved. Participant 4687 worsened from 5.247° to 5.258°, including a left elbow increase from 5.41° to 6.04°. These results do not establish release readiness.
+
+### Scope and reproducibility
+
+The second detector tracked the arms and hands from the same single camera for each of 96 videos. Each fold trained on 12 people and scored four others. The evaluation covers the same eight people, 48 trials and 21,042 frames as the spatial analysis. This offline experiment uses future frames and full-trial statistics. We compared models and selected weights after reviewing development scores. Independent participants and browser testing are still required.
+
+The first network and trees use hand orientation, projected segment lengths, detector differences and temporal changes. The motion network adds trial-relative length changes, direction and velocity. Both elbows use 20% prior and 40% from each network. Left upper arm averages prior, trees and first network. Right upper arm uses 50% prior and 25% from each network. Missing tracking falls back to the prior. No missing baseline output is filled. The replay rebuilds feature inputs from the prediction archives and checks them against cached training features before scoring.
+
+Complete the spatial run below first. Extract the four arm archives into arms/ from run 50390577993 (A 17271046937, B 17269857867, C 17269549785, D 17269737036). All four report the same ONNX SHA-256 `8cfecfc2226d8e14b510c2fd28442226c518b4d60690535753187877411d4005`. These artifacts expire. Refit locally using the same environment as the spatial run.
+
+```bash
+set -e
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python scripts/palm.py
+python scripts/palm-fit.py
+python scripts/palm-motion.py
+python scripts/palm-score.py
+python scripts/palm-final.py
+python scripts/check-palm.py
+```
+
 ## Single-camera landmark trajectories • December 18, 2026
 
 [Complete scores for 48 trials and pooled groups](validation/spatial-final.json) · [Video extraction](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/50370235837) · [Replay](scripts/spatial-replay.py) · [Audit](scripts/check-spatial.py)
