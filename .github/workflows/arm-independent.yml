@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        subjects: ['4827']
+        subjects: ['4801', '4827']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

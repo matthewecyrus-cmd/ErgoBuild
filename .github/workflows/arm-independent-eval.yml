@@ -1,0 +1,161 @@
+name: Independent arm evaluation
+on:
+  push:
+    branches: ['validation/rtmw3d-accuracy']
+    paths: ['.github/workflows/arm-independent-eval.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  train:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 scipy==1.17.0 scikit-learn==1.8.0 joblib
+
+      # Development data (16 subjects)
+      - uses: actions/download-artifact@v4
+        with: { name: trajectories-A-1, run-id: '50370235837', github-token: '${{ github.token }}', path: tracks }
+      - uses: actions/download-artifact@v4
+        with: { name: trajectories-B-1, run-id: '50370235837', github-token: '${{ github.token }}', path: tracks }
+      - uses: actions/download-artifact@v4
+        with: { name: trajectories-C-1, run-id: '50370235837', github-token: '${{ github.token }}', path: tracks }
+      - uses: actions/download-artifact@v4
+        with: { name: trajectories-D-1, run-id: '50370235837', github-token: '${{ github.token }}', path: tracks }
+      - uses: actions/download-artifact@v4
+        with: { name: arm-A-1, run-id: '50390577993', github-token: '${{ github.token }}', path: arms }
+      - uses: actions/download-artifact@v4
+        with: { name: arm-B-1, run-id: '50390577993', github-token: '${{ github.token }}', path: arms }
+      - uses: actions/download-artifact@v4
+        with: { name: arm-C-1, run-id: '50390577993', github-token: '${{ github.token }}', path: arms }
+      - uses: actions/download-artifact@v4
+        with: { name: arm-D-1, run-id: '50390577993', github-token: '${{ github.token }}', path: arms }
+      - uses: actions/download-artifact@v4
+        with: { name: geometry-targets, run-id: '50397873340', github-token: '${{ github.token }}', path: geometry }
+
+      - name: Verify data
+        run: |
+          echo "Tracks: $(ls tracks/*.npz | wc -l) files"
+          echo "Arms: $(ls arms/*.npz | wc -l) files"
+          echo "Geometry: $(ls geometry/*.npz | wc -l) files"
+
+      - name: Train arm models (all folds + holdout)
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+        run: |
+          set -e
+          python -u scripts/sequence_arm.py forward reverse all
+          python -u scripts/limb.py forward reverse all
+          python -u scripts/compact_arm.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trained-arm-models
+          path: |
+            seqarm-*.npz
+            limb-*.npz
+            compact-*.npz
+          if-no-files-found: error
+
+  evaluate:
+    needs: train
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 scipy==1.17.0 scikit-learn==1.8.0 joblib
+
+      # Trained models
+      - uses: actions/download-artifact@v4
+        with: { name: trained-arm-models }
+
+      # Independent holdout (4801 + 4827)
+      - uses: actions/download-artifact@v4
+        with: { name: independent-4801, run-id: '50398280375', github-token: '${{ github.token }}', path: independent }
+      - uses: actions/download-artifact@v4
+        with: { name: independent-4827, run-id: '50398516335', github-token: '${{ github.token }}', path: independent }
+      - uses: actions/download-artifact@v4
+        with: { name: independent-reference, run-id: '50400343854', github-token: '${{ github.token }}', path: blindref }
+
+      - name: Verify data
+        run: |
+          echo "Models: $(ls *.npz | wc -l) files"
+          echo "Independent tracks: $(find independent/tracks -name '*.npz' | wc -l)"
+          echo "Independent arms: $(find independent/arms -name '*.npz' | wc -l)"
+          echo "References: $(ls blindref/*.json | wc -l)"
+
+      - name: Generate independent predictions
+        run: |
+          set -e
+          python -u scripts/seqarm-replay.py independent all
+          python -u scripts/limb-replay.py independent all
+          python -u scripts/compact_arm.py independent all
+
+      - name: Fuse independent predictions
+        run: |
+          python3 -c "
+          import sys; sys.path.insert(0,'scripts')
+          from pathlib import Path; import json
+          # Import arm-predict module via runpy to use its exact fuse logic
+          import runpy; ap = runpy.run_path('scripts/arm-predict.py')
+          ap['run']('independent')
+          p = json.loads(Path('independent-arms.json').read_text())
+          print(f'Independent predictions: {len(p)} frames')
+          "
+
+      - name: Score independent predictions
+        run: python -u scripts/score-arms.py independent
+
+      - name: Audit independent results
+        run: |
+          python3 -c "
+          import math, statistics, json
+          from pathlib import Path
+
+          def read(f): return json.loads(Path(f).read_text())
+
+          def band(k, x):
+              if k.endswith('Elbow'): return 60 <= x <= 100
+              if k.endswith('Upper'): return 1 if abs(x) <= 20 else 2 if x <= 45 else 3 if x <= 90 else 4
+
+          refs = {}
+          for file in sorted(Path('blindref').glob('*.json')):
+              for c in [0, 2]:
+                  for j, a in enumerate(read(file)['angles']):
+                      refs[f'{file.stem}-{c}-{j*4}'] = a
+
+          pred = read('independent-arms.json')
+          scores = read('independent-scores.json')
+          targets = ('leftElbow', 'rightElbow', 'rightUpper')
+
+          print('=== Independent Holdout Results ===')
+          for k in targets:
+              valid = [i for i in refs if k in refs[i] and k in pred.get(i, {})]
+              pairs = [(pred[i][k], refs[i][k]) for i in valid]
+              errors = sorted(abs((a-b+180)%360-180) for a,b in pairs)
+              mae = statistics.mean(errors)
+              p90 = errors[math.ceil(.9*len(errors))-1]
+              coverage = len(valid) / len([i for i in refs if k in refs[i]])
+              agreement = statistics.mean(band(k,a)==band(k,b) for a,b in pairs)
+              passed = mae <= 5 and p90 <= 10 and coverage >= .95 and agreement >= .85
+              print(f'{k:>12}: MAE={mae:.2f}  P90={p90:.2f}  Coverage={coverage:.3f}  Band={agreement:.3f}  {\"PASS\" if passed else \"FAIL\"}')"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arm-evaluation-results
+          path: |
+            independent-arms.json
+            independent-scores.json
+            seqarm-all.json
+            limb-all.json
+            compact-all.json
