@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        subjects: ['4801','4827']
+        subjects: ['4827']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,6 +23,7 @@ jobs:
           pip install onnxruntime==1.22.0 numpy==1.26.4 mediapipe==0.10.21 opencv-contrib-python==4.10.0.84 remotezip==0.12.3
           curl -fsSL --retry 3 -o pose.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
           curl -fsSL --retry 3 -o model.zip https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-l_simcc-ucoco_dw-ucoco_270e-384x288-2438fd99_20230728.zip
+      - run: sed -i 's/for i in range(1,7)/for i in [6]/' scripts/track-pixels.py scripts/arm-pixels.py
       - run: python -u scripts/track-pixels.py
         env:
           SUBJECTS: ${{ matrix.subjects }}
