@@ -30,9 +30,15 @@ from playwright.sync_api import sync_playwright
 import json,os
 from pathlib import Path
 with sync_playwright() as p:
- b=p.chromium.launch(args=['--allow-file-access-from-files'])
+ b=p.chromium.launch()
  page=b.new_page()
- page.goto(Path('test.html').resolve().as_uri())
+ def local(route):
+    name=route.request.url.removeprefix('https://replay.invalid/')
+    if name not in ['test.html','blend-runtime.mjs','weights.f32','expanded.json','blend-predictions.json',*[f'rows{i}.json' for i in range(4)]]:
+        return route.abort()
+    route.fulfill(path=name,content_type={'html':'text/html','mjs':'text/javascript','json':'application/json','f32':'application/octet-stream'}[name.split('.')[-1]])
+ page.route('**/*',local)
+ page.goto('https://replay.invalid/test.html')
  print(page.evaluate("""async () => {
  const {createBlend}=await import('./blend-runtime.mjs');
  const read=async f=>(await fetch(f)).json();
