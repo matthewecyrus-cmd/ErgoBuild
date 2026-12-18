@@ -1,0 +1,37 @@
+name: Independent arm tracks
+on:
+  push:
+    branches: ['validation/rtmw3d-accuracy']
+    paths: ['.github/workflows/arm-independent.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tracks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 145
+    strategy:
+      fail-fast: false
+      matrix:
+        subjects: ['4801','4827']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install onnxruntime==1.22.0 numpy==1.26.4 mediapipe==0.10.21 opencv-contrib-python==4.10.0.84 remotezip==0.12.3
+          curl -fsSL --retry 3 -o pose.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
+          curl -fsSL --retry 3 -o model.zip https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-l_simcc-ucoco_dw-ucoco_270e-384x288-2438fd99_20230728.zip
+      - run: python -u scripts/track-pixels.py
+        env:
+          SUBJECTS: ${{ matrix.subjects }}
+      - run: python -u scripts/arm-pixels.py
+        env:
+          SUBJECTS: ${{ matrix.subjects }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: independent-${{ matrix.subjects }}
+          path: |
+            tracks/
+            arms/
