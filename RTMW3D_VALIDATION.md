@@ -1,5 +1,27 @@
 # RTMW3D experimental branch
 
+## Bilateral correction experiment — December 18, 2026
+
+[Full results](validation/bilateral-results.json) · [Fitting and evaluation](scripts/bilateral.py) · [Inference](scripts/bilateral-infer.py) · [Replay test](scripts/replay-bilateral.py)
+
+Across 21,042 samples in 48 single-camera trials, equal-angle mean absolute error decreased from 5.578° to 5.204° at unchanged 99.65% mean coverage. Seven of eight participants improved. Participant 3361 worsened from 4.884° to 5.010°. The seven previously failing angles all improved on average, yet all seven still fail at least one pooled criterion. Left knee and right elevation P90 remained 10.68° and 10.16°. Existing thresholds are unchanged. No production deployment.
+
+| Task | Previous MAE | Candidate MAE | Previous right knee | Candidate right knee |
+|---|---:|---:|---:|---:|
+| Crouching | 6.167° | 5.616° | 11.88° | 9.81° |
+| Lifting | 4.597° | 4.261° | 5.38° | 4.70° |
+| SideOverhead | 5.895° | 5.567° | 5.32° | 4.60° |
+
+Crouching right elbow regressed from 5.26° to 5.57°. Right knee underestimation concentrated in deep bends. The earlier 16.78° right knee result in Crouching camera 0 for participants 4509, 4612, 4665 and 4687 decreased to 12.48° on those same samples. The reverse fold improved mean error from 5.270° to 4.942°. These are development results. Both groups informed design decisions, including which channels receive correction.
+
+The new trees share left and right training examples with limb-relative channel ordering. Features include bilateral differences, motion over 0.2 to 1 second and trial percentiles. Right knee uses the pooled regressor, other corrected angles use a 50% blend. Ridge corrections for right sagittal angle and elevation are limited to 10°. Trunk and left elevation stay unchanged. A separate knee-only residual model worsened errors in the earlier group and was discarded.
+
+The original eight participants supply the common training base. Each fold adds four participants and excludes the other four from fitting. Each trial uses its own camera only. Replaying the two fitted bundles without opening any references reproduced all 209,677 available estimates exactly. This is an offline Python experiment. The earlier browser parity result covers the previous correction only.
+
+### Reproduction
+Use Python 3.12, NumPy 2.3.5, SciPy 1.17.0 and scikit-learn 1.8.0. Place the original eight RTMW3D-temporal-{subject}.zip files, four fresh-temporal-{rank}.zip files and the resulting blend-predictions.json in the working directory. Add locked-predictions.json from artifact 17234629522 and the four later archives as input0.zip through input3.zip in rank order (17233121497, 17233517117, 17235696055, 17232347221). Run OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python scripts/bilateral.py followed by python scripts/replay-bilateral.py. Load only locally generated trusted joblib files.
+
+
 ## Locked blend on four new participants — December 18, 2026
 
 [Detailed results](validation/locked-blend-results.json) · [Scoring](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/50306145961) · [Fourth input](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/50305804553) · [Chromium replay](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/50306797887)
