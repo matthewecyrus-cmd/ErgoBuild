@@ -2,7 +2,7 @@ name: Browser replay of the locked motion correction
 on:
   push:
     branches: ['validation/rtmw3d-accuracy']
-    paths: ['.github/workflows/blend-browser.yml']
+    paths: ['.github/workflows/blend-browser.yml','scripts/verify-blend-browser.py']
   workflow_dispatch:
 permissions:
   contents: read
