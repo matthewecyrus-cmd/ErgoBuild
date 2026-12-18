@@ -1,4 +1,94 @@
 # RTMW3D experimental branch
+
+## Completed four-participant evaluation — December 18, 2026
+
+[Scoring run](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/49925627475) · [Detailed results archive](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/49925627475/artifacts/17058962596)
+
+This evaluation supersedes the three-participant estimates below. Participants 3361, 4162, 4216 and 4279 were excluded from training. They contributed 10,970 synchronized samples across 24 single-camera trials. Each camera was analyzed separately at 10 Hz. These offline models use future frames. The same dataset, tasks and camera configurations were used during development. Field performance and live browser performance remain unverified.
+
+On the frames where both methods returned measurements, raw mean absolute error was 14.94° and the primary model reached 5.40°. The primary model reached 5.99° over its broader set of available measurements. The secondary model improved nine of ten pooled MAEs relative to the primary. Left knee error increased by 0.09°. Both models pass three pooled angle checks. Across all six task and camera combinations, the primary consistently passes left elevation and trunk side bend. The secondary consistently passes trunk side bend alone. Neither meets the full release criteria.
+
+| Task and camera | Primary mean error | Secondary mean error |
+|---|---:|---:|
+| Crouching 0 | 5.39° | 5.88° |
+| Crouching 2 | 5.05° | 5.41° |
+| Lifting 0 | 4.99° | 4.82° |
+| Lifting 2 | 5.05° | 4.85° |
+| SideOverhead 0 | 6.66° | 5.95° |
+| SideOverhead 2 | 6.66° | 5.94° |
+
+An independent calculation using scripts/audit-comfi-evidence.py reproduced all 30 raw, prior motion and primary angle summaries from frame predictions and reference labels. For the secondary model the archive contains aggregate results only. The audit verified pooled MAEs against task-view counts and errors and checked the pass criteria. To reproduce, save the results archive as evidence.zip and the four fresh-temporal-{rank}.zip files alongside it. GitHub artifact IDs in rank order are 17058501609, 17056247854, 17058417275 and 17060750510. Run the audit with Python 3 and assertions enabled.
+
+The separate [development experiment](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/49921482917/job/153928510257) found dense forward tracking reached 8.548° at 93.70% coverage. Dense bidirectional tracking reached 8.602° at 97.20%. Both passed one check. These development results use different participants and cannot establish an additional gain for either locked model.
+
+| Method | Equal-angle mean MAE | Equal-angle mean coverage | Gates passed |
+|---|---:|---:|---:|
+| Raw Full IMAGE | 14.94° | 87.2% | 1/10 |
+| Prior motion + correction | 8.60° | 90.9% | 1/10 |
+| Primary (locked four-train) | 5.99° | 99.7% | 3/10 |
+| Secondary (locked eight-train) | 5.61° | 99.7% | 3/10 |
+
+## Per-angle results
+
+Each gate requires MAE ≤5°, P90 ≤10°, coverage ≥95%, and posture-band agreement ≥85% where defined. MAEs are pooled per angle over available estimates; the macro average weights the ten angles equally. Coverage uses all reference opportunities. The paired table below holds opportunities fixed.
+
+| Angle | Raw MAE / cover | Primary MAE / P90 / cover / band / gate | Secondary MAE / P90 / cover / band / gate |
+|---|---|---|---|
+| leftElbow | 26.17° / 88.6% | 7.78° / 16.91° / 99.8% / 70.1% / FAIL | 6.72° / 14.42° / 99.8% / 73.9% / FAIL |
+| rightElbow | 32.25° / 68.8% | 8.83° / 19.09° / 99.7% / 72.9% / FAIL | 7.75° / 17.52° / 99.7% / 79.8% / FAIL |
+| leftKnee | 12.33° / 97.6% | 5.18° / 11.64° / 100.0% / 93.5% / FAIL | 5.27° / 11.82° / 100.0% / 93.7% / FAIL |
+| rightKnee | 9.71° / 93.4% | 6.38° / 13.00° / 99.9% / 92.7% / FAIL | 6.24° / 12.31° / 99.9% / 92.9% / FAIL |
+| leftUpper | 20.71° / 91.3% | 6.24° / 13.30° / 99.3% / 78.9% / FAIL | 6.03° / 12.97° / 99.3% / 78.6% / FAIL |
+| rightUpper | 18.00° / 70.5% | 9.27° / 21.83° / 99.2% / 80.5% / FAIL | 8.39° / 18.07° / 99.2% / 79.2% / FAIL |
+| leftElevation | 11.82° / 91.3% | 4.12° / 8.56° / 99.3% / n/a / PASS | 4.05° / 8.77° / 99.3% / n/a / PASS |
+| rightElevation | 8.91° / 70.5% | 6.28° / 13.37° / 99.2% / n/a / FAIL | 6.21° / 14.03° / 99.2% / n/a / FAIL |
+| trunkPitch | 5.68° / 99.7% | 3.29° / 6.73° / 100.0% / 94.1% / PASS | 2.99° / 5.96° / 100.0% / 94.8% / PASS |
+| trunkSide | 3.82° / 99.7% | 2.50° / 5.36° / 100.0% / 93.4% / PASS | 2.47° / 5.24° / 100.0% / 92.9% / PASS |
+
+## Primary and raw estimates on common frames
+
+| Angle | Matched samples | Raw MAE | Primary MAE |
+|---|---:|---:|---:|
+| leftElbow | 9,724 | 26.17° | 7.46° |
+| rightElbow | 7,551 | 32.25° | 7.77° |
+| leftKnee | 10,705 | 12.33° | 5.06° |
+| rightKnee | 10,243 | 9.71° | 5.92° |
+| leftUpper | 10,021 | 20.71° | 5.89° |
+| rightUpper | 7,736 | 18.00° | 7.05° |
+| leftElevation | 10,021 | 11.82° | 3.99° |
+| rightElevation | 7,736 | 8.91° | 5.11° |
+| trunkPitch | 10,942 | 5.68° | 3.27° |
+| trunkSide | 10,942 | 3.82° | 2.50° |
+
+## Motion fidelity on each method’s available samples
+
+| Angle | Raw / primary velocity MAE (°/s) | Raw / primary matched peak MAE |
+|---|---|---|
+| leftElbow | 32.75 / 24.73 | 32.61° / 7.54° |
+| rightElbow | 28.23 / 28.41 | 31.23° / 8.27° |
+| leftKnee | 37.52 / 24.50 | 10.10° / 8.96° |
+| rightKnee | 36.02 / 23.88 | 12.23° / 11.59° |
+| leftUpper | 31.10 / 22.32 | 21.52° / 8.37° |
+| rightUpper | 29.29 / 25.46 | 19.82° / 11.84° |
+| leftElevation | 26.98 / 13.75 | 18.92° / 3.54° |
+| rightElevation | 25.10 / 18.37 | 17.14° / 7.50° |
+| trunkPitch | 16.28 / 11.44 | 8.26° / 7.69° |
+| trunkSide | 13.42 / 6.58 | 6.79° / 3.12° |
+
+## Subject-level variation
+
+Each participant contributes multiple correlated frames and two views per task.
+
+| Participant | Raw macro MAE | Primary macro MAE | Secondary macro MAE | Primary gates | Secondary gates |
+|---|---:|---:|---:|---:|---:|
+| 3361 | 13.46° | 5.85° | 5.08° | 4/10 | 5/10 |
+| 4162 | 15.71° | 5.50° | 5.40° | 3/10 | 3/10 |
+| 4216 | 15.17° | 6.20° | 6.22° | 3/10 | 3/10 |
+| 4279 | 15.01° | 6.51° | 5.74° | 3/10 | 3/10 |
+
+
+## Historical development notes
+
 Single-camera, browser inference only. Production release, scoring, UI and existing standalone build are unchanged. This supersedes the uploaded scaffold.
 - Uses MediaPipe EfficientDet-Lite0 only for person detection, ONNX Runtime Web WASM for RTMW3D-X pose. No external request is allowed during browser evaluation.
 - SimCC X/Y are **pixels**, Z is relative metric depth. Upstream codec maps Z to ±2.1744869 m; X and Z have equal tensor widths. The pinned export order is X/Y/Z, with named output axes preferred.
