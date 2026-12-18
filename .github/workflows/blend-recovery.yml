@@ -1,0 +1,116 @@
+name: Shared COMFI recovery and locked validation
+on:
+  push:
+    branches: ['validation/rtmw3d-accuracy']
+    paths: ['.github/workflows/blend-recovery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  extract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 230
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run client/src/lib/__tests__/rtmw3d-geometry.test.ts client/src/lib/__tests__/rtmw3d-refinement.test.ts client/src/lib/__tests__/learned-correction.test.ts client/src/lib/__tests__/motion-reconstruction.test.ts
+      - run: pnpm check
+      - run: pnpm run vendor:mediapipe
+      - run: node scripts/comfi-model-compare.mjs
+      - run: pip install remotezip==0.12.3 numpy==1.26.4 opencv-python-headless==4.10.0.84 scikit-learn==1.5.2
+      - name: Retrieve identical published archive members
+        env:
+          RANKS: '0,1,2'
+        run: python -u scripts/shared-cohort.py
+      - name: Vendor experiment-only browser assets
+        run: |
+          npm install --prefix /tmp/ergokit-browser playwright@1.51.1 onnxruntime-web@1.22.0
+          /tmp/ergokit-browser/node_modules/.bin/playwright install --with-deps chromium
+          mkdir -p benchmark-work/rtm benchmark-work/ort
+          cp /tmp/ergokit-browser/node_modules/onnxruntime-web/dist/*.wasm benchmark-work/ort/
+          cp /tmp/ergokit-browser/node_modules/onnxruntime-web/dist/*.mjs benchmark-work/ort/
+          curl --fail --location --retry 3 -o benchmark-work/rtm/pose.onnx 'https://huggingface.co/Soykaf/RTMW3D-x/resolve/main/onnx/rtmw3d-x_8xb64_cocktail14-384x288-b0a0eab7_20240626.onnx'
+          curl --fail --location --retry 3 -o benchmark-work/rtm/person.tflite 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite'
+          sha256sum benchmark-work/rtm/* > benchmark-work/model-sha256.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: RTMW3D-development-results
+          run-id: 49823135639
+          github-token: ${{ github.token }}
+          path: frozen-development
+      - run: diff frozen-development/model-sha256.txt benchmark-work/model-sha256.txt
+      - run: cp frozen-development/learned-models.json benchmark-work/learned-models.json
+      - name: Compute locked inputs for rank 0
+        run: |
+          mv staging/0/* benchmark-work/
+          node scripts/temporal-run.mjs
+          mkdir -p inputs/blend-input-0
+          cp benchmark-work/{temporal-predictions.json,temporal-reference.json,model-sha256.txt,fresh-selection.json} inputs/blend-input-0/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blend-input-0
+          path: inputs/blend-input-0/
+          if-no-files-found: error
+      - name: Compute locked inputs for rank 1
+        run: |
+          mv staging/1/* benchmark-work/
+          node scripts/temporal-run.mjs
+          mkdir -p inputs/blend-input-1
+          cp benchmark-work/{temporal-predictions.json,temporal-reference.json,model-sha256.txt,fresh-selection.json} inputs/blend-input-1/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blend-input-1
+          path: inputs/blend-input-1/
+          if-no-files-found: error
+      - name: Compute locked inputs for rank 2
+        run: |
+          mv staging/2/* benchmark-work/
+          node scripts/temporal-run.mjs
+          mkdir -p inputs/blend-input-2
+          cp benchmark-work/{temporal-predictions.json,temporal-reference.json,model-sha256.txt,fresh-selection.json} inputs/blend-input-2/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blend-input-2
+          path: inputs/blend-input-2/
+          if-no-files-found: error
+  score:
+    needs: extract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 scipy==1.13.1 scikit-learn==1.5.2
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: blend-input-*
+          path: inputs
+      - uses: actions/download-artifact@v4
+        with:
+          name: blend-input-3
+          run-id: 50305804553
+          github-token: ${{ github.token }}
+          path: inputs/blend-input-3
+      - uses: actions/download-artifact@v4
+        with:
+          name: expanded-eight-subject-model
+          run-id: 49922666939
+          github-token: ${{ github.token }}
+          path: eight
+      - run: OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2 python -u scripts/locked-blend.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: independent-blend-report
+          path: locked-*.json
+          if-no-files-found: error
