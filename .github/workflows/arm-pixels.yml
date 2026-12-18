@@ -2,7 +2,7 @@ name: Single-view arm and palm trajectories
 on:
   push:
     branches: ['validation/rtmw3d-accuracy']
-    paths: ['.github/workflows/arm-pixels.yml']
+    paths: ['.github/workflows/arm-pixels.yml','scripts/arm-pixels.py']
   workflow_dispatch:
 permissions:
   contents: read
