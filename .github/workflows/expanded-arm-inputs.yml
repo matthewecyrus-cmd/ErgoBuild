@@ -13,7 +13,6 @@ jobs:
       matrix:
         include:
           - {subject: '4665', task: QuickLifting}
-          - {subject: '4687', task: QuickLifting}
     runs-on: ubuntu-24.04
     env:
       ACTIVITY: ${{ matrix.task }}
@@ -36,8 +35,39 @@ jobs:
               assert 'for c in (0,2)' in s and 'range(1,7)' in s
               path.write_text(s.replace("('Crouching','Lifting','SideOverhead')",repr((task,))).replace('for c in (0,2)','for c in '+repr(cameras)).replace('range(1,7)','[6]' if os.environ['SUBJECTS']=='4687' else '[5]'))
           PY
+          # Keep raw video only in this ephemeral job, reuse it for both passes.
+          cat >> scripts/comfi_recovery_archive.py <<'PY'
+
+          _original=get_archive
+          from pathlib import Path
+          class CachedInput:
+              def __init__(self,name):
+                  self.name=name
+                  self.root=Path('video-cache')
+              def __enter__(self):
+                  if not self.root.exists():
+                      self.root.mkdir()
+                      import os
+                      with _original(self.name) as z:
+                          for member in z.namelist():
+                              if member.endswith('.mp4') and member.split('/')[-3:-1]==[os.environ['SUBJECTS'],os.environ['ACTIVITY']]:
+                                  if member.split('/')[-1] in ('camera_0.mp4','camera_2.mp4','camera_4.mp4','camera_6.mp4'):
+                                      cam=int(member[-5])
+                                      if (cam in (4,6))==(os.environ['ACTIVITY'] in ('Crouching','Lifting','SideOverhead')):
+                                          (self.root/member.split('/')[-1]).write_bytes(z.read(member))
+                  return self
+              def namelist(self):
+                  import os
+                  return [os.environ['SUBJECTS']+'/'+os.environ['ACTIVITY']+'/'+p.name for p in self.root.glob('*.mp4')]
+              def read(self,member):
+                  return (self.root/member.split('/')[-1]).read_bytes()
+              def __exit__(self,*args):
+                  pass
+          get_archive=CachedInput
+          PY
           python -u scripts/track-pixels.py
           python -u scripts/arm-pixels.py
+          rm -r video-cache
       - uses: actions/upload-artifact@v4
         with:
           name: expanded-${{ matrix.subject }}-${{ matrix.task }}
