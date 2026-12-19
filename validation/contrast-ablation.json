@@ -1,0 +1,354 @@
+{
+  "exact": {
+    "baseline": {
+      "reference": 3290,
+      "available": 3274,
+      "coverage": 0.9951367781155015,
+      "mae": 37.74589790869052,
+      "p90": 143.18531900405944,
+      "bias": -10.337963019243158,
+      "bandAgreement": 0.6792913866829566,
+      "finalPass": false
+    },
+    "withoutContrastGate": {
+      "reference": 3290,
+      "available": 3274,
+      "coverage": 0.9951367781155015,
+      "mae": 32.10689129177397,
+      "p90": 136.27145508239283,
+      "bias": -6.443235081443313,
+      "bandAgreement": 0.7122785583384239,
+      "finalPass": false
+    },
+    "withContrastGate": {
+      "reference": 3290,
+      "available": 3274,
+      "coverage": 0.9951367781155015,
+      "mae": 32.147582932734366,
+      "p90": 136.27145508239283,
+      "bias": -6.48392672240371,
+      "bandAgreement": 0.7122785583384239,
+      "finalPass": false
+    }
+  },
+  "common": {
+    "baseline": {
+      "reference": 8677,
+      "available": 8613,
+      "coverage": 0.9926241788636626,
+      "mae": 33.12968191546958,
+      "p90": 139.16996913400163,
+      "bias": -19.818009004680462,
+      "bandAgreement": 0.6869847904330663,
+      "finalPass": false
+    },
+    "withoutContrastGate": {
+      "reference": 8677,
+      "available": 8613,
+      "coverage": 0.9926241788636626,
+      "mae": 29.962632389080333,
+      "p90": 128.7510398564087,
+      "bias": -17.286775910305863,
+      "bandAgreement": 0.7082317427145013,
+      "finalPass": false
+    },
+    "withContrastGate": {
+      "reference": 8677,
+      "available": 8613,
+      "coverage": 0.9926241788636626,
+      "mae": 30.037710827028324,
+      "p90": 129.9198461610242,
+      "bias": -17.361854348253853,
+      "bandAgreement": 0.7081156391501219,
+      "finalPass": false
+    }
+  },
+  "PM_000": {
+    "baseline": {
+      "reference": 435,
+      "available": 421,
+      "coverage": 0.967816091954023,
+      "mae": 56.13894844041616,
+      "p90": 144.0743342640612,
+      "bias": -50.4450418781035,
+      "bandAgreement": 0.517814726840855,
+      "finalPass": false
+    },
+    "withoutContrastGate": {
+      "reference": 435,
+      "available": 421,
+      "coverage": 0.967816091954023,
+      "mae": 46.999502657715745,
+      "p90": 133.60687199238154,
+      "bias": -39.90421427999903,
+      "bandAgreement": 0.5558194774346793,
+      "finalPass": false
+    },
+    "withContrastGate": {
+      "reference": 435,
+      "available": 421,
+      "coverage": 0.967816091954023,
+      "mae": 47.06450190958799,
+      "p90": 133.60687199238154,
+      "bias": -39.969213531871276,
+      "bandAgreement": 0.5558194774346793,
+      "finalPass": false
+    }
+  },
+  "PM_012": {
+    "baseline": {
+      "reference": 793,
+      "available": 793,
+      "coverage": 1.0,
+      "mae": 39.81361042843382,
+      "p90": 139.79104706480146,
+      "bias": 0.425504741919287,
+      "bandAgreement": 0.6809583858764187,
+      "finalPass": false
+    },
+    "withoutContrastGate": {
+      "reference": 793,
+      "available": 793,
+      "coverage": 1.0,
+      "mae": 31.586687865193248,
+      "p90": 136.45766467357186,
+      "bias": 6.513389393052973,
+      "bandAgreement": 0.7364438839848676,
+      "finalPass": false
+    },
+    "withContrastGate": {
+      "reference": 793,
+      "available": 793,
+      "coverage": 1.0,
+      "mae": 31.720180611052168,
+      "p90": 136.45766467357186,
+      "bias": 6.379896647194053,
+      "bandAgreement": 0.7364438839848676,
+      "finalPass": false
+    }
+  },
+  "PM_023": {
+    "baseline": {
+      "reference": 562,
+      "available": 542,
+      "coverage": 0.9644128113879004,
+      "mae": 44.687378578331824,
+      "p90": 158.54327095669697,
+      "bias": -42.81461623285038,
+      "bandAgreement": 0.6309963099630996,
+      "finalPass": false
+    },
+    "withoutContrastGate": {
+      "reference": 562,
+      "available": 542,
+      "coverage": 0.9644128113879004,
+      "mae": 38.589182470553546,
+      "p90": 158.54327095669697,
+      "bias": -36.329943645409145,
+      "bandAgreement": 0.6808118081180812,
+      "finalPass": false
+    },
+    "withContrastGate": {
+      "reference": 562,
+      "available": 542,
+      "coverage": 0.9644128113879004,
+      "mae": 38.75053877360786,
+      "p90": 158.54327095669697,
+      "bias": -36.49129994846346,
+      "bandAgreement": 0.6808118081180812,
+      "finalPass": false
+    }
+  },
+  "PM_032": {
+    "baseline": {
+      "reference": 860,
+      "available": 859,
+      "coverage": 0.9988372093023256,
+      "mae": 32.24785869839294,
+      "p90": 162.09078025956325,
+      "bias": 17.95184261991638,
+      "bandAgreement": 0.7450523864959255,
+      "finalPass": false
+    },
+    "withoutContrastGate": {
+      "reference": 860,
+      "available": 859,
+      "coverage": 0.9988372093023256,
+      "mae": 30.414935400428366,
+      "p90": 153.7882620350819,
+      "bias": 14.34384473544945,
+      "bandAgreement": 0.7532013969732246,
+      "finalPass": false
+    },
+    "withContrastGate": {
+      "reference": 860,
+      "available": 859,
+      "coverage": 0.9988372093023256,
+      "mae": 30.414935400428366,
+      "p90": 153.7882620350819,
+      "bias": 14.34384473544945,
+      "bandAgreement": 0.7532013969732246,
+      "finalPass": false
+    }
+  },
+  "PM_039": {
+    "baseline": {
+      "reference": 1202,
+      "available": 1201,
+      "coverage": 0.9991680532445923,
+      "mae": 33.86550272104082,
+      "p90": 133.67996337201643,
+      "bias": -23.619638938526805,
+      "bandAgreement": 0.6877601998334721,
+      "finalPass": false
+    },
+    "withoutContrastGate": {
+      "reference": 1202,
+      "available": 1201,
+      "coverage": 0.9991680532445923,
+      "mae": 28.44004869633924,
+      "p90": 103.1777866779367,
+      "bias": -18.13651778618476,
+      "bandAgreement": 0.7218984179850125,
+      "finalPass": false
+    },
+    "withContrastGate": {
+      "reference": 1202,
+      "available": 1201,
+      "coverage": 0.9991680532445923,
+      "mae": 28.44004869633924,
+      "p90": 103.1777866779367,
+      "bias": -18.13651778618476,
+      "bandAgreement": 0.7218984179850125,
+      "finalPass": false
+    }
+  },
+  "PM_101": {
+    "baseline": {
+      "reference": 436,
+      "available": 426,
+      "coverage": 0.9770642201834863,
+      "mae": 12.551901441265846,
+      "p90": 32.96448059717514,
+      "bias": -7.348636550942762,
+      "bandAgreement": 0.784037558685446,
+      "finalPass": false
+    },
+    "withoutContrastGate": {
+      "reference": 436,
+      "available": 426,
+      "coverage": 0.9770642201834863,
+      "mae": 12.551901441265846,
+      "p90": 32.96448059717514,
+      "bias": -7.348636550942762,
+      "bandAgreement": 0.784037558685446,
+      "finalPass": false
+    },
+    "withContrastGate": {
+      "reference": 436,
+      "available": 426,
+      "coverage": 0.9770642201834863,
+      "mae": 12.551901441265846,
+      "p90": 32.96448059717514,
+      "bias": -7.348636550942762,
+      "bandAgreement": 0.784037558685446,
+      "finalPass": false
+    }
+  },
+  "PM_109": {
+    "baseline": {
+      "reference": 1653,
+      "available": 1652,
+      "coverage": 0.999395039322444,
+      "mae": 31.489724928442914,
+      "p90": 106.7066051619518,
+      "bias": -30.423266549916114,
+      "bandAgreement": 0.6313559322033898,
+      "finalPass": false
+    },
+    "withoutContrastGate": {
+      "reference": 1653,
+      "available": 1652,
+      "coverage": 0.999395039322444,
+      "mae": 29.853020784833895,
+      "p90": 106.7066051619518,
+      "bias": -28.786562406307095,
+      "bandAgreement": 0.6483050847457628,
+      "finalPass": false
+    },
+    "withContrastGate": {
+      "reference": 1653,
+      "available": 1652,
+      "coverage": 0.999395039322444,
+      "mae": 29.916724802932865,
+      "p90": 106.7066051619518,
+      "bias": -28.850266424406065,
+      "bandAgreement": 0.6483050847457628,
+      "finalPass": false
+    }
+  },
+  "PM_114": {
+    "baseline": {
+      "reference": 1547,
+      "available": 1547,
+      "coverage": 1.0,
+      "mae": 24.950896159521296,
+      "p90": 117.20256868032745,
+      "bias": -18.119327292000996,
+      "bandAgreement": 0.81060116354234,
+      "finalPass": false
+    },
+    "withoutContrastGate": {
+      "reference": 1547,
+      "available": 1547,
+      "coverage": 1.0,
+      "mae": 24.950896159521296,
+      "p90": 117.20256868032745,
+      "bias": -18.119327292000996,
+      "bandAgreement": 0.81060116354234,
+      "finalPass": false
+    },
+    "withContrastGate": {
+      "reference": 1547,
+      "available": 1547,
+      "coverage": 1.0,
+      "mae": 24.950896159521296,
+      "p90": 117.20256868032745,
+      "bias": -18.119327292000996,
+      "bandAgreement": 0.81060116354234,
+      "finalPass": false
+    }
+  },
+  "PM_122": {
+    "baseline": {
+      "reference": 1189,
+      "available": 1172,
+      "coverage": 0.9857022708158116,
+      "mae": 35.47623672430418,
+      "p90": 154.1264882018081,
+      "bias": -27.49159027492939,
+      "bandAgreement": 0.6143344709897611,
+      "finalPass": false
+    },
+    "withoutContrastGate": {
+      "reference": 1189,
+      "available": 1172,
+      "coverage": 0.9857022708158116,
+      "mae": 33.08149920608928,
+      "p90": 151.5340530020934,
+      "bias": -25.075512130000643,
+      "bandAgreement": 0.6313993174061433,
+      "finalPass": false
+    },
+    "withContrastGate": {
+      "reference": 1189,
+      "available": 1172,
+      "coverage": 0.9857022708158116,
+      "mae": 33.35516132160701,
+      "p90": 151.5340530020934,
+      "bias": -25.34917424551837,
+      "bandAgreement": 0.6305460750853242,
+      "finalPass": false
+    }
+  }
+}
