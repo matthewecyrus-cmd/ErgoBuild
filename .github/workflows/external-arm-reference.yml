@@ -1,0 +1,23 @@
+name: Independent optical arm reference
+on:
+  push:
+    branches: ['validation/rtmw3d-accuracy']
+    paths: ['.github/workflows/external-arm-reference.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 remotezip==0.12.3
+      - run: python scripts/external-arm-reference.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: external-reference
+          path: reference/
+          retention-days: 1
