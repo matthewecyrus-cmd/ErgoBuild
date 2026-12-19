@@ -1,0 +1,67 @@
+{
+  "expanded-geometry": {
+    "id": 17323956277,
+    "run": 50523205898,
+    "sha256": "9d98cb81fa3b188124f27d181e2657aafcf61661bf179b6a5fad5bafcae3f74b"
+  },
+  "expanded-4665-Crouching": {
+    "id": 17324176523,
+    "run": 50523129612,
+    "sha256": "44272e7e3fa5d5d62d13e2a83069a85ee0e03c410b1ea05c015a0fa5e7c54511"
+  },
+  "expanded-4687-Crouching": {
+    "id": 17324036542,
+    "run": 50523129612,
+    "sha256": "d5a60be7ec9025e517ac38b79f9f76f2390bba59f7a9864f9c5a096e501deadc"
+  },
+  "expanded-4687-Hammering": {
+    "id": 17324017302,
+    "run": 50523129612,
+    "sha256": "73be49ab16d437e8d4b1d5dc2c4063b9779bf965a088b210676e2a28eef0c249"
+  },
+  "expanded-4665-Hammering": {
+    "id": 17324340816,
+    "run": 50523129612,
+    "sha256": "ed17a95910853c3aeb42d60f549b51208364c132630b5b471a05a64efb80fa50"
+  },
+  "expanded-4687-SideOverhead": {
+    "id": 17323982191,
+    "run": 50523129612,
+    "sha256": "2a5c3c7383b70147fe8e9a46ba1c4f6f21e97cb74aaee11dba7eedb173393688"
+  },
+  "expanded-4687-QuickLifting": {
+    "id": 17324350963,
+    "run": 50523307946,
+    "sha256": "83f905b33ac24301213b9efb7e3db8ee7c6e1617aa47e64071bc962902594c24"
+  },
+  "expanded-4665-FrontOverhead": {
+    "id": 17323833123,
+    "run": 50523129612,
+    "sha256": "5402ebcbc6507b95d2ce1af288cca7672774887216ef79fe57742dd4476270e9"
+  },
+  "expanded-4665-Lifting": {
+    "id": 17323812399,
+    "run": 50523129612,
+    "sha256": "cb745a2f5b1c88615bf7e01f6d3322be2e7bf284f963cd4603671c91bf7fd8f4"
+  },
+  "expanded-4687-Lifting": {
+    "id": 17323564104,
+    "run": 50523129612,
+    "sha256": "e1c552b925e4925ae46b0d37dcdbf297d843ff7a845eee7a02a37b89089b50f9"
+  },
+  "expanded-4665-QuickLifting": {
+    "id": 17323219803,
+    "run": 50523497908,
+    "sha256": "18e16438fbb7eb0244b25fb62a84a59e7e6edad9a55cff230e5234b8f2a52444"
+  },
+  "expanded-4665-SideOverhead": {
+    "id": 17324177216,
+    "run": 50523129612,
+    "sha256": "dd55cca74166dd0244d57f192da015995a256055a0b19e4a9a2589af33747699"
+  },
+  "expanded-4612-FrontOverhead": {
+    "id": 17324575322,
+    "run": 50523259623,
+    "sha256": "b8a6434e44e92925508e51fd506c6b8487c541651fa5fb329abf52a28639cdf2"
+  }
+}
