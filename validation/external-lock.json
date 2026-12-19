@@ -1,0 +1,13 @@
+{
+  "seqarm-all-78.npz": "b354b508b1b8c92621b6c625bb1836bed510a9bf50d37b8cd56490af7cebdd0a",
+  "seqarm-all-79.npz": "436bd6dc43b241cb1cd826771ce75534837a10857e512ead5074c3cab7ae8fd4",
+  "limb-all-70.npz": "8d3cacc07fea07427c5a553c09c05413b4f75905340ca1a28a1648d84d83f9dc",
+  "limb-all-71.npz": "ec2004b6dba2b6084b6bd33a3f14aba129a25fb3665beda800103b0a3266a1cc",
+  "compact-all-87.npz": "f98fefdb2c29d0246b5d745828098642187f9b6eccc0572c69e63b9034fd90d2",
+  "compact-all-88.npz": "b0ff213b4ea7eae83fb0618f48d8660cc8f29ba9565c6fbfe6d41aaad5a061c4",
+  "axis-all-93.npz": "cb84ef2835b3aaf0ea9f48eace36872377f9db57b8919d030e7e9bb22f7163e9",
+  "axis-all-94.npz": "f713b548ef5f7310aa1fc86679c140d6a3b9c00c86dbcb3fa8ecc492d7b72df3",
+  "armtree-all-0.joblib": "7c0710ee3e8854684b91a7167de87b6c0057337c729c0c90d67a058e72ed3e8b",
+  "armtree-all-1.joblib": "2d89a595d4b22e2e47206910babb7728cfd1fa1dce2e946303431ce755c302a7",
+  "external-predictions.json": "10b77a137a94fd93cf5d77d64652d47b0ab9d7bcbf9afc93a8e380740d0681c6"
+}
