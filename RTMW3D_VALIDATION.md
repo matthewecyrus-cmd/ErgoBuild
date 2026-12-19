@@ -1,5 +1,7 @@
 # RTMW3D experimental branch
 
+[Frozen COMFI transfer checks](validation/FROZEN_ARM_TRANSFER.md) • December 19, 2026. The pooled pass did not transfer to new viewpoints or activities. None of 24 new recordings passed all three angles. Automatic release remains blocked.
+
 [Single-camera COMFI arm results and replay](validation/SINGLE_ARM_REVIEW.md) • December 19, 2026. All three measures passed in the pooled two-person exploration. The eight-person comparison failed. Release remains blocked.
 
 ## Right-arm tracking comparison • December 19, 2026
