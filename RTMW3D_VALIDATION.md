@@ -1,5 +1,39 @@
 # RTMW3D experimental branch
 
+## Right-arm occlusion review • December 19, 2026
+
+**The left elbow passed in both views for this exercise. Both right-arm measurements remain below target.** Only offline review changed. The guard withheld all 18,412 external samples from automatic scoring. All 5,454 previously scored COMFI predictions were identical. This is a noncommercial research comparison on familiar REHAB24-6 recordings. We compared several rules on these recordings, so independent validation remains outstanding.
+
+[Per-person results](validation/arm-occlusion.json) · [Estimator](scripts/occlusion_review.py) · [Contrast comparison](validation/contrast-ablation.json)
+
+The primary comparison uses the same four equal-length recordings per view as below, with 3,488 sampled frames each. Each estimate uses a single camera. Coverage and agreement apply to review estimates. The gates remain MAE ≤5°, P90 ≤10°, coverage ≥95% and band agreement ≥85%.
+
+| View | Measurement | Prior MAE | Revised MAE | P90 | Coverage | Band agreement |
+|---|---|---:|---:|---:|---:|---:|
+| 17 | Left elbow | 2.97° | 2.97° | 7.18° | 100% | 100% |
+| 18 | Left elbow | 4.21° | 4.21° | 8.87° | 99.86% | 99.71% |
+| 17 | Right elbow | 6.30° | 6.30° | 13.08° | 100% | 99.86% |
+| 18 | Right elbow | 10.64° | 9.58° | 19.62° | 99.86% | 98.97% |
+| 17 | Right upper arm | 14.96° | 14.96° | 38.07° | 95.29% | 78.41% |
+| 18 | Right upper arm | 37.75° | 32.11° | 136.27° | 99.51% | 71.23% |
+
+For short low-visibility conflicts between projected and depth-based elbow flexion, the estimator interpolates only the projected component between finite anchors at most one second apart. For a raised hand and poorly visible right elbow in a left-facing side view, it checks the shoulder-to-elbow direction in three image tracks and keeps the larger absolute pitch. This approximation can overstate flexion or confuse forward and backward movement. Missing estimates stayed missing. Upper-arm pitch had 3,290 usable reference samples per view after the existing near-singularity check.
+
+Across all nine participants, including five with a one-frame length discrepancy, camera 18 right-elbow MAE fell from 10.91° to 9.90° and right upper-arm MAE from 33.13° to 29.96°. Eight and seven people respectively improved in MAE. The others were unchanged. Camera 17 predictions did not change. The left elbow had limited movement during this exercise.
+
+We also tested a requirement for overhead image contrast using a recording median and neighboring frames ±0.2 seconds apart. Camera 18 upper-arm MAE was 32.15° with it and 32.11° without it on matched recordings. Camera 17 was unchanged. The default omits this requirement.
+
+Run from the validation data directory with the previous track files, reference files, COMFI inputs and arm-motion-review.json present. Adjust the scripts path for the checkout.
+
+```sh
+python -m unittest discover -s scripts -p 'test_arm*.py'
+python -m unittest discover -s scripts -p 'test_occlusion.py'
+python scripts/score_occlusion.py
+python scripts/verify_occlusion.py
+# Optional after unpacking the temporal-18 artifact under contrast/
+python scripts/contrast_ablation.py
+```
+
 ## Motion-based review across two views • December 18, 2026
 
 **Left elbow review estimates passed the pooled limits in each view. Both right-arm angles failed. Automatic scoring remains blocked for all 18 external recordings.** These are offline measurements in a research evaluation. No browser or production release changed.
