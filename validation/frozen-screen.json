@@ -1,0 +1,416 @@
+{
+  "control": {
+    "total": 12,
+    "supported": 12,
+    "allPass": 3,
+    "supportedButFailed": 9,
+    "trials": {
+      "4801-Crouching-0": {
+        "ratio": 0.597579449952218,
+        "supported": true,
+        "passed": [
+          "leftElbow",
+          "rightElbow"
+        ],
+        "samples": 216
+      },
+      "4801-Crouching-2": {
+        "ratio": 0.4305853020585306,
+        "supported": true,
+        "passed": [
+          "leftElbow",
+          "rightElbow"
+        ],
+        "samples": 216
+      },
+      "4801-Lifting-0": {
+        "ratio": 0.5057007950505205,
+        "supported": true,
+        "passed": [
+          "leftElbow"
+        ],
+        "samples": 262
+      },
+      "4801-Lifting-2": {
+        "ratio": 0.45201495362316174,
+        "supported": true,
+        "passed": [
+          "leftElbow"
+        ],
+        "samples": 262
+      },
+      "4801-SideOverhead-0": {
+        "ratio": 0.8332013325505693,
+        "supported": true,
+        "passed": [
+          "leftElbow",
+          "rightUpper"
+        ],
+        "samples": 1104
+      },
+      "4801-SideOverhead-2": {
+        "ratio": 0.7684883016626632,
+        "supported": true,
+        "passed": [
+          "leftElbow",
+          "rightUpper"
+        ],
+        "samples": 1104
+      },
+      "4827-Crouching-0": {
+        "ratio": 0.42789719770710927,
+        "supported": true,
+        "passed": [
+          "leftElbow",
+          "rightElbow",
+          "rightUpper"
+        ],
+        "samples": 173
+      },
+      "4827-Crouching-2": {
+        "ratio": 0.4646403740800528,
+        "supported": true,
+        "passed": [
+          "leftElbow",
+          "rightElbow",
+          "rightUpper"
+        ],
+        "samples": 173
+      },
+      "4827-Lifting-0": {
+        "ratio": 0.4129374413255058,
+        "supported": true,
+        "passed": [
+          "leftElbow",
+          "rightElbow",
+          "rightUpper"
+        ],
+        "samples": 311
+      },
+      "4827-Lifting-2": {
+        "ratio": 0.39418112702137437,
+        "supported": true,
+        "passed": [
+          "leftElbow",
+          "rightElbow"
+        ],
+        "samples": 311
+      },
+      "4827-SideOverhead-0": {
+        "ratio": 0.9901435440970131,
+        "supported": true,
+        "passed": [
+          "leftElbow"
+        ],
+        "samples": 661
+      },
+      "4827-SideOverhead-2": {
+        "ratio": 0.9502919518713104,
+        "supported": true,
+        "passed": [
+          "leftElbow",
+          "rightUpper"
+        ],
+        "samples": 661
+      }
+    }
+  },
+  "views": {
+    "total": 12,
+    "supported": 0,
+    "allPass": 0,
+    "supportedButFailed": 0,
+    "trials": {
+      "4801-Crouching-4": {
+        "ratio": 1.6049873169846591,
+        "supported": false,
+        "passed": [],
+        "samples": 216
+      },
+      "4801-Crouching-6": {
+        "ratio": 1.5455197076985967,
+        "supported": false,
+        "passed": [],
+        "samples": 216
+      },
+      "4801-Lifting-4": {
+        "ratio": 1.221443843330736,
+        "supported": false,
+        "passed": [
+          "leftElbow"
+        ],
+        "samples": 262
+      },
+      "4801-Lifting-6": {
+        "ratio": 1.1354751052677774,
+        "supported": false,
+        "passed": [
+          "leftElbow"
+        ],
+        "samples": 262
+      },
+      "4801-SideOverhead-4": {
+        "ratio": 2.50441474568264,
+        "supported": false,
+        "passed": [],
+        "samples": 1104
+      },
+      "4801-SideOverhead-6": {
+        "ratio": 2.4531375567697404,
+        "supported": false,
+        "passed": [],
+        "samples": 1104
+      },
+      "4827-Crouching-4": {
+        "ratio": 1.661339935518452,
+        "supported": false,
+        "passed": [],
+        "samples": 173
+      },
+      "4827-Crouching-6": {
+        "ratio": 1.8625457909822984,
+        "supported": false,
+        "passed": [],
+        "samples": 173
+      },
+      "4827-Lifting-4": {
+        "ratio": 1.2453713194056861,
+        "supported": false,
+        "passed": [],
+        "samples": 311
+      },
+      "4827-Lifting-6": {
+        "ratio": 1.2922271215920842,
+        "supported": false,
+        "passed": [],
+        "samples": 311
+      },
+      "4827-SideOverhead-4": {
+        "ratio": 2.943576158545548,
+        "supported": false,
+        "passed": [],
+        "samples": 661
+      },
+      "4827-SideOverhead-6": {
+        "ratio": 2.9932814405398163,
+        "supported": false,
+        "passed": [],
+        "samples": 661
+      }
+    }
+  },
+  "activities": {
+    "total": 12,
+    "supported": 2,
+    "allPass": 0,
+    "supportedButFailed": 2,
+    "trials": {
+      "4801-FrontOverhead-0": {
+        "ratio": 2.031087843033111,
+        "supported": false,
+        "passed": [],
+        "samples": 890
+      },
+      "4801-FrontOverhead-2": {
+        "ratio": 1.812212719370982,
+        "supported": false,
+        "passed": [],
+        "samples": 890
+      },
+      "4801-Hammering-0": {
+        "ratio": 1.3615972820856814,
+        "supported": false,
+        "passed": [
+          "rightUpper"
+        ],
+        "samples": 329
+      },
+      "4801-Hammering-2": {
+        "ratio": 1.4264830380485403,
+        "supported": false,
+        "passed": [
+          "rightElbow"
+        ],
+        "samples": 329
+      },
+      "4801-QuickLifting-0": {
+        "ratio": 1.6826381467391505,
+        "supported": false,
+        "passed": [
+          "rightElbow"
+        ],
+        "samples": 245
+      },
+      "4801-QuickLifting-2": {
+        "ratio": 1.6085686864262114,
+        "supported": false,
+        "passed": [],
+        "samples": 245
+      },
+      "4827-FrontOverhead-0": {
+        "ratio": 2.635711387506382,
+        "supported": false,
+        "passed": [],
+        "samples": 499
+      },
+      "4827-FrontOverhead-2": {
+        "ratio": 2.52508409789319,
+        "supported": false,
+        "passed": [],
+        "samples": 499
+      },
+      "4827-Hammering-0": {
+        "ratio": 1.8212674938524662,
+        "supported": false,
+        "passed": [
+          "rightUpper"
+        ],
+        "samples": 369
+      },
+      "4827-Hammering-2": {
+        "ratio": 1.9076075540286819,
+        "supported": false,
+        "passed": [
+          "rightUpper"
+        ],
+        "samples": 369
+      },
+      "4827-QuickLifting-0": {
+        "ratio": 0.6150857692959982,
+        "supported": true,
+        "passed": [],
+        "samples": 266
+      },
+      "4827-QuickLifting-2": {
+        "ratio": 0.6070735243691792,
+        "supported": true,
+        "passed": [],
+        "samples": 266
+      }
+    }
+  },
+  "research": {
+    "total": 9,
+    "supported": 0,
+    "allPass": 0,
+    "supportedButFailed": 0,
+    "trials": {
+      "PM_000": {
+        "ratio": 1.439017375986203,
+        "supported": false,
+        "passed": [],
+        "samples": 435
+      },
+      "PM_012": {
+        "ratio": 1.0934510083584472,
+        "supported": false,
+        "passed": [],
+        "samples": 801
+      },
+      "PM_023": {
+        "ratio": 1.193628747216542,
+        "supported": false,
+        "passed": [],
+        "samples": 570
+      },
+      "PM_032": {
+        "ratio": 2.0789773322594405,
+        "supported": false,
+        "passed": [],
+        "samples": 984
+      },
+      "PM_039": {
+        "ratio": 1.807023037595868,
+        "supported": false,
+        "passed": [],
+        "samples": 1268
+      },
+      "PM_101": {
+        "ratio": 2.5876135552739603,
+        "supported": false,
+        "passed": [],
+        "samples": 436
+      },
+      "PM_109": {
+        "ratio": 2.0531952169430907,
+        "supported": false,
+        "passed": [],
+        "samples": 1742
+      },
+      "PM_114": {
+        "ratio": 1.8298883583852088,
+        "supported": false,
+        "passed": [],
+        "samples": 1723
+      },
+      "PM_122": {
+        "ratio": 2.200183060654447,
+        "supported": false,
+        "passed": [],
+        "samples": 1247
+      }
+    }
+  },
+  "alternate": {
+    "total": 9,
+    "supported": 0,
+    "allPass": 0,
+    "supportedButFailed": 0,
+    "trials": {
+      "PM_000": {
+        "ratio": 2.1494789256069335,
+        "supported": false,
+        "passed": [],
+        "samples": 435
+      },
+      "PM_012": {
+        "ratio": 1.4572939775953055,
+        "supported": false,
+        "passed": [],
+        "samples": 801
+      },
+      "PM_023": {
+        "ratio": 1.7696710201646904,
+        "supported": false,
+        "passed": [],
+        "samples": 570
+      },
+      "PM_032": {
+        "ratio": 1.5985913957707836,
+        "supported": false,
+        "passed": [],
+        "samples": 984
+      },
+      "PM_039": {
+        "ratio": 1.35258554516658,
+        "supported": false,
+        "passed": [],
+        "samples": 1268
+      },
+      "PM_101": {
+        "ratio": 1.6106879204514029,
+        "supported": false,
+        "passed": [],
+        "samples": 436
+      },
+      "PM_109": {
+        "ratio": 1.3369537668230682,
+        "supported": false,
+        "passed": [],
+        "samples": 1742
+      },
+      "PM_114": {
+        "ratio": 1.1887723967044759,
+        "supported": false,
+        "passed": [],
+        "samples": 1723
+      },
+      "PM_122": {
+        "ratio": 1.4196262082085955,
+        "supported": false,
+        "passed": [],
+        "samples": 1247
+      }
+    }
+  }
+}
