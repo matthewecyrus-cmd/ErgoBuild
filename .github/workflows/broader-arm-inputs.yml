@@ -1,0 +1,96 @@
+name: Broader arm training inputs
+on:
+  push:
+    paths: ['.github/workflows/broader-arm-inputs.yml']
+    branches: ['validation/rtmw3d-accuracy']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  extract:
+    strategy:
+      fail-fast: false
+      matrix:
+        subject: ['1012','1118','1508']
+        task: [Crouching, SideOverhead, FrontOverhead, Hammering, QuickLifting]
+    runs-on: ubuntu-24.04
+    env:
+      ACTIVITY: ${{ matrix.task }}
+      SUBJECTS: ${{ matrix.subject }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install onnxruntime==1.22.0 numpy==1.26.4 mediapipe==0.10.21 opencv-contrib-python==4.10.0.84 remotezip==0.12.3
+      - run: |
+          curl -fsSL --retry 3 -o pose.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
+          curl -fsSL --retry 3 -o model.zip https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-l_simcc-ucoco_dw-ucoco_270e-384x288-2438fd99_20230728.zip
+          python - <<'PY'
+          import os,pathlib
+          task=os.environ['ACTIVITY']
+          cameras=(4,6) if task in ('Crouching','Lifting','SideOverhead') else (0,2)
+          for path in map(pathlib.Path,['scripts/track-pixels.py','scripts/arm-pixels.py']):
+              s=path.read_text()
+              assert 'for c in (0,2)' in s and 'range(1,7)' in s
+              path.write_text(s.replace("('Crouching','Lifting','SideOverhead')",repr((task,))).replace('for c in (0,2)','for c in '+repr(cameras)).replace('range(1,7)','[1]'))
+          PY
+          # Keep raw video only in this ephemeral job, reuse it for both passes.
+          cat >> scripts/comfi_recovery_archive.py <<'PY'
+
+          _original=get_archive
+          from pathlib import Path
+          class CachedInput:
+              def __init__(self,name):
+                  self.name=name
+                  self.root=Path('video-cache')
+              def __enter__(self):
+                  if not self.root.exists():
+                      self.root.mkdir()
+                      import os
+                      with _original(self.name) as z:
+                          for member in z.namelist():
+                              if member.endswith('.mp4') and member.split('/')[-3:-1]==[os.environ['SUBJECTS'],os.environ['ACTIVITY']]:
+                                  if member.split('/')[-1] in ('camera_0.mp4','camera_2.mp4','camera_4.mp4','camera_6.mp4'):
+                                      cam=int(member[-5])
+                                      if (cam in (4,6))==(os.environ['ACTIVITY'] in ('Crouching','Lifting','SideOverhead')):
+                                          (self.root/member.split('/')[-1]).write_bytes(z.read(member))
+                  return self
+              def namelist(self):
+                  import os
+                  return [os.environ['SUBJECTS']+'/'+os.environ['ACTIVITY']+'/'+p.name for p in self.root.glob('*.mp4')]
+              def read(self,member):
+                  return (self.root/member.split('/')[-1]).read_bytes()
+              def __exit__(self,*args):
+                  pass
+          get_archive=CachedInput
+          PY
+          python -u scripts/track-pixels.py
+          python -u scripts/arm-pixels.py
+          rm -r video-cache
+      - uses: actions/upload-artifact@v4
+        with:
+          name: broader-${{ matrix.subject }}-${{ matrix.task }}
+          path: |
+            arms/
+            tracks/
+          retention-days: 7
+
+  references:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install remotezip==0.12.3 numpy==1.26.4
+          sed -i "s/^ids=.*/ids={'1012','1118','1508'}/;s/^TASKS=.*/TASKS=['FrontOverhead','QuickLifting','Hammering']/" scripts/arm-geometry-targets.py
+          sed -i '/^for i in range(1,7):/,$d' scripts/arm-geometry-targets.py
+          sed -i '/^   rows=list/i\   if path not in members: continue' scripts/arm-geometry-targets.py
+          python scripts/arm-geometry-targets.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: broader-geometry
+          path: benchmark-work/
+          retention-days: 7
