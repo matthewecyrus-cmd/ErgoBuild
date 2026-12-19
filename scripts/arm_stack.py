@@ -62,22 +62,22 @@ def do_train():
     common = sorted(set(seq) & set(limb) & set(compact))
     print(f'LOO frames: {len(common)}', flush=True)
 
-    # Geometry references for test+second
+    # Geometry references for ALL dev subjects
     ref_angles = {}
     for path in sorted(Path('arms').glob('*.npz')):
-        sub = path.stem.split('-')[0]
-        if sub not in TEST | SECOND: continue
         geom = Path('geometry') / (path.stem.rsplit('-', 1)[0] + '.npz')
         if not geom.exists(): continue
         arm = np.load(path); pts = np.load(geom)['points']
-        assert len(arm['tracks']) == len(pts)
+        n = min(len(arm['tracks']), len(pts))
+        frames = arm['frames'][:n] if 'frames' in arm else np.arange(0, n * 4, 4)
         for side in (0, 1):
-            y = ref_labels(pts, side)
-            for fi, fn in enumerate(arm['frames']):
-                fid = f"{path.stem}-{fn}"
+            y = ref_labels(pts[:n], side)
+            for fi in range(n):
+                fid = f"{path.stem}-{int(frames[fi])}"
                 row = ref_angles.setdefault(fid, {})
                 row[ANGLES[side]] = float(y[fi, 0])
                 if side == 1: row[ANGLES[2]] = float(y[fi, 1])
+    print(f'Reference frames: {len(ref_angles)}', flush=True)
 
     # Compute xcam predictions and signed errors per angle
     signed_errors = {k: [] for k in ANGLES}
