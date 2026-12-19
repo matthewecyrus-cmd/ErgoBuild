@@ -1,6 +1,6 @@
-"""Learned linear fusion of arm models. Ridge regression on LOO cross-validated
-predictions against geometry references. Linear model with strong
-regularization to avoid MLP overfitting."""
+"""Cross-camera fusion with learned bias correction.
+Elbows: trimmed mean (drop 2 highest from 6 xcam predictions).
+rightUpper: xcam average + bias correction learned from LOO data."""
 import numpy as np, json, sys, math
 from pathlib import Path
 
@@ -8,7 +8,7 @@ ANGLES = ['leftElbow', 'rightElbow', 'rightUpper']
 TEST = set('3361 4162 4216 4279'.split())
 SECOND = {'4509', '4612', '4665', '4687'}
 
-# --- geometry helpers (from spatial.py / segment.py) ---
+# --- geometry helpers ---
 def _unit(x): return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-6)
 def _dot(x, y): return (x * y).sum(-1)
 def _angles(x, y): return np.degrees(np.arccos(_dot(_unit(x), _unit(y)).clip(-1, 1)))
@@ -22,43 +22,45 @@ def ref_labels(p, side):
     u = express(e - s); f = express(w - e)
     return np.column_stack([_angles(u, f), np.degrees(np.arctan2(u[:, 2], u[:, 1]))]).astype('f')
 
-# --- features ---
-def _extract(row, k):
-    v = row.get(k)
-    if v is None: return [0.0]
-    return [float(x) for x in v] if isinstance(v, list) else [float(v)]
+# --- fusion ---
+def val(v): return v[0] if isinstance(v, list) else v
 
-def build_features(seq_row, limb_row, compact_row):
-    """21 features: per angle (seq_direct, seq_recon, limb_direct, limb_recon,
-    compact_direct, direct_mean, direct_spread)."""
-    parts = []
+def xcam_pair(fid):
+    """Return the other-camera frame ID for cross-camera fusion."""
+    parts = fid.split('-')
+    cam = int(parts[2])
+    parts[2] = str(2 - cam)
+    return '-'.join(parts)
+
+def fuse_frame(fid, seq, limb, compact, biases):
+    """Fuse predictions for one frame using cross-camera averaging."""
+    other = xcam_pair(fid)
+    preds = {}
     for k in ANGLES:
-        sv = _extract(seq_row, k)
-        lv = _extract(limb_row, k)
-        cv = _extract(compact_row, k)
-        s0, s1 = sv[0], (sv[1] if len(sv) > 1 else sv[0])
-        l0, l1 = lv[0], (lv[1] if len(lv) > 1 else lv[0])
-        c0 = cv[0]
-        directs = [s0, l0, c0]
-        parts.extend([s0, s1, l0, l1, c0, np.mean(directs), max(directs) - min(directs)])
-    return np.array(parts, dtype='f')
+        vals = [val(seq[fid].get(k, [0])), val(limb[fid].get(k, [0])),
+                val(compact[fid].get(k, [0]))]
+        if other in seq:
+            vals.extend([val(seq[other].get(k, [0])), val(limb[other].get(k, [0])),
+                         val(compact[other].get(k, [0]))])
+        if k.endswith('Elbow'):
+            # Trimmed: drop 2 highest, average rest
+            vals.sort()
+            n_drop = min(2, max(0, len(vals) - 2))
+            pred = float(np.mean(vals[:len(vals) - n_drop]))
+            preds[k] = float(np.clip(pred, 0, 180))
+        else:
+            # Simple average + bias correction
+            pred = float(np.mean(vals)) - biases.get(k, 0.0)
+            preds[k] = float(np.clip(pred, -180, 180))
+    return preds
 
-# --- Ridge regression ---
-def ridge_fit(X, y, alpha):
-    Xb = np.column_stack([X, np.ones(len(X))])
-    I = np.eye(Xb.shape[1]); I[-1, -1] = 0
-    return np.linalg.solve(Xb.T @ Xb + alpha * I, Xb.T @ y)
-
-def ridge_predict(X, w):
-    return np.column_stack([X, np.ones(len(X))]) @ w
-
-# --- training ---
+# --- train: learn bias from development LOO ---
 def do_train():
-    seq_fold = json.loads(Path('seqarm-fold.json').read_text())
-    limb_fold = json.loads(Path('limb-fold.json').read_text())
-    compact_loo = json.loads(Path('compact-loo.json').read_text())
-    common = sorted(set(seq_fold) & set(limb_fold) & set(compact_loo))
-    print(f'LOO frames: {len(common)} common', flush=True)
+    seq = json.loads(Path('seqarm-fold.json').read_text())
+    limb = json.loads(Path('limb-fold.json').read_text())
+    compact = json.loads(Path('compact-loo.json').read_text())
+    common = sorted(set(seq) & set(limb) & set(compact))
+    print(f'LOO frames: {len(common)}', flush=True)
 
     # Geometry references for test+second
     ref_angles = {}
@@ -77,73 +79,54 @@ def do_train():
                 row[ANGLES[side]] = float(y[fi, 0])
                 if side == 1: row[ANGLES[2]] = float(y[fi, 1])
 
-    # Collect valid training rows
-    fids, X_list, y_list, subs = [], [], [], []
+    # Compute xcam predictions and signed errors per angle
+    signed_errors = {k: [] for k in ANGLES}
     for fid in common:
         if fid not in ref_angles: continue
         ref = ref_angles[fid]
-        if not all(k in ref for k in ANGLES): continue
-        feat = build_features(seq_fold[fid], limb_fold[fid], compact_loo[fid])
-        target = np.array([ref[k] for k in ANGLES], dtype='f')
-        if not np.isfinite(feat).all() or not np.isfinite(target).all(): continue
-        fids.append(fid)
-        X_list.append(feat)
-        y_list.append(target)
-        subs.append(fid.split('-')[0])
+        other = xcam_pair(fid)
+        for k in ANGLES:
+            if k not in ref: continue
+            vals = [val(seq[fid].get(k, [0])), val(limb[fid].get(k, [0])),
+                    val(compact[fid].get(k, [0]))]
+            if other in seq:
+                vals.extend([val(seq[other].get(k, [0])), val(limb[other].get(k, [0])),
+                             val(compact[other].get(k, [0]))])
+            pred = float(np.mean(vals))
+            err = ((pred - ref[k]) + 180) % 360 - 180
+            signed_errors[k].append(err)
 
-    X = np.array(X_list); y = np.array(y_list); subs = np.array(subs)
-    mu = np.mean(X, 0); sd = np.maximum(np.std(X, 0), 0.001)
-    Xn = np.clip(np.nan_to_num((X - mu) / sd), -4, 4)
-    print(f'Training on {len(X)} frames, {X.shape[1]} features', flush=True)
+    biases = {}
+    for k in ANGLES:
+        errs = np.array(signed_errors[k])
+        bias = float(np.mean(errs))
+        abs_errs = np.abs(errs)
+        p90_uncorr = np.sort(abs_errs)[math.ceil(0.9 * len(abs_errs)) - 1]
+        abs_corr = np.abs(errs - bias)
+        p90_corr = np.sort(abs_corr)[math.ceil(0.9 * len(abs_corr)) - 1]
+        biases[k] = bias
+        print(f'{k}: bias={bias:+.3f} LOO P90 uncorrected={p90_uncorr:.2f} corrected={p90_corr:.2f}',
+              flush=True)
 
-    # 2-fold CV to pick alpha per angle
-    test_mask = np.isin(subs, list(TEST))
-    second_mask = np.isin(subs, list(SECOND))
-    best = {}
-    for j, k in enumerate(ANGLES):
-        best_p90 = 1e9
-        for alpha in [0.1, 1, 5, 10, 50, 100, 500, 1000]:
-            errs = []
-            for tr, ev in [(test_mask, second_mask), (second_mask, test_mask)]:
-                w = ridge_fit(Xn[tr], y[tr, j:j+1], alpha)
-                p = ridge_predict(Xn[ev], w).ravel()
-                errs.extend(np.abs(p - y[ev, j]).tolist())
-            errs.sort()
-            p90 = errs[math.ceil(0.9 * len(errs)) - 1]
-            mae = np.mean(errs)
-            print(f'  {k} alpha={alpha:>6}: CV MAE={mae:.2f} P90={p90:.2f}', flush=True)
-            if p90 < best_p90:
-                best_p90 = p90; best[k] = alpha
-        print(f'  → {k} best alpha={best[k]} (CV P90={best_p90:.2f})', flush=True)
-
-    # Final models on all data
-    for j, k in enumerate(ANGLES):
-        w = ridge_fit(Xn, y[:, j:j+1], best[k])
-        pred = ridge_predict(Xn, w).ravel()
-        err = np.abs(pred - y[:, j])
-        err_s = np.sort(err)
-        print(f'{k}: alpha={best[k]} train MAE={err.mean():.2f} '
-              f'P90={err_s[math.ceil(0.9*len(err))-1]:.2f}', flush=True)
-        np.savez(f'stack-{k}.npz', w=w, mu=mu, sd=sd)
+    # For elbows, bias correction isn't used (trimmed mean handles it)
+    # For rightUpper, the bias is the key correction
+    # Save only rightUpper bias (elbows use trimmed fusion, no bias needed)
+    result = {k: float(biases[k]) for k in ANGLES}
+    Path('xcam-biases.json').write_text(json.dumps(result))
+    print(f'Saved biases: {result}', flush=True)
 
 
 def do_predict(mode):
+    """Generate fused predictions using xcam averaging."""
     seq = json.loads(Path(f'seqarm-{mode}.json').read_text())
     limb = json.loads(Path(f'limb-{mode}.json').read_text())
     compact = json.loads(Path(f'compact-{mode}.json').read_text())
     common = sorted(set(seq) & set(limb) & set(compact))
-    models = {k: dict(np.load(f'stack-{k}.npz')) for k in ANGLES}
+    biases = json.loads(Path('xcam-biases.json').read_text())
 
     result = {}
     for fid in common:
-        feat = build_features(seq[fid], limb[fid], compact[fid])
-        row = {}
-        for k in ANGLES:
-            m = models[k]
-            x = np.clip(np.nan_to_num((feat - m['mu']) / m['sd']), -4, 4).reshape(1, -1)
-            v = ridge_predict(x, m['w'])[0, 0]
-            row[k] = float(np.clip(v, 0, 180) if k.endswith('Elbow') else np.clip(v, -180, 180))
-        result[fid] = row
+        result[fid] = fuse_frame(fid, seq, limb, compact, biases)
 
     tag = 'independent' if mode == 'all' else mode
     out = Path(f'{tag}-arms.json')

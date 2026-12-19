@@ -81,9 +81,7 @@ jobs:
             seqarm-*.npz
             limb-*.npz
             compact-*.npz
-            stack-leftElbow.npz
-            stack-rightElbow.npz
-            stack-rightUpper.npz
+            xcam-biases.json
           if-no-files-found: error
 
   evaluate:
