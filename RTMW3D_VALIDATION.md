@@ -1,5 +1,7 @@
 # RTMW3D experimental branch
 
+[Expanded arm training and replay](validation/EXPANDED_ARM_TRAINING.md) • December 19, 2026. Adding 24 training videos lowered errors on both transfer groups. Only one additional recording passed all three angles. The original pooled pass is preserved by the offline review candidate. Production remains unchanged.
+
 [Frozen COMFI transfer checks](validation/FROZEN_ARM_TRANSFER.md) • December 19, 2026. The pooled pass did not transfer to new viewpoints or activities. None of 24 new recordings passed all three angles. Automatic release remains blocked.
 
 [Single-camera COMFI arm results and replay](validation/SINGLE_ARM_REVIEW.md) • December 19, 2026. All three measures passed in the pooled two-person exploration. The eight-person comparison failed. Release remains blocked.
