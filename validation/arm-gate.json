@@ -1,0 +1,243 @@
+{
+  "frozen": {
+    "pooledBothGroupsPass": false,
+    "failures": [
+      {
+        "cohort": "all",
+        "angle": "rightElbow",
+        "failed": [
+          "mae",
+          "p90"
+        ]
+      },
+      {
+        "cohort": "all",
+        "angle": "rightUpper",
+        "failed": [
+          "mae",
+          "p90"
+        ]
+      },
+      {
+        "cohort": "loo",
+        "angle": "leftElbow",
+        "failed": [
+          "mae",
+          "p90"
+        ]
+      },
+      {
+        "cohort": "loo",
+        "angle": "rightElbow",
+        "failed": [
+          "mae",
+          "p90"
+        ]
+      },
+      {
+        "cohort": "loo",
+        "angle": "rightUpper",
+        "failed": [
+          "mae",
+          "p90",
+          "bandAgreement"
+        ]
+      }
+    ]
+  },
+  "mean": {
+    "pooledBothGroupsPass": false,
+    "failures": [
+      {
+        "cohort": "all",
+        "angle": "rightElbow",
+        "failed": [
+          "p90"
+        ]
+      },
+      {
+        "cohort": "all",
+        "angle": "rightUpper",
+        "failed": [
+          "mae",
+          "p90"
+        ]
+      },
+      {
+        "cohort": "loo",
+        "angle": "leftElbow",
+        "failed": [
+          "mae",
+          "p90"
+        ]
+      },
+      {
+        "cohort": "loo",
+        "angle": "rightElbow",
+        "failed": [
+          "mae",
+          "p90"
+        ]
+      },
+      {
+        "cohort": "loo",
+        "angle": "rightUpper",
+        "failed": [
+          "mae",
+          "p90",
+          "bandAgreement"
+        ]
+      }
+    ]
+  },
+  "minus_one": {
+    "pooledBothGroupsPass": false,
+    "failures": [
+      {
+        "cohort": "all",
+        "angle": "rightUpper",
+        "failed": [
+          "mae",
+          "p90"
+        ]
+      },
+      {
+        "cohort": "loo",
+        "angle": "leftElbow",
+        "failed": [
+          "mae",
+          "p90"
+        ]
+      },
+      {
+        "cohort": "loo",
+        "angle": "rightElbow",
+        "failed": [
+          "mae",
+          "p90"
+        ]
+      },
+      {
+        "cohort": "loo",
+        "angle": "rightUpper",
+        "failed": [
+          "mae",
+          "p90",
+          "bandAgreement"
+        ]
+      }
+    ]
+  },
+  "ensemble": {
+    "pooledBothGroupsPass": false,
+    "failures": [
+      {
+        "cohort": "all",
+        "angle": "rightUpper",
+        "failed": [
+          "p90"
+        ]
+      },
+      {
+        "cohort": "loo",
+        "angle": "leftElbow",
+        "failed": [
+          "mae",
+          "p90"
+        ]
+      },
+      {
+        "cohort": "loo",
+        "angle": "rightElbow",
+        "failed": [
+          "mae",
+          "p90"
+        ]
+      },
+      {
+        "cohort": "loo",
+        "angle": "rightUpper",
+        "failed": [
+          "mae",
+          "p90",
+          "bandAgreement"
+        ]
+      }
+    ]
+  },
+  "range_experiment": {
+    "pooledBothGroupsPass": false,
+    "failures": [
+      {
+        "cohort": "loo",
+        "angle": "leftElbow",
+        "failed": [
+          "mae",
+          "p90"
+        ]
+      },
+      {
+        "cohort": "loo",
+        "angle": "rightElbow",
+        "failed": [
+          "mae",
+          "p90"
+        ]
+      },
+      {
+        "cohort": "loo",
+        "angle": "rightUpper",
+        "failed": [
+          "mae",
+          "p90",
+          "bandAgreement"
+        ]
+      }
+    ]
+  },
+  "left_revision": {
+    "pooledBothGroupsPass": false,
+    "failures": [
+      {
+        "cohort": "all",
+        "angle": "rightElbow",
+        "failed": [
+          "mae",
+          "p90"
+        ]
+      },
+      {
+        "cohort": "all",
+        "angle": "rightUpper",
+        "failed": [
+          "mae",
+          "p90"
+        ]
+      },
+      {
+        "cohort": "loo",
+        "angle": "leftElbow",
+        "failed": [
+          "p90"
+        ]
+      },
+      {
+        "cohort": "loo",
+        "angle": "rightElbow",
+        "failed": [
+          "mae",
+          "p90"
+        ]
+      },
+      {
+        "cohort": "loo",
+        "angle": "rightUpper",
+        "failed": [
+          "mae",
+          "p90",
+          "bandAgreement"
+        ]
+      }
+    ]
+  }
+}
