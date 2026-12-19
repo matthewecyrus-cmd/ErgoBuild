@@ -60,13 +60,14 @@ def palms(frame,pts):
 assert palms(np.zeros((384,288,3),np.uint8),np.ones((2,16,7))).shape==(50,3)
 
 # Research evaluation only. REHAB24-6, Černek et al., Zenodo 13305826, CC BY-NC 4.0.
-# First Exercise 1 video per person, camera 17 only. No reference inputs.
+# First Exercise 1 video per person, one camera at a time. No reference inputs.
 from remotezip import RemoteZip
 assert hashlib.sha256(raw).hexdigest()=='8cfecfc2226d8e14b510c2fd28442226c518b4d60690535753187877411d4005'
+suffix={'17':'Camera17-30fps.mp4','18':'Camera18-30fps-transposed.mp4'}[os.environ.get('CAMERA','17')]
 with RemoteZip('https://zenodo.org/records/13305826/files/videos.zip?download=1',timeout=120) as archive:
     for name in os.environ['TRIALS'].split(','):
         file=Path('input.mp4')
-        file.write_bytes(archive.read(f'Ex1/{name}-Camera17-30fps.mp4'))
+        file.write_bytes(archive.read(f'Ex1/{name}-{suffix}'))
         cap=cv2.VideoCapture(str(file));n=int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
         assert n>0 and abs(cap.get(cv2.CAP_PROP_FPS)-30)<.1
         a=[];b=[]
