@@ -32,6 +32,7 @@ class OcclusionTests(unittest.TestCase):
         v = np.zeros((12,3))
         g = np.zeros((12,90,160),np.uint8)
         np.testing.assert_array_equal(refine(a,b,v,g),v)
+        np.testing.assert_allclose(refine(a,b,v)[:,2],135)
         g[:,30:40,70:80] = 240
         np.testing.assert_allclose(refine(a,b,v,g)[:,2],135)
         b[:,:,3,6] = 1
