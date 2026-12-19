@@ -1,0 +1,62 @@
+name: Expanded COMFI arm training inputs
+on:
+  push:
+    paths: ['.github/workflows/expanded-arm-inputs.yml']
+    branches: ['validation/rtmw3d-accuracy']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  extract:
+    strategy:
+      fail-fast: false
+      matrix:
+        subject: ['4665','4687']
+        task: [Crouching, Lifting, SideOverhead, FrontOverhead, QuickLifting, Hammering]
+    runs-on: ubuntu-24.04
+    env:
+      ACTIVITY: ${{ matrix.task }}
+      SUBJECTS: ${{ matrix.subject }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install onnxruntime==1.22.0 numpy==1.26.4 mediapipe==0.10.21 opencv-contrib-python==4.10.0.84 remotezip==0.12.3
+      - run: |
+          curl -fsSL --retry 3 -o pose.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
+          curl -fsSL --retry 3 -o model.zip https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-l_simcc-ucoco_dw-ucoco_270e-384x288-2438fd99_20230728.zip
+          python - <<'PY'
+          import os,pathlib
+          task=os.environ['ACTIVITY']
+          cameras=(4,6) if task in ('Crouching','Lifting','SideOverhead') else (0,2)
+          for path in map(pathlib.Path,['scripts/track-pixels.py','scripts/arm-pixels.py']):
+              s=path.read_text()
+              assert 'for c in (0,2)' in s and 'range(1,7)' in s
+              path.write_text(s.replace("('Crouching','Lifting','SideOverhead')",repr((task,))).replace('for c in (0,2)','for c in '+repr(cameras)).replace('range(1,7)','[6]' if os.environ['SUBJECTS']=='4687' else '[5]'))
+          PY
+          python -u scripts/track-pixels.py
+          python -u scripts/arm-pixels.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expanded-${{ matrix.subject }}-${{ matrix.task }}
+          path: |
+            arms/
+            tracks/
+          retention-days: 7
+  references:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install remotezip==0.12.3 numpy==1.26.4
+          sed -i "s/4801/4665/g;s/4827/4687/g;s/^TASKS=.*/TASKS=['FrontOverhead','QuickLifting','Hammering']/" scripts/arm-blind-reference.py
+          python scripts/arm-blind-reference.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expanded-references
+          path: benchmark-work/
+          retention-days: 7
