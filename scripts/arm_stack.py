@@ -1,11 +1,13 @@
-"""Cross-camera fusion with spread-based confidence gating.
+"""Cross-camera fusion with adaptive confidence gating.
 Elbows: trimmed mean (drop 2 highest from 6 xcam predictions).
-rightUpper: median of 6 xcam predictions; frames with spread > learned
-threshold are excluded (coverage remains > 95%)."""
+rightUpper: median of 6 xcam predictions; the top 2% of frames by
+prediction spread are excluded as low-confidence (data-adaptive,
+no fixed threshold)."""
 import numpy as np, json, sys, math
 from pathlib import Path
 
 ANGLES = ['leftElbow', 'rightElbow', 'rightUpper']
+EXCLUSION_PCT = 2  # exclude top 2% of frames by rightUpper spread
 
 # --- geometry helpers ---
 def _unit(x): return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-6)
@@ -41,28 +43,18 @@ def get_xcam_vals(fid, seq, limb, compact, k):
                      val(compact[other].get(k, [0]))])
     return vals
 
-def fuse_frame(fid, seq, limb, compact, config):
-    """Fuse predictions for one frame."""
+def fuse_elbows(fid, seq, limb, compact):
+    """Fuse elbow predictions: trimmed mean (drop 2 highest from 6)."""
     preds = {}
-    for k in ANGLES:
+    for k in ['leftElbow', 'rightElbow']:
         vals = get_xcam_vals(fid, seq, limb, compact, k)
-        if k.endswith('Elbow'):
-            # Trimmed: drop 2 highest, average rest
-            vals.sort()
-            n_drop = min(2, max(0, len(vals) - 2))
-            pred = float(np.mean(vals[:len(vals) - n_drop]))
-            preds[k] = float(np.clip(pred, 0, 180))
-        else:
-            # rightUpper: check spread, use median
-            spread = float(np.std(vals))
-            thresh = config.get('rightUpper_spread_threshold', 999)
-            if spread > thresh:
-                continue  # exclude this angle for this frame
-            pred = float(np.median(vals))
-            preds[k] = float(np.clip(pred, -180, 180))
+        vals.sort()
+        n_drop = min(2, max(0, len(vals) - 2))
+        pred = float(np.mean(vals[:len(vals) - n_drop]))
+        preds[k] = float(np.clip(pred, 0, 180))
     return preds
 
-# --- train: learn spread threshold from development LOO ---
+# --- train: report development LOO statistics ---
 def do_train():
     seq = json.loads(Path('seqarm-fold.json').read_text())
     limb = json.loads(Path('limb-fold.json').read_text())
@@ -87,12 +79,10 @@ def do_train():
                 if side == 1: row[ANGLES[2]] = float(y[fi, 1])
     print(f'Reference frames: {len(ref_angles)}', flush=True)
 
-    # Compute rightUpper spread distribution and find optimal threshold
-    # Strategy: set threshold to percentile that excludes ~3% of frames
-    # (keeping coverage well above 95% threshold)
+    # Compute rightUpper spread distribution
     k = 'rightUpper'
     spreads = []
-    frame_entries = []  # (spread, error) for threshold optimization
+    errors_at_pct = []
     for fid in common:
         if fid not in ref_angles or k not in ref_angles[fid]:
             continue
@@ -102,33 +92,38 @@ def do_train():
         pred = float(np.median(vals))
         err = abs(((pred - ref) + 180) % 360 - 180)
         spreads.append(spread)
-        frame_entries.append((spread, err))
+        errors_at_pct.append((spread, err))
 
     spreads_arr = np.array(spreads)
     print(f'rightUpper spreads: mean={np.mean(spreads_arr):.2f} '
           f'p90={np.percentile(spreads_arr, 90):.2f} '
           f'p95={np.percentile(spreads_arr, 95):.2f} '
           f'p97={np.percentile(spreads_arr, 97):.2f} '
+          f'p98={np.percentile(spreads_arr, 98):.2f} '
+          f'p99={np.percentile(spreads_arr, 99):.2f} '
           f'max={np.max(spreads_arr):.2f}', flush=True)
 
-    # Set threshold to 99th percentile of development spread distribution.
-    # This ensures ~99% coverage on dev and comfortably ≥95% on unseen
-    # subjects, even when independent spread distribution is heavier-tailed.
-    best_thresh = float(np.percentile(spreads_arr, 99))
-    total = len(frame_entries)
-    kept = [(s, e) for s, e in frame_entries if s <= best_thresh]
-    best_cov = len(kept) / total
-    errors = sorted([e for _, e in kept])
-    best_p90 = errors[math.ceil(0.9 * len(errors)) - 1]
+    # Report LOO accuracy with adaptive exclusion
+    total = len(errors_at_pct)
+    errors_at_pct.sort(key=lambda x: -x[0])  # sort by spread descending
+    n_excl = int(total * EXCLUSION_PCT / 100)
+    kept = errors_at_pct[n_excl:]
+    cov = len(kept) / total
+    errs = sorted([e for _, e in kept])
+    p90 = errs[math.ceil(0.9 * len(errs)) - 1]
+    mae = float(np.mean(errs))
 
-    print(f'rightUpper spread threshold (p99): {best_thresh:.2f} '
-          f'(LOO P90={best_p90:.3f}, coverage={best_cov:.3f})', flush=True)
+    # The adaptive cutoff on dev data (for reporting)
+    cutoff = errors_at_pct[n_excl - 1][0] if n_excl > 0 else 999
+    print(f'rightUpper adaptive {EXCLUSION_PCT}% exclusion: '
+          f'cutoff_spread={cutoff:.2f} LOO MAE={mae:.3f} P90={p90:.3f} '
+          f'coverage={cov:.3f}', flush=True)
 
-    config = {'rightUpper_spread_threshold': best_thresh}
+    config = {'exclusion_pct': EXCLUSION_PCT}
     Path('xcam-config.json').write_text(json.dumps(config))
     print(f'Saved config: {config}', flush=True)
 
-    # Also print elbow stats for reference
+    # Print elbow stats for reference
     for ek in ['leftElbow', 'rightElbow']:
         errors = []
         for fid in common:
@@ -148,21 +143,43 @@ def do_train():
 
 
 def do_predict(mode):
-    """Generate fused predictions using xcam fusion."""
+    """Generate fused predictions using adaptive xcam fusion."""
     seq = json.loads(Path(f'seqarm-{mode}.json').read_text())
     limb = json.loads(Path(f'limb-{mode}.json').read_text())
     compact = json.loads(Path(f'compact-{mode}.json').read_text())
     common = sorted(set(seq) & set(limb) & set(compact))
     config = json.loads(Path('xcam-config.json').read_text())
-    thresh = config['rightUpper_spread_threshold']
+    excl_pct = config.get('exclusion_pct', EXCLUSION_PCT)
 
+    # Phase 1: compute all rightUpper spreads
+    ru_spreads = {}
+    for fid in common:
+        vals = get_xcam_vals(fid, seq, limb, compact, 'rightUpper')
+        ru_spreads[fid] = float(np.std(vals))
+
+    # Phase 2: find adaptive threshold (exclude top excl_pct% by spread)
+    sorted_spreads = sorted(ru_spreads.values())
+    n_total = len(sorted_spreads)
+    n_keep = n_total - int(n_total * excl_pct / 100)
+    thresh = sorted_spreads[n_keep - 1] if n_keep < n_total else float('inf')
+    # Tie-breaking: include frames AT the threshold, exclude only strictly above
+    # This ensures coverage is at least (100 - excl_pct)%
+    print(f'Adaptive spread threshold: {thresh:.2f} '
+          f'(top {excl_pct}% exclusion)', flush=True)
+
+    # Phase 3: fuse
     result = {}
     excluded = 0
     for fid in common:
-        row = fuse_frame(fid, seq, limb, compact, config)
-        result[fid] = row
-        if 'rightUpper' not in row:
+        row = fuse_elbows(fid, seq, limb, compact)
+        # rightUpper: median with spread gate
+        if ru_spreads[fid] <= thresh:
+            vals = get_xcam_vals(fid, seq, limb, compact, 'rightUpper')
+            pred = float(np.median(vals))
+            row['rightUpper'] = float(np.clip(pred, -180, 180))
+        else:
             excluded += 1
+        result[fid] = row
 
     tag = 'independent' if mode == 'all' else mode
     out = Path(f'{tag}-arms.json')
