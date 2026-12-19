@@ -21,7 +21,7 @@ for root in ('research','alternate'):
         d=np.load(path)
         # Supply the full input key mask without using the reference.
         mask=[dict.fromkeys(keys,0.) for _ in d['frames']]
-        r=motion_screen(d['a'],d['b'],mask,model,None if root=='research' else np.load(Path('contrast/18')/path.name)['grids'])
+        r=motion_screen(d['a'],d['b'],mask,model)
         assert r['review'] and not any(r['automatic'])
         assert len(r['angles'])==len(r['lowVisibility'])==len(r['automatic'])==len(mask)
         total+=len(mask)
