@@ -36,3 +36,23 @@ def estimate(a,b):
     valid=(np.hypot(d,f)>=.15)&(np.hypot(d,sf)>=.15)&(norm(fw)[:,0]>.99)
     out[valid,2]=np.degrees(np.arctan2(sf[valid],d[valid]))
     return out
+
+def visibility_warnings(b):
+    """Per-frame flags for both passes of one view. Never remove benchmark cases."""
+    if b.shape!=(len(b),2,16,7):raise ValueError('Incorrect landmark shape')
+    visible=np.where(np.isfinite(b[:,:,:8,:7]).all(axis=-1),b[:,:,:8,6],0.)
+    required={'leftElbow':[0,2,4],'rightElbow':[1,3,5],'rightUpper':[0,1,3,6,7]}
+    # At least one pass must see every required point together.
+    return {k:np.max(np.min(visible[:,:,js],axis=2),axis=1)<.5 for k,js in required.items()}
+
+def motion_screen(a,b,learned,model):
+    """Keep the existing learned path intact. Apply experimental cues only for review."""
+    from arm_support import screen
+    base=screen(a,b,learned,model)
+    warnings=visibility_warnings(b)
+    base['lowVisibility']=[ [k for k,flags in warnings.items() if flags[i]] for i in range(len(b))]
+    if base['review']:
+        estimates=estimate(a,b)
+        base['angles']=[{k:float(q) for k,q in zip(('leftElbow','rightElbow','rightUpper'),row)
+                         if k in old and np.isfinite(q)} for old,row in zip(learned,estimates)]
+    return base
