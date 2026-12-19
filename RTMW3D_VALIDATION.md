@@ -1,5 +1,35 @@
 # RTMW3D experimental branch
 
+## Motion-based review across two views • December 18, 2026
+
+**Left elbow review estimates passed the pooled limits in each view. Both right-arm angles failed. Automatic scoring remains blocked for all 18 external recordings.** These are offline measurements in a research evaluation. No browser or production release changed.
+
+[All scores and visibility flags](validation/arm-motion-review.json) · [Review estimator](scripts/arm_motion_review.py) · [Camera 18 extraction](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/50432475960) · [Scoring](scripts/score_arm_motion.py)
+
+This extends the REHAB24-6 noncommercial check documented below. Camera 17 informed the design. We saved the estimator and scoring code before evaluating camera 18 on the same nine people and movements. Each run used only its own video. This tests sensitivity to viewpoint on familiar movements. It provides no new participants. Each view contains 9,206 sampled frames. The primary comparison uses 3,488 frames per view from four equal-length video and reference pairs.
+
+| View | Measurement | Previous review MAE | Motion MAE | P90 | Review coverage | Band agreement |
+|---|---|---:|---:|---:|---:|---:|
+| 17 | Left elbow | 7.41° | 2.97° | 7.18° | 100% | 100% |
+| 18 | Left elbow | 5.87° | 4.21° | 8.87° | 99.86% | 99.71% |
+| 17 | Right elbow | 7.73° | 6.30° | 13.08° | 100% | 99.86% |
+| 18 | Right elbow | 14.89° | 10.64° | 22.19° | 99.86% | 97.67% |
+| 17 | Right upper arm | 15.85° | 14.96° | 38.07° | 95.29% | 78.41% |
+| 18 | Right upper arm | 37.69° | 37.75° | 143.19° | 99.51% | 67.93% |
+
+Left elbow MAE was also 2.99° and 4.60° in the nine-person sensitivity analysis. The activity involved little left elbow flexion. The high band agreement cannot establish performance across other posture bands. The camera 18 right upper-arm mean error increased slightly. Several side-view sequences had conflicting arm tracks. For camera 18, neither MediaPipe pass consistently located the right shoulder, elbow and wrist together at visibility ≥0.5 on 2,518 of 3,488 frames. Camera 17 had four such frames. Warnings do not remove frames from scoring.
+
+The elbow estimate scales the projected bend by the shorter normalized segment fraction, then combines it with smoothed 3D flexion. The upper-arm estimate filters the forward component before angle calculation and checks for unstable projections. The new motion_screen entry point keeps the original automatic results for supported recordings. Otherwise it returns manual review cues and empty automatic output. Review availability above is separate from automatic coverage, which was zero on both external views.
+
+All eight unit tests passed. Replay verified unchanged outputs over the 5,454 prior COMFI samples and no automatic scores on either external view. To reproduce, use the prior research/ and reference/ files below and place the [camera 18 workflow](.github/workflows/alternate-arm-view.yml) outputs in alternate/. Research artifacts expire after one day. No video or optical data is committed.
+
+```bash
+python scripts/test_arm_support.py
+python scripts/test_arm_motion.py
+python scripts/score_arm_motion.py
+python scripts/verify_motion_review.py
+```
+
 ## External arm check • December 18, 2026
 
 **Release blocked.** The frozen COMFI model gave large errors on a different movement and optical skeleton. An experimental screening rule flags these recordings for manual review. Automatic coverage under that rule is zero on this external sample. No production code or fitted angle model was changed.
