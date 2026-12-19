@@ -1,5 +1,61 @@
 # RTMW3D experimental branch
 
+## Arm validation and transfer check • December 18, 2026
+
+**No tested version cleared all three angles on both groups.** The reference check on the final two COMFI participants was completed. The earlier seven passing angles were outside this three-angle experiment and were not independently revalidated. No browser or production code was changed.
+
+[Locked predictions manifest](validation/arm-lock.txt) · [Original two-person results](validation/independent-scores.json) · [Original eight-person standalone scores](validation/standalone-scores.json) · [Earlier development blend](validation/development-scores.json) · [Two-person comparison](validation/arm-comparison-all.json) · [Eight-person comparison](validation/arm-comparison-loo.json) · [Gate failures](validation/arm-gate.json)
+
+The standalone estimator used only one camera per trial, with both camera views scored separately. Training excluded each evaluated person. The eight-person development scores cover 21,042 frames and use 15 other participants for each fit. The two new people (4801 and 4827) contributed 5,454 frames in 12 recordings, scored with models trained on the original 16. Simultaneous camera views are correlated. Frame counts cannot substitute for participant counts. All three targets had 100% prediction coverage on available standalone references. The eight-person set has 21,020 defined right upper-arm references. The previous development blend used earlier model outputs and different availability masks, so compare like for like using the standalone scores.
+
+### Frozen results
+
+Only the frozen configuration was committed before retrieving the last two participants’ reference angles. Its three prediction files matched the SHA-256 manifest. The audit independently recalculated errors and posture bands.
+
+| Angle | Eight-person MAE / P90 | Two-person MAE / P90 | Two-person band agreement | Two-person result |
+|---|---:|---:|---:|---|
+| Left elbow | 5.05° / 10.78° | 4.57° / 8.90° | 90.28% | Pass |
+| Right elbow | 5.27° / 11.58° | 5.28° / 11.30° | 87.28% | Fail |
+| Right upper arm, sagittal | 5.24° / 11.94° | 5.98° / 12.39° | 89.31% | Fail |
+
+### Exploratory changes after reference review
+
+The elbow mean minus 1° reproduced the proposed right elbow pass on two people (4.57° MAE, 9.81° P90). It worsened the eight-person result to 5.62° and 12.30°. A torso-relative network and boosted trees were added for comparison. A range correction chosen after inspecting the two-person errors brought their right upper arm to 4.40° and 9.69°. The same correction worsened that angle on the earlier group to 6.61° and 13.72°. The range experiment is retained solely to demonstrate this failure to generalize.
+
+The left-only revision combines the sequence, compact and torso-relative models with a bounded 1° correction. Its MAE and P90 fell to 4.91° and 10.44° on eight people and 4.21° and 8.46° on two. It still misses the earlier P90 limit. All comparisons preserve the frozen standalone masks. Each of 1,620 angle summaries across six configurations was checked by a second metric implementation. There are no remaining unseen participants in this COMFI set. Future independent verification requires additional participants. The pooled limits remain MAE ≤5°, P90 ≤10°, coverage ≥95% and posture-band agreement ≥85%.
+
+### Replay
+
+Start with the completed palm pipeline below. Extract artifact 17271531422 from [training geometry](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/50397873340) to geometry/. Extract 17270374341 from [4801](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/50398280375) and 17271891985 from [4827 retry](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/50398516335) into independent/ retaining arms/ and tracks/. Extract 17272089170 from [reference extraction](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/50400343854) into blindref/. These artifacts have limited retention. The 4827 retry used only the archive containing that participant after an unrelated archive returned HTTP 403. Local scoring used NumPy 2.3.5, SciPy 1.17.0 and scikit-learn 1.8.0. Floating-point and library differences may prevent exact hash reproduction. Preserve the committed manifest on mismatch.
+
+```bash
+set -e
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+people="3361 4162 4216 4279 4509 4612 4665 4687 all"
+python scripts/sequence_arm.py $people
+python scripts/limb.py $people
+python scripts/compact_arm.py
+python scripts/compact_arm.py independent all
+for script in seqarm-replay limb-replay; do
+  python scripts/$script.py . loo
+  python scripts/$script.py independent all
+done
+python scripts/arm-predict.py
+cp validation/arm-lock.txt .
+awk '{print $3"  "$1}' arm-lock.txt | sha256sum -c
+python scripts/score-arms.py development
+python scripts/score-arms.py independent
+python scripts/arm-audit.py
+for mode in all loo; do
+  python scripts/arm_axis.py $mode
+  python scripts/arm_trees.py $mode
+done
+python scripts/arm_compare.py
+python scripts/arm_gate.py left_revision
+```
+
+The last command intentionally returns status 1 while any required pooled check fails. Run it with a configuration name to inspect the corresponding failures. The gate checks benchmark performance only. A post-hoc pass would still need fresh validation.
+
 ## Single-camera arm measurements • December 18, 2026
 
 [Trial and group scores](validation/palm-final.json) · [Model comparisons](validation/palm-ablation.json) · [Extraction run](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/50390577993) · [Independent metric audit](scripts/check-palm.py)
