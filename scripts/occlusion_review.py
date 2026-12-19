@@ -46,12 +46,10 @@ def refine(a,b,baseline,grids=None):
     use = suspect & np.isfinite(repaired) & (repaired != term)
     out[use,1] = (2*repaired[use]+depth[use])/3
 
-    if grids is None:
-        return out
     # Negative raw depth difference means left shoulder nearer the camera.
     if not np.nanmedian(p[:,0,2]-p[:,1,2]) < -.15:
         return out
-    moving = overhead(a,grids)
+    moving = True if grids is None else overhead(a,grids)
     down = unit(local(a[:,6:8,:2].mean(1)-a[:,:2,:2].mean(1),2))
     hands = np.concatenate([a[:,[5,29,38],:2],b[:,:,5,:2]],axis=1)
     offset = local(hands,1)-local(a[:,1:2,:2],1)
