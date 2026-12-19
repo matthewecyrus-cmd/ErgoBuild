@@ -1,5 +1,43 @@
 # RTMW3D experimental branch
 
+## Right-arm tracking comparison • December 19, 2026
+
+**Neither right-arm measurement passed.** Single-camera offline review estimates improved in both views on the four matched recordings. All 18,412 external samples remained withheld from automatic scoring. All 5,454 earlier COMFI predictions and all left-elbow estimates were unchanged. This exploratory REHAB24-6 exercise comparison used the same familiar participants as below. Several alternatives were examined on these recordings. It cannot establish independent accuracy.
+
+[Scoring results by participant](validation/arm-consensus.json) · [Estimator](scripts/arm_consensus.py) · [Diagnostic only](validation/selector-diagnostic.json)
+
+| View | Measurement | Previous MAE | New MAE | P90 | Review coverage | Band agreement |
+|---|---|---:|---:|---:|---:|---:|
+| 17 | Right elbow | 6.30° | 6.21° | 13.03° | 100% | 99.86% |
+| 18 | Right elbow | 9.58° | 8.05° | 18.35° | 99.86% | 99.86% |
+| 17 | Right upper arm | 14.96° | 14.90° | 37.69° | 95.29% | 78.44% |
+| 18 | Right upper arm | 32.11° | 28.74° | 127.54° | 99.51% | 72.51% |
+
+The matched set contains 3,488 frames per view with 3,290 defined reference pitch angles. No additional frames were removed. Each view uses its own three image tracks. For a hidden elbow in the left-facing view, the estimator uses a lower quartile of projected bends and limits depth influence. A wrist near or above the shoulder constrains the projected elbow direction using an equal-length planar approximation. That approximation can fail when the arm points toward the camera or the wrist is misidentified. In other views, disagreement between the two 3D passes reduces their weight in elbow flexion. The forward component of upper-arm pitch uses a longer smoothing window.
+
+Including the five recordings with a one-frame discrepancy gave elbow and pitch MAEs of 7.22° and 15.97° in view 17 and 9.00° and 26.74° in view 18. Individual elbow MAE worsened for four people in view 17 and one in view 18. View 17 pitch P90 across nine people rose slightly from 42.48° to 42.50°. A longer-window swing-plane estimate also reduced some average errors at the expense of matched pitch P90, so it was excluded.
+
+### What a perfect selector could achieve
+
+For diagnosis only, we used reference angles to choose the closest available angle per frame from the original motion method, occlusion revision, current estimator and both individual 3D passes. Elbows also had three length-weighted image estimates. We retained only the lowest errors needed for 95% coverage within the original prediction mask. This deliberately optimistic calculation cannot be deployed or counted as a validation result. No reference selection or trimming enters the actual scores above.
+
+| Matched set | Best possible elbow MAE / P90 | Best possible upper-arm MAE / P90 |
+|---|---:|---:|
+| 17 | 2.37° / 5.81° | 10.86° / 30.65° |
+| 18 | 2.50° / 5.76° | 19.11° / 60.47° |
+
+In 1,013 view 17 frames and 1,115 view 18 frames every available pitch candidate missed by over 10°. Switching among these candidates cannot meet the pitch limits. A new estimate of arm direction is needed. The elbow figures indicate room for better selection, with no guarantee of an achievable pass. These bounds only apply to the enumerated estimates and masks.
+
+Run from the same data directory as the occlusion comparison with arm-occlusion.json present. The diagnostic runs separately after scoring.
+
+```sh
+python scripts/score_consensus.py
+python scripts/verify_consensus.py
+python scripts/selector_diagnostic.py
+python -m unittest discover -s scripts -p 'test_arm*.py'
+python -m unittest discover -s scripts -p 'test_occlusion.py'
+```
+
 ## Right-arm occlusion review • December 19, 2026
 
 **The left elbow passed in both views for this exercise. Both right-arm measurements remain below target.** Only offline review changed. The guard withheld all 18,412 external samples from automatic scoring. All 5,454 previously scored COMFI predictions were identical. This is a noncommercial research comparison on familiar REHAB24-6 recordings. We compared several rules on these recordings, so independent validation remains outstanding.
