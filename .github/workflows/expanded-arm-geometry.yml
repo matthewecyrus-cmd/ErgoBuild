@@ -1,8 +1,5 @@
 name: Expanded COMFI arm training inputs
 on:
-  push:
-    paths: ['.github/workflows/expanded-arm-geometry.yml']
-    branches: ['validation/rtmw3d-accuracy']
   workflow_dispatch:
 permissions:
   contents: read
