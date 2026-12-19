@@ -12,7 +12,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {subject: '4612', task: FrontOverhead}
+          - {subject: '4665', task: QuickLifting}
+          - {subject: '4687', task: QuickLifting}
     runs-on: ubuntu-24.04
     env:
       ACTIVITY: ${{ matrix.task }}
