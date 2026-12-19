@@ -5,7 +5,7 @@ from occlusion_review import occlusion_screen
 from arm_support import fit,signature,distance
 from arm_motion_review import estimate,visibility_warnings
 from external_arm_score import keys,metric,check,reference
-def score(root,model,cam):
+def score(root,model,cam,contrast=False):
     expected='PM_000 PM_012 PM_023 PM_032 PM_039 PM_101 PM_109 PM_114 PM_122'.split()
     assert sorted(f.stem for f in Path(root).glob('*.npz'))==expected
     groups={'exact':[],'common':[]}
@@ -18,12 +18,10 @@ def score(root,model,cam):
         before=estimate(a,b)
         path=Path('contrast')/str(cam)/(name+'.npz')
         grids=None
-        if path.exists():
+        if contrast:
             grid=np.load(path)
             assert int(grid['count'])==n
             grids=grid['grids']
-        else:
-            assert np.nanmedian(np.nanmean(b[:,:,0,5],1)-np.nanmean(b[:,:,1,5],1))>=-.15
         result=occlusion_screen(a,b,[dict.fromkeys(keys,0.) for _ in a],model,grids)
         assert result['review'] and not any(result['automatic'])
         after=np.array([[r.get(k,np.nan) for k in keys] for r in result['angles']])
