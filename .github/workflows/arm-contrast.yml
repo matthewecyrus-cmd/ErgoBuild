@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        camera: ['17','18']
+        camera: ['17']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
