@@ -1,8 +1,5 @@
 name: Frozen arm evaluation inputs
 on:
-  push:
-    paths: ['.github/workflows/frozen-arm-inputs.yml']
-    branches: ['validation/rtmw3d-accuracy']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,10 +8,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {subject: '4827', task: SideOverhead}
-          - {subject: '4827', task: Hammering}
-          - {subject: '4801', task: Crouching}
+        subject: ['4801','4827']
+        task: [Crouching, Lifting, SideOverhead, FrontOverhead, QuickLifting, Hammering]
     runs-on: ubuntu-24.04
     env:
       ACTIVITY: ${{ matrix.task }}
@@ -45,4 +40,20 @@ jobs:
           path: |
             arms/
             tracks/
+          retention-days: 7
+  references:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install remotezip==0.12.3 numpy==1.26.4
+          sed -i "s/^TASKS=.*/TASKS=['FrontOverhead','QuickLifting','Hammering']/" scripts/arm-blind-reference.py
+          python scripts/arm-blind-reference.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frozen-references
+          path: benchmark-work/
           retention-days: 7
