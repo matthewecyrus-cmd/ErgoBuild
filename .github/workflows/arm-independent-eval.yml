@@ -10,7 +10,7 @@ permissions:
 jobs:
   train:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,7 +44,7 @@ jobs:
           echo "Arms: $(ls arms/*.npz | wc -l) files"
           echo "Geometry: $(ls geometry/*.npz | wc -l) files"
 
-      - name: Train arm models (all folds + holdout)
+      - name: Train base arm models (all folds + holdout)
         env:
           OPENBLAS_NUM_THREADS: '1'
           OMP_NUM_THREADS: '1'
@@ -54,6 +54,26 @@ jobs:
           python -u scripts/limb.py forward reverse all
           python -u scripts/compact_arm.py
 
+      - name: Generate LOO predictions for stacker training
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+        run: |
+          set -e
+          # LOO replays: each subject predicted by model that didn't see it
+          python -u scripts/seqarm-replay.py . fold
+          python -u scripts/limb-replay.py . fold
+          # compact_arm.py no-args already created compact-loo.json above
+          echo "seqarm-fold.json: $(python3 -c 'import json; print(len(json.load(open("seqarm-fold.json"))))')"
+          echo "limb-fold.json: $(python3 -c 'import json; print(len(json.load(open("limb-fold.json"))))')"
+          echo "compact-loo.json: $(python3 -c 'import json; print(len(json.load(open("compact-loo.json"))))')"
+
+      - name: Train stacker
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+        run: python -u scripts/arm_stack.py train
+
       - uses: actions/upload-artifact@v4
         with:
           name: trained-arm-models
@@ -61,6 +81,7 @@ jobs:
             seqarm-*.npz
             limb-*.npz
             compact-*.npz
+            stack-*.npz
           if-no-files-found: error
 
   evaluate:
@@ -74,7 +95,7 @@ jobs:
           python-version: '3.11'
       - run: pip install numpy==1.26.4 scipy==1.17.0 scikit-learn==1.8.0 joblib
 
-      # Trained models
+      # Trained models (includes base + stacker weights)
       - uses: actions/download-artifact@v4
         with: { name: trained-arm-models }
 
@@ -93,24 +114,15 @@ jobs:
           echo "Independent arms: $(find independent/arms -name '*.npz' | wc -l)"
           echo "References: $(ls blindref/*.json | wc -l)"
 
-      - name: Generate independent predictions
+      - name: Generate base independent predictions
         run: |
           set -e
           python -u scripts/seqarm-replay.py independent all
           python -u scripts/limb-replay.py independent all
           python -u scripts/compact_arm.py independent all
 
-      - name: Fuse independent predictions
-        run: |
-          python3 -c "
-          import sys; sys.path.insert(0,'scripts')
-          from pathlib import Path; import json
-          # Import arm-predict module via runpy to use its exact fuse logic
-          import runpy; ap = runpy.run_path('scripts/arm-predict.py')
-          ap['run']('independent')
-          p = json.loads(Path('independent-arms.json').read_text())
-          print(f'Independent predictions: {len(p)} frames')
-          "
+      - name: Fuse with learned stacker
+        run: python -u scripts/arm_stack.py independent
 
       - name: Score independent predictions
         run: python -u scripts/score-arms.py independent
@@ -138,6 +150,7 @@ jobs:
           targets = ('leftElbow', 'rightElbow', 'rightUpper')
 
           print('=== Independent Holdout Results ===')
+          all_pass = True
           for k in targets:
               valid = [i for i in refs if k in refs[i] and k in pred.get(i, {})]
               pairs = [(pred[i][k], refs[i][k]) for i in valid]
@@ -147,7 +160,9 @@ jobs:
               coverage = len(valid) / len([i for i in refs if k in refs[i]])
               agreement = statistics.mean(band(k,a)==band(k,b) for a,b in pairs)
               passed = mae <= 5 and p90 <= 10 and coverage >= .95 and agreement >= .85
-              print(f'{k:>12}: MAE={mae:.2f}  P90={p90:.2f}  Coverage={coverage:.3f}  Band={agreement:.3f}  {\"PASS\" if passed else \"FAIL\"}')"
+              if not passed: all_pass = False
+              print(f'{k:>12}: MAE={mae:.2f}  P90={p90:.2f}  Coverage={coverage:.3f}  Band={agreement:.3f}  {\"PASS\" if passed else \"FAIL\"}')
+          print(f'\\nOverall: {\"ALL PASS\" if all_pass else \"SOME FAIL\"}')"
 
       - uses: actions/upload-artifact@v4
         if: always()
