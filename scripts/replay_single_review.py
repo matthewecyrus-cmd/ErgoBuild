@@ -71,7 +71,7 @@ archives={
   "17272089170": {
     "run": 50400343854,
     "sha256": "4f696ecaf85b176600c03b3e1f25287565cdb2135355fd563c0d2c3594edc8e7",
-    "dir": "independent"
+    "dir": "17272089170"
   }
 }
 
