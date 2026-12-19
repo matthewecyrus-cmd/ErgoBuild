@@ -19,7 +19,7 @@ jobs:
         run: |
           python -u - <<'PY'
           from comfi_recovery_archive import get_archive
-          for name in ['mocap.zip','videos6.zip']:
+          for name in ['videos6.zip','mocap.zip']:
               with get_archive(name) as z:
                   data=[s.split('/')[-3:] for s in z.namelist() if s.endswith(('/joint_center_positions.csv','.mp4')) and (name!='mocap.zip' or '/aligned/' in s)]
                   for col in zip(*data):print('INVENTORY',name,sorted(set(col)))
