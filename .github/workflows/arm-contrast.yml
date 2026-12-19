@@ -1,8 +1,5 @@
 name: Single camera motion contrast
 on:
-  push:
-    branches: ['validation/rtmw3d-accuracy']
-    paths: ['.github/workflows/arm-contrast.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        camera: ['17']
+        camera: ['17','18']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
