@@ -1,0 +1,357 @@
+{
+  "sha256": "380bc8f20cf6ba00ad2c0acc4b4592b5ff781ac26146e3bf290693d97459c432",
+  "metrics": {
+    "common": {
+      "leftElbow": {
+        "reference": 9206,
+        "available": 9206,
+        "coverage": 1.0,
+        "mae": 36.6853734995186,
+        "p90": 41.31340961132494,
+        "bias": 36.6853734995186,
+        "bandAgreement": 0.986747773191397,
+        "finalPass": false
+      },
+      "rightElbow": {
+        "reference": 9206,
+        "available": 9206,
+        "coverage": 1.0,
+        "mae": 46.330045512869404,
+        "p90": 70.51605197893483,
+        "bias": 46.327226660128915,
+        "bandAgreement": 0.700412774277645,
+        "finalPass": false
+      },
+      "rightUpper": {
+        "reference": 8677,
+        "available": 8230,
+        "coverage": 0.9484844992508932,
+        "mae": 36.50892728001622,
+        "p90": 93.97172872282445,
+        "bias": -31.768995839100384,
+        "bandAgreement": 0.7132442284325637,
+        "finalPass": false
+      }
+    },
+    "PM_000": {
+      "leftElbow": {
+        "reference": 435,
+        "available": 435,
+        "coverage": 1.0,
+        "mae": 39.43812814607397,
+        "p90": 41.459633689004846,
+        "bias": 39.43812814607397,
+        "bandAgreement": 0.9724137931034482,
+        "finalPass": false
+      },
+      "rightElbow": {
+        "reference": 435,
+        "available": 435,
+        "coverage": 1.0,
+        "mae": 45.38455438325016,
+        "p90": 53.83502163540294,
+        "bias": 45.38455438325016,
+        "bandAgreement": 0.6988505747126437,
+        "finalPass": false
+      },
+      "rightUpper": {
+        "reference": 435,
+        "available": 414,
+        "coverage": 0.9517241379310345,
+        "mae": 35.85769302069288,
+        "p90": 94.33088092495291,
+        "bias": -35.85769302069288,
+        "bandAgreement": 0.7463768115942029,
+        "finalPass": false
+      }
+    },
+    "exact": {
+      "leftElbow": {
+        "reference": 3488,
+        "available": 3488,
+        "coverage": 1.0,
+        "mae": 36.312783589351454,
+        "p90": 40.185119464641645,
+        "bias": 36.312783589351454,
+        "bandAgreement": 0.9813646788990825,
+        "finalPass": false
+      },
+      "rightElbow": {
+        "reference": 3488,
+        "available": 3488,
+        "coverage": 1.0,
+        "mae": 40.52613269323706,
+        "p90": 56.74401996320208,
+        "bias": 40.52613269323706,
+        "bandAgreement": 0.6708715596330275,
+        "finalPass": false
+      },
+      "rightUpper": {
+        "reference": 3290,
+        "available": 3122,
+        "coverage": 0.948936170212766,
+        "mae": 36.248604209879986,
+        "p90": 101.82597619065392,
+        "bias": -24.757140509025536,
+        "bandAgreement": 0.7456758488148623,
+        "finalPass": false
+      }
+    },
+    "PM_012": {
+      "leftElbow": {
+        "reference": 801,
+        "available": 801,
+        "coverage": 1.0,
+        "mae": 35.22940532615942,
+        "p90": 38.41905071521904,
+        "bias": 35.22940532615942,
+        "bandAgreement": 0.9862671660424469,
+        "finalPass": false
+      },
+      "rightElbow": {
+        "reference": 801,
+        "available": 801,
+        "coverage": 1.0,
+        "mae": 34.880938357938724,
+        "p90": 39.088339133662515,
+        "bias": 34.880938357938724,
+        "bandAgreement": 0.7265917602996255,
+        "finalPass": false
+      },
+      "rightUpper": {
+        "reference": 793,
+        "available": 753,
+        "coverage": 0.9495586380832283,
+        "mae": 37.66642038337641,
+        "p90": 142.74827445272194,
+        "bias": -11.778022702603625,
+        "bandAgreement": 0.7901726427622842,
+        "finalPass": false
+      }
+    },
+    "PM_023": {
+      "leftElbow": {
+        "reference": 570,
+        "available": 570,
+        "coverage": 1.0,
+        "mae": 33.201710313898936,
+        "p90": 35.614891916014074,
+        "bias": 33.201710313898936,
+        "bandAgreement": 0.9947368421052631,
+        "finalPass": false
+      },
+      "rightElbow": {
+        "reference": 570,
+        "available": 570,
+        "coverage": 1.0,
+        "mae": 43.75029034122808,
+        "p90": 56.39736673459504,
+        "bias": 43.75029034122808,
+        "bandAgreement": 0.856140350877193,
+        "finalPass": false
+      },
+      "rightUpper": {
+        "reference": 562,
+        "available": 534,
+        "coverage": 0.9501779359430605,
+        "mae": 37.99511229486842,
+        "p90": 101.82654721846706,
+        "bias": -37.98378638196842,
+        "bandAgreement": 0.649812734082397,
+        "finalPass": false
+      }
+    },
+    "PM_032": {
+      "leftElbow": {
+        "reference": 984,
+        "available": 984,
+        "coverage": 1.0,
+        "mae": 35.053111584113324,
+        "p90": 39.28185983996809,
+        "bias": 35.053111584113324,
+        "bandAgreement": 0.9857723577235772,
+        "finalPass": false
+      },
+      "rightElbow": {
+        "reference": 984,
+        "available": 984,
+        "coverage": 1.0,
+        "mae": 43.27760693886956,
+        "p90": 60.98568872295539,
+        "bias": 43.27760693886956,
+        "bandAgreement": 0.5386178861788617,
+        "finalPass": false
+      },
+      "rightUpper": {
+        "reference": 860,
+        "available": 815,
+        "coverage": 0.9476744186046512,
+        "mae": 38.103625554996555,
+        "p90": 110.21032012122004,
+        "bias": -26.57446462460173,
+        "bandAgreement": 0.7374233128834355,
+        "finalPass": false
+      }
+    },
+    "PM_039": {
+      "leftElbow": {
+        "reference": 1268,
+        "available": 1268,
+        "coverage": 1.0,
+        "mae": 36.902514157014586,
+        "p90": 40.79086553969199,
+        "bias": 36.902514157014586,
+        "bandAgreement": 0.9779179810725552,
+        "finalPass": false
+      },
+      "rightElbow": {
+        "reference": 1268,
+        "available": 1268,
+        "coverage": 1.0,
+        "mae": 40.29027825294991,
+        "p90": 61.26448283870053,
+        "bias": 40.29027825294991,
+        "bandAgreement": 0.7287066246056783,
+        "finalPass": false
+      },
+      "rightUpper": {
+        "reference": 1202,
+        "available": 1140,
+        "coverage": 0.9484193011647255,
+        "mae": 34.1278842602402,
+        "p90": 85.2893709767788,
+        "bias": -27.9997087671052,
+        "bandAgreement": 0.7219298245614035,
+        "finalPass": false
+      }
+    },
+    "PM_101": {
+      "leftElbow": {
+        "reference": 436,
+        "available": 436,
+        "coverage": 1.0,
+        "mae": 31.212188744672584,
+        "p90": 34.30735378168555,
+        "bias": 31.212188744672584,
+        "bandAgreement": 1.0,
+        "finalPass": false
+      },
+      "rightElbow": {
+        "reference": 436,
+        "available": 436,
+        "coverage": 1.0,
+        "mae": 61.8379699047932,
+        "p90": 107.06027776939465,
+        "bias": 61.8379699047932,
+        "bandAgreement": 0.5756880733944955,
+        "finalPass": false
+      },
+      "rightUpper": {
+        "reference": 436,
+        "available": 415,
+        "coverage": 0.9518348623853211,
+        "mae": 33.75631732156874,
+        "p90": 79.01689653005653,
+        "bias": -33.71053718924362,
+        "bandAgreement": 0.7686746987951807,
+        "finalPass": false
+      }
+    },
+    "PM_109": {
+      "leftElbow": {
+        "reference": 1742,
+        "available": 1742,
+        "coverage": 1.0,
+        "mae": 38.233268435382094,
+        "p90": 41.71501041150131,
+        "bias": 38.233268435382094,
+        "bandAgreement": 0.9954075774971297,
+        "finalPass": false
+      },
+      "rightElbow": {
+        "reference": 1742,
+        "available": 1742,
+        "coverage": 1.0,
+        "mae": 60.38309495107811,
+        "p90": 83.99354960462318,
+        "bias": 60.38309495107811,
+        "bandAgreement": 0.6102181400688863,
+        "finalPass": false
+      },
+      "rightUpper": {
+        "reference": 1653,
+        "available": 1566,
+        "coverage": 0.9473684210526315,
+        "mae": 48.23264362731995,
+        "p90": 108.64928074947885,
+        "bias": -48.22353396667094,
+        "bandAgreement": 0.5510855683269477,
+        "finalPass": false
+      }
+    },
+    "PM_114": {
+      "leftElbow": {
+        "reference": 1723,
+        "available": 1723,
+        "coverage": 1.0,
+        "mae": 36.901114109983965,
+        "p90": 41.43147126163154,
+        "bias": 36.901114109983965,
+        "bandAgreement": 0.9953569355774812,
+        "finalPass": false
+      },
+      "rightElbow": {
+        "reference": 1723,
+        "available": 1723,
+        "coverage": 1.0,
+        "mae": 40.34410987051422,
+        "p90": 62.8345322034331,
+        "bias": 40.329048722325595,
+        "bandAgreement": 0.8113755078351712,
+        "finalPass": false
+      },
+      "rightUpper": {
+        "reference": 1547,
+        "available": 1466,
+        "coverage": 0.9476405946994182,
+        "mae": 27.371648924673465,
+        "p90": 67.44132268805748,
+        "bias": -25.43742066289298,
+        "bandAgreement": 0.7633015006821282,
+        "finalPass": false
+      }
+    },
+    "PM_122": {
+      "leftElbow": {
+        "reference": 1247,
+        "available": 1247,
+        "coverage": 1.0,
+        "mae": 38.77313302275279,
+        "p90": 44.33112799128071,
+        "bias": 38.77313302275279,
+        "bandAgreement": 0.9695268644747393,
+        "finalPass": false
+      },
+      "rightElbow": {
+        "reference": 1247,
+        "available": 1247,
+        "coverage": 1.0,
+        "mae": 46.960685703930224,
+        "p90": 64.89531895785302,
+        "bias": 46.960685703930224,
+        "bandAgreement": 0.7281475541299118,
+        "finalPass": false
+      },
+      "rightUpper": {
+        "reference": 1189,
+        "available": 1127,
+        "coverage": 0.9478553406223718,
+        "mae": 33.134791724421575,
+        "p90": 72.54896178461473,
+        "bias": -32.90551494365874,
+        "bandAgreement": 0.7932564330079858,
+        "finalPass": false
+      }
+    }
+  }
+}
