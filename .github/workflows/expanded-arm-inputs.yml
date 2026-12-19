@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        subject: ['4665','4687']
-        task: [Crouching, Lifting, SideOverhead, FrontOverhead, QuickLifting, Hammering]
+        include:
+          - {subject: '4612', task: FrontOverhead}
     runs-on: ubuntu-24.04
     env:
       ACTIVITY: ${{ matrix.task }}
@@ -43,20 +43,4 @@ jobs:
           path: |
             arms/
             tracks/
-          retention-days: 7
-  references:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - run: |
-          pip install remotezip==0.12.3 numpy==1.26.4
-          sed -i "s/4801/4665/g;s/4827/4687/g;s/^TASKS=.*/TASKS=['FrontOverhead','QuickLifting','Hammering']/" scripts/arm-blind-reference.py
-          python scripts/arm-blind-reference.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: expanded-references
-          path: benchmark-work/
           retention-days: 7
