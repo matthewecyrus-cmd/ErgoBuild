@@ -1,0 +1,30 @@
+name: Single camera motion contrast
+on:
+  push:
+    branches: ['validation/rtmw3d-accuracy']
+    paths: ['.github/workflows/arm-contrast.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contrast:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        camera: ['17','18']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 opencv-python-headless==4.10.0.84 remotezip==0.12.3
+      - run: python -u scripts/arm-contrast.py
+        env:
+          CAMERA: ${{ matrix.camera }}
+          TRIALS: PM_000,PM_012,PM_023,PM_032,PM_039,PM_101,PM_109,PM_114,PM_122
+      - uses: actions/upload-artifact@v4
+        with:
+          name: temporal-${{ matrix.camera }}
+          path: contrast/
+          retention-days: 1
