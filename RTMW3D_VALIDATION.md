@@ -1,5 +1,49 @@
 # RTMW3D experimental branch
 
+## External arm check • December 18, 2026
+
+**Release blocked.** The frozen COMFI model gave large errors on a different movement and optical skeleton. An experimental screening rule flags these recordings for manual review. Automatic coverage under that rule is zero on this external sample. No production code or fitted angle model was changed.
+
+[External metrics](validation/external-arm-results.json) · [Screening results](validation/external-guard-results.json) · [Frozen hashes](validation/external-lock.json) · [Scoring code](scripts/external_arm_score.py) · [Screening code](scripts/arm_support.py)
+
+Noncommercial research evaluation using [REHAB24-6](https://doi.org/10.5281/zenodo.13305826) by Andrej Černek, Jan Sedmidubsky, Petra Budikova, Miriama Jánošová and Lukáš Katzer (2024), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Changes include frame sampling, single-camera landmark extraction, derived joint angles and aggregate errors. External recordings and reference positions were excluded from model fitting. Only evaluation code, hashes and aggregate results are retained here. This research check grants no commercial data rights.
+
+### What transferred
+
+Selected the first Exercise 1 recording for each of nine participants from Camera 17 before inference. Models used the same 10 Hz sampling rate as COMFI. Each video was scaled and centered in a 1280 × 720 frame. Replaying four configurations on the previous twelve COMFI videos matched all 65,448 estimates exactly. New predictions were frozen at commit f3af0cc9d33a84ad7bbaa878ec60ee291130e25d before obtaining the aligned optical skeletons for scoring.
+
+Four recordings (PM_000, PM_012, PM_032, PM_039) had identical video and reference counts, totaling 3,488 sampled frames. Five optical streams contained one additional source frame. Their alignment was not assumed exact. The separate 9,206-frame sensitivity analysis pairs equal indices from zero without optimizing a time shift. The dataset provides synchronized streams. Count checks alone cannot establish subframe alignment.
+
+| Exact-length subset | Frozen MAE | P90 | Raw 3D MAE | Review cue MAE |
+|---|---:|---:|---:|---:|
+| Left elbow | 37.22° | 41.47° | 13.30° | 7.41° |
+| Right elbow | 45.09° | 65.06° | 10.67° | 7.73° |
+| Right upper arm, sagittal | 37.80° | 122.19° | 15.85° | 15.85° |
+
+The arm, forearm and hand segment origins represent shoulder, elbow and wrist respectively. Upper leg origins locate the hips. The cross product of the shoulder axis and downward trunk axis is oriented using the toe directions. Elbow flexion is zero when straight. The sagittal angle requires projection magnitude ≥0.15. This leaves 3,290 defined upper-arm references in the exact-length subset. Raw and review upper-arm angles were available on 3,156 of those frames. Joint-center conventions differ between optical skeletons. These results test transfer across exercise, camera and reference system together and do not isolate the contribution of any one difference.
+
+The lowest sampled training reference elbow flexion was 23.10° on the left and 20.69° on the right. The external median was about 14° and 13° respectively. The learned model overestimated flexion. Applying the proposed elbow offset still gave 36.74° and 43.38° MAE. A fixed offset is inadequate.
+
+### Experimental safeguard
+
+After reviewing the external results, we tested a recording-level check using only video features from COMFI to set its numerical boundary. It compares arm directions, projected and 3D elbow flexion and arm elevation percentiles to the nearest training trial. The limit is the 95th percentile of distances to a different training person. All nine external recordings exceeded it. None of the 12 recordings from the last two COMFI participants did. This is exploratory and requires validation on new recordings. Passing this check cannot certify an angle.
+
+Flagged recordings return empty automatic estimates. Review cues blend projected and 3D elbow angles according to projected segment lengths and retain the raw 3D sagittal estimate when defined. The cues still fail accuracy requirements and do not count toward coverage. This check is offline and has not been enabled in the browser.
+
+### Reproduction
+
+Use the COMFI models from the previous section. [Camera 17 extraction](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/50424423587) and the [download retry](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/50424612154) produced research/ tracks. [Optical references](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/50425552393) produced reference/. Temporary artifacts have one-day retention. To regenerate, use the trial list in the external-arm-video workflow and the published data under its terms. Keep the original manifest in validation/ intact. The score script verifies local model and prediction hashes and recomputes the metrics independently. Different numerical environments can change file hashes.
+
+```bash
+set -e
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python scripts/external_arm_predict.py
+cmp external-lock.json validation/external-lock.json
+python scripts/external_arm_score.py
+python scripts/test_arm_support.py
+python scripts/external_arm_guard.py
+```
+
 ## Arm validation and transfer check • December 18, 2026
 
 **No tested version cleared all three angles on both groups.** The reference check on the final two COMFI participants was completed. The earlier seven passing angles were outside this three-angle experiment and were not independently revalidated. No browser or production code was changed.
