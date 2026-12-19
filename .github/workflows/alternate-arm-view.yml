@@ -1,0 +1,34 @@
+name: Alternate view arm check
+on:
+  push:
+    branches: ['validation/rtmw3d-accuracy']
+    paths: ['.github/workflows/alternate-arm-view.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tracks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 145
+    strategy:
+      fail-fast: false
+      matrix:
+        trials: ['PM_000,PM_012,PM_023','PM_032,PM_039','PM_101,PM_109','PM_114,PM_122']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install onnxruntime==1.22.0 numpy==1.26.4 mediapipe==0.10.21 opencv-contrib-python==4.10.0.84 remotezip==0.12.3
+          curl -fsSL --retry 3 -o pose.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
+          curl -fsSL --retry 3 -o model.zip https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-l_simcc-ucoco_dw-ucoco_270e-384x288-2438fd99_20230728.zip
+      - run: python -u scripts/external-arm-video.py
+        env:
+          CAMERA: '18'
+          TRIALS: ${{ matrix.trials }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: research-${{ strategy.job-index }}
+          path: research/
+          retention-days: 1
