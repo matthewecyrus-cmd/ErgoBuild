@@ -16,8 +16,9 @@ jobs:
           python-version: '3.11'
       - run: |
           pip install remotezip==0.12.3 numpy==1.26.4
-          sed -i "s/^ids=.*/ids={'4665','4687'}/;s/^TASKS=.*/TASKS=['FrontOverhead','QuickLifting','Hammering']/" scripts/arm-geometry-targets.py
+          sed -i "s/^ids=.*/ids={'4665','4687','4612'}/;s/^TASKS=.*/TASKS=['FrontOverhead','QuickLifting','Hammering']/" scripts/arm-geometry-targets.py
           sed -i '/^for i in range(1,7):/,$d' scripts/arm-geometry-targets.py
+          sed -i '/^   rows=list/i\   if (subject=="4687" and task=="FrontOverhead") or (subject=="4612" and task!="FrontOverhead"): continue' scripts/arm-geometry-targets.py
           python scripts/arm-geometry-targets.py
       - uses: actions/upload-artifact@v4
         with:
