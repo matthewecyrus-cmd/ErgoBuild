@@ -1,5 +1,7 @@
 # RTMW3D experimental branch
 
+[Single-camera COMFI arm results and replay](validation/SINGLE_ARM_REVIEW.md) • December 19, 2026. All three measures passed in the pooled two-person exploration. The eight-person comparison failed. Release remains blocked.
+
 ## Right-arm tracking comparison • December 19, 2026
 
 **Neither right-arm measurement passed.** Single-camera offline review estimates improved in both views on the four matched recordings. All 18,412 external samples remained withheld from automatic scoring. All 5,454 earlier COMFI predictions and all left-elbow estimates were unchanged. This exploratory REHAB24-6 exercise comparison used the same familiar participants as below. Several alternatives were examined on these recordings. It cannot establish independent accuracy.
