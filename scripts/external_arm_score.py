@@ -41,12 +41,13 @@ def run():
     locks=json.loads(Path('external-lock.json').read_text())
     for file,digest in locks.items():assert hashlib.sha256(Path(file).read_bytes()).hexdigest()==digest
     data=json.loads(Path('external-predictions.json').read_text())
-    groups={'overall':[],'repetition_interiors':[]};pred={};signs=[]
+    groups={'exact_length':[],'all_index_matched':[],'repetition_interiors':[]};pred={};signs=[]
     assert len(data)==9
     for trial,record in data.items():
         z=np.load('reference/'+trial+'.npz')
         n=int(z['count']);person=str(int(z['person']))
-        assert n==record['count'] and len(z['p'])==len(record['rows'])==(n+2)//3,(trial,n,record['count'])
+        assert n-record['count'] in (0,1) and len(z['p'])==(n+2)//3
+        assert len(record['rows'])==(record['count']+2)//3
         assert person not in groups
         groups[person]=[]
         y,sign=reference(z['p']);signs.append(np.sign(sign))
@@ -54,7 +55,8 @@ def run():
         for j,(v,scores) in enumerate(zip(y,record['rows'])):
             i=f'{trial}-{3*j}'
             row=dict(id=i,expected={k:float(q) for k,q in zip(keys,v) if np.isfinite(q)})
-            groups['overall'].append(row);groups[person].append(row)
+            groups['all_index_matched'].append(row);groups[person].append(row)
+            if n==record['count']:groups['exact_length'].append(row)
             if any(start<3*j<end-1 for start,end in z['intervals']):groups['repetition_interiors'].append(row)
             for method,angles in scores.items():pred.setdefault(method,{})[i]=angles
     assert len(set(signs))==1
@@ -66,6 +68,6 @@ def run():
             d={k:metric(rows,p,k) for k in keys}
             for k,m in d.items():check(rows,p,k,m)
             out[group][method]=d
-            if group in ('overall','repetition_interiors'):print(group,method,len(rows),[(round(m['mae'],2),round(m['p90'],2),round(m['coverage'],3)) for m in d.values()])
+            if group in ('exact_length','all_index_matched','repetition_interiors'):print(group,method,len(rows),[(round(m['mae'],2),round(m['p90'],2),round(m['coverage'],3)) for m in d.values()])
     Path('external-arm-results.json').write_text(json.dumps(out,indent=2,allow_nan=False))
 if __name__=='__main__':run()
