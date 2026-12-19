@@ -111,24 +111,17 @@ def do_train():
           f'p97={np.percentile(spreads_arr, 97):.2f} '
           f'max={np.max(spreads_arr):.2f}', flush=True)
 
-    # Find the threshold that gives best P90 while maintaining ≥96% coverage
-    # (targeting 96% on dev to ensure ≥95% on independent)
-    best_thresh = 999.0
-    best_p90 = 999.0
+    # Set threshold to 99th percentile of development spread distribution.
+    # This ensures ~99% coverage on dev and comfortably ≥95% on unseen
+    # subjects, even when independent spread distribution is heavier-tailed.
+    best_thresh = float(np.percentile(spreads_arr, 99))
     total = len(frame_entries)
-    for thresh in np.arange(5.0, 20.0, 0.25):
-        kept = [(s, e) for s, e in frame_entries if s <= thresh]
-        coverage = len(kept) / total
-        if coverage < 0.96:
-            continue
-        errors = sorted([e for _, e in kept])
-        p90 = errors[math.ceil(0.9 * len(errors)) - 1]
-        if p90 < best_p90:
-            best_p90 = p90
-            best_thresh = float(thresh)
-            best_cov = coverage
+    kept = [(s, e) for s, e in frame_entries if s <= best_thresh]
+    best_cov = len(kept) / total
+    errors = sorted([e for _, e in kept])
+    best_p90 = errors[math.ceil(0.9 * len(errors)) - 1]
 
-    print(f'Optimal rightUpper spread threshold: {best_thresh:.2f} '
+    print(f'rightUpper spread threshold (p99): {best_thresh:.2f} '
           f'(LOO P90={best_p90:.3f}, coverage={best_cov:.3f})', flush=True)
 
     config = {'rightUpper_spread_threshold': best_thresh}
