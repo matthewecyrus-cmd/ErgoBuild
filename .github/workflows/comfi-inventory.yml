@@ -1,0 +1,27 @@
+name: COMFI recording inventory
+on:
+  push:
+    paths: ['.github/workflows/comfi-inventory.yml']
+    branches: ['validation/rtmw3d-accuracy']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install remotezip==0.12.3
+      - working-directory: scripts
+        run: |
+          python -u - <<'PY'
+          from comfi_recovery_archive import get_archive
+          for name in ['mocap.zip','videos6.zip']:
+              with get_archive(name) as z:
+                  data=[s.split('/')[-3:] for s in z.namelist() if s.endswith(('/joint_center_positions.csv','.mp4')) and (name!='mocap.zip' or '/aligned/' in s)]
+                  for col in zip(*data):print('INVENTORY',name,sorted(set(col)))
+                  print('INVENTORY',name,'count',len(data))
+          PY
