@@ -1,8 +1,5 @@
 name: External arm research check
 on:
-  push:
-    branches: ['validation/rtmw3d-accuracy']
-    paths: ['.github/workflows/external-arm-video.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        trials: ['PM_101,PM_109']
+        trials: ['PM_000,PM_012,PM_023','PM_032,PM_039','PM_101,PM_109','PM_114,PM_122']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
