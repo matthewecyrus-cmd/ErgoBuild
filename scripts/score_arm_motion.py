@@ -2,7 +2,7 @@
 from pathlib import Path
 import numpy as np,json
 from arm_support import review_estimates,fit,signature,distance
-from arm_motion_review import estimate
+from arm_motion_review import estimate,visibility_warnings
 from external_arm_score import keys,metric,check,reference
 def score(root,model):
     expected='PM_000 PM_012 PM_023 PM_032 PM_039 PM_101 PM_109 PM_114 PM_122'.split()
@@ -20,7 +20,8 @@ def score(root,model):
         count=int(ref['count'])
         assert abs(n-count)<=1
         y,_=reference(ref['p'])
-        meta[name]=dict(frames=n,referenceFrames=count,review=bool(ratio>1),ratio=float(ratio))
+        flags=visibility_warnings(b)
+        meta[name]=dict(lowVisibility={k:int(flag.sum()) for k,flag in flags.items()},samples=len(b),frames=n,referenceFrames=count,review=bool(ratio>1),ratio=float(ratio))
         groups[name]=[]
         for j,(target,old,new) in enumerate(zip(y,before,after)):
             i=f'{name}-{j*3}'
