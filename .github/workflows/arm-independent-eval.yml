@@ -81,7 +81,7 @@ jobs:
             seqarm-*.npz
             limb-*.npz
             compact-*.npz
-            xcam-biases.json
+            xcam-config.json
           if-no-files-found: error
 
   evaluate:
