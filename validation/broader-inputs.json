@@ -1,0 +1,77 @@
+{
+  "broader-geometry": {
+    "id": 17324776485,
+    "run": 50525650998,
+    "sha256": "1d6ae748d7917057b1be992fd286b062a1930bcf281f5a141aa1246d3907e7c1"
+  },
+  "broader-1118-QuickLifting": {
+    "id": 17324882479,
+    "run": 50525544314,
+    "sha256": "dc50ae3fa67e39f88d83852c7569841fc86dd4046dcfd129a8fb0e62906478dd"
+  },
+  "broader-1118-Hammering": {
+    "id": 17324109816,
+    "run": 50525544314,
+    "sha256": "5e817353cd58216b7eca2b1f8eb6f871bdf69f0143d56b8f8c2d2f228eb19023"
+  },
+  "broader-1118-Crouching": {
+    "id": 17324722194,
+    "run": 50525544314,
+    "sha256": "963c93bd9ab7f5f7dc4f03876af08daa241e017b2f44857bf25412ea0af0736b"
+  },
+  "broader-1012-Hammering": {
+    "id": 17324284405,
+    "run": 50525544314,
+    "sha256": "a0184eab30a11544ec76fec2ef981c01c7237136b556c89b2e51df1d7f6e75e6"
+  },
+  "broader-1012-QuickLifting": {
+    "id": 17325390413,
+    "run": 50525544314,
+    "sha256": "5a07d1d516f8a39ac66d7d9964407f80116e948676b80630f439ca37826bb3f4"
+  },
+  "broader-1118-FrontOverhead": {
+    "id": 17325141445,
+    "run": 50525544314,
+    "sha256": "e82b48085eebe0147ede514c14cb271ed059a8f681f74fcce2728b4719f03f72"
+  },
+  "broader-1012-Crouching": {
+    "id": 17324752020,
+    "run": 50525753930,
+    "sha256": "cb1155f70f0c8ff00aa7a2b264526aa4b730b5ff7ed3352e6555ef417483932e"
+  },
+  "broader-1508-Crouching": {
+    "id": 17324599187,
+    "run": 50525753930,
+    "sha256": "87c82dc3fdae668c65e49b110961ec9cf7d53fdd0f8e54838be748fdc9ef3c39"
+  },
+  "broader-1508-QuickLifting": {
+    "id": 17324986584,
+    "run": 50525753930,
+    "sha256": "688189d3830b0be051ac66bf3197aea42592f37bcf1597c32dde6b680cb415a3"
+  },
+  "broader-1118-SideOverhead": {
+    "id": 17325156794,
+    "run": 50525544314,
+    "sha256": "0aab993cca87e7ffb4f8b7500e539a61ddd5d5a3a14c1fbb7336a5a1655963ae"
+  },
+  "broader-1012-SideOverhead": {
+    "id": 17325360702,
+    "run": 50525544314,
+    "sha256": "ace0be4bd9dfcd49300a9465d1f84724faf464e8950b6582e6ff4ae1eb5d2798"
+  },
+  "broader-1508-Hammering": {
+    "id": 17324946751,
+    "run": 50525753930,
+    "sha256": "0b22b93f5b416869c3349990204e3818f8204db085c6737c625db6dac709404b"
+  },
+  "broader-1508-FrontOverhead": {
+    "id": 17325231187,
+    "run": 50525753930,
+    "sha256": "b397c05e3b7828a12d4198a616ccd30d7234487f0ec22d37e272cdbcdb4830fe"
+  },
+  "broader-1508-SideOverhead": {
+    "id": 17324888493,
+    "run": 50525753930,
+    "sha256": "5b02db2e5d71ae8996f0171f537fd3d52e7724550bc98b92b0f99c7e6b2d6a53"
+  }
+}
