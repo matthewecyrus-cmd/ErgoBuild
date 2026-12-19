@@ -1,8 +1,5 @@
 name: COMFI recording inventory
 on:
-  push:
-    paths: ['.github/workflows/comfi-inventory.yml']
-    branches: ['validation/rtmw3d-accuracy']
   workflow_dispatch:
 permissions:
   contents: read
