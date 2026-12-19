@@ -15,17 +15,14 @@ jobs:
         run: |
           import requests,remotezip
           root='https://zenodo.org/records/13305826/files/'
-          r=requests.get('https://zenodo.org/api/records/13305826',timeout=40)
-          print(r.status_code)
-          if r.ok:
-              print(r.json()['metadata'].get('license'))
-              for f in r.json()['files']:print(f['key'],f['size'])
-          for f in ['joint_names.txt','Segmentation.txt','Segmentation.csv']:
-              v=requests.get(root+f+'?download=1',timeout=45)
-              print(f,v.status_code,v.text[:1200] if v.ok else '')
-          for f in ['3d_joints.zip','videos.zip']:
-              with remotezip.RemoteZip(root+f+'?download=1',timeout=75) as z:
-                  paths=[p for p in z.namelist() if not p.endswith('/')]
-                  print(f,len(paths))
-                  for p in paths[:12]: print(p,z.getinfo(p).file_size)
-                  if f.startswith('3d'):print(z.read(paths[0])[:500])
+          import csv,io
+          def get(f):
+              r=requests.get(root+f+'?download=1',timeout=45)
+              r.raise_for_status()
+              return r.text
+          print(get('joints_names.txt'))
+          rows=list(csv.DictReader(io.StringIO(get('Segmentation.csv')),delimiter=';'))
+          for key in sorted(set(r['video_id'] for r in rows if r['exercise_id']=='1')):
+              rr=[r for r in rows if r['video_id']==key]
+              print(key,rr[0]['person_id'],len(rr),rr[0]['first_frame'],rr[-1]['last_frame'],sum(int(r['mocap_erroneous']) for r in rr))
+          print('minframe',min(int(r['first_frame']) for r in rows))
