@@ -1,0 +1,112 @@
+{
+  "17284060050": {
+    "run": 50424423587,
+    "sha256": "b9087dd1ee05da281bf12cef956253a67b20c9e012294bc03a90b67d5ed7a0a5",
+    "folder": "research"
+  },
+  "17283481447": {
+    "run": 50424423587,
+    "sha256": "d533ab8ed0b441e0c31088ce2f8b570d0179adf99ad17744d98bf59a7a71cd0f",
+    "folder": "research"
+  },
+  "17282899770": {
+    "run": 50424423587,
+    "sha256": "ffaeae1ef8f1c3c2d5ed70280547e57c3138338920e817c81f5e4d0ba11c9094",
+    "folder": "research"
+  },
+  "17283217528": {
+    "run": 50424612154,
+    "sha256": "2c32326f66e0417c59fc69b28c1909c9efb46bae6c050fa06f63c3446b021dab",
+    "folder": "research"
+  },
+  "17282574534": {
+    "run": 50425552393,
+    "sha256": "dd2a9f41cc47f5d4c8f1e7b90aea1100987b950b595a590809aac5e2072ddf7a",
+    "folder": "reference"
+  },
+  "17287446793": {
+    "run": 50432475960,
+    "sha256": "056cd1c2b5fd59ee532c296c99e5e8971aa228bc4a804d6011aeae2718641e27",
+    "folder": "alternate"
+  },
+  "17286617542": {
+    "run": 50432475960,
+    "sha256": "d8a44e5938be112c1cc5fdacfd096b53a3ef9df9e1e9a55ba74bfdb71fdf6675",
+    "folder": "alternate"
+  },
+  "17286534494": {
+    "run": 50432475960,
+    "sha256": "64fc3a76a9674cca0e990ef9509be4a49d5d029fb6674f98190348ce6b7ddddb",
+    "folder": "alternate"
+  },
+  "17286393496": {
+    "run": 50432475960,
+    "sha256": "96269206e2b0d776be8a0a337c32693ee81403a9596645d6d4f0317e7c70b94e",
+    "folder": "alternate"
+  },
+  "17322880778": {
+    "run": 50519535513,
+    "sha256": "e8e4202880d3fa5c1521cf2633078a0834c880c0df7549e7d513c9e5fe620d22",
+    "folder": "frozen-4827-Lifting"
+  },
+  "17322697107": {
+    "run": 50519535513,
+    "sha256": "fe6b76268550eea92f35450ca6a128a078d558396dd9c3ea05df15c92049f39e",
+    "folder": "frozen-4801-SideOverhead"
+  },
+  "17322691397": {
+    "run": 50519535513,
+    "sha256": "e26f1aff7e146f8cb2a3ba2ab6fe1c90176f69651914a33f0cba50f799f455fe",
+    "folder": "frozen-4827-FrontOverhead"
+  },
+  "17322586436": {
+    "run": 50519535513,
+    "sha256": "6e1af10bd25ecabc8580a4cb9f5eb55520cb2acaa4f11f3cc56949cc1bdef97a",
+    "folder": "frozen-4801-Lifting"
+  },
+  "17322453117": {
+    "run": 50519535513,
+    "sha256": "53c309db5044fcd7109c0b34412197ee0ffaec55271fb8dc9334b8c115da6390",
+    "folder": "frozen-4827-Crouching"
+  },
+  "17322448241": {
+    "run": 50519535513,
+    "sha256": "a6c0ce2bf84523143084875223d7caa5635cb347196473c91bc6634854f46deb",
+    "folder": "frozen-4801-QuickLifting"
+  },
+  "17322372354": {
+    "run": 50519535513,
+    "sha256": "60aa612466a4c0149c574437849fa44510dfcd7fc3f3259bebb0f8e44f41a94a",
+    "folder": "frozen-4827-QuickLifting"
+  },
+  "17322366718": {
+    "run": 50519535513,
+    "sha256": "cb8810d30c3eb65b6ff49d2a881b10950a4ec56d2f78ff253464399b0cb6fe03",
+    "folder": "frozen-references"
+  },
+  "17322178837": {
+    "run": 50519535513,
+    "sha256": "2d987276657f0857dee9ea3d0b8650ef21b3f6abc743cffeda0d148810d48d0c",
+    "folder": "frozen-4801-Hammering"
+  },
+  "17321769461": {
+    "run": 50519535513,
+    "sha256": "b6ecff8ea5e48ae85b35097f5375c728eb0038dede06bd6c20da9ea6d0df2377",
+    "folder": "frozen-4801-FrontOverhead"
+  },
+  "17322930742": {
+    "run": 50519718799,
+    "sha256": "deae39f1cb17a6d5e69ff75d15b48f4f286fd2cc26b977825517759599c0a72e",
+    "folder": "frozen-4801-Crouching"
+  },
+  "17322860989": {
+    "run": 50519718799,
+    "sha256": "7b2350bbf22dc9326549a7fe1e721757ca386a71a498facc0bf8ff1893f08621",
+    "folder": "frozen-4827-SideOverhead"
+  },
+  "17322547586": {
+    "run": 50519718799,
+    "sha256": "f616877087ce9cf44383c1bfb7135c2cf35b596553182e4bf65b3c8959ec1afb",
+    "folder": "frozen-4827-Hammering"
+  }
+}
