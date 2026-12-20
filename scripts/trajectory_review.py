@@ -19,6 +19,22 @@ def combine(values,reach,motion,tracks):
     return cautious(values,direct,mixed)
 
 
+def right_elbow_adjustment(confidence, pitch):
+    """Bound the development correction for raised arms in one 10 Hz clip."""
+    from scipy.ndimage import gaussian_filter1d
+    confidence = np.asarray(confidence, dtype=float)
+    pitch = np.asarray(pitch, dtype=float)
+    if confidence.ndim != 1 or confidence.shape != pitch.shape or not len(pitch):
+        raise ValueError("Expected aligned one-dimensional inputs")
+    if not np.isfinite(confidence).all() or not np.isfinite(pitch).all():
+        raise ValueError("Invalid confidence or pitch")
+    # Low elbow confidence during arm elevation was associated with excess
+    # flexion. These coefficients were selected on the development recordings.
+    strength = np.clip(pitch / 75.0, 0.0, 1.0)
+    filtered = gaussian_filter1d(confidence, 1.5)
+    return strength * np.clip(12.0 * (filtered - 0.8), -6.0, 2.0)
+
+
 def robust(values,reach,motion,ratio,a,prior):
     """Exploratory range compensation and trimmed pitch. One recording at 10 Hz."""
     from scipy.ndimage import gaussian_filter1d as smooth
@@ -61,6 +77,8 @@ def robust(values,reach,motion,ratio,a,prior):
                 +smooth(abs(angles-prior),1,axis=0)
                 +smooth((2-confidence)*15,2,axis=0))
     keep=risk<=np.sort(risk,axis=0)[len(x)-1-len(x)//20]
+    # Apply after the existing coverage decision so every mask stays fixed.
+    angles[:,1] += right_elbow_adjustment(a[:,3,2], values[:,2].mean(axis=1))
     result=np.column_stack((angles,pitch))
     return [{key:float(v) for key,v,k in zip(KEYS,row,valid) if k}
             for row,valid in zip(result,keep)]

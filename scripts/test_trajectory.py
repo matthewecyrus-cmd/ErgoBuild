@@ -50,3 +50,35 @@ class TrajectoryTests(unittest.TestCase):
                 self.assertGreaterEqual(sum(key in row for row in rows),76)
             with self.assertRaises(ValueError):
                 robust(values,direct,direct,ratio,self.a[:-1],mixed)
+
+    def test_right_elbow_adjustment_limits(self):
+        from trajectory_review import right_elbow_adjustment as adjust
+        pitch = np.array([-30., 0., 37.5, 75., 150.])
+        np.testing.assert_allclose(adjust(np.zeros(5), pitch), [0, 0, -3, -6, -6])
+        np.testing.assert_allclose(adjust(np.ones(5), pitch), [0, 0, 1, 2, 2])
+        np.testing.assert_allclose(adjust(np.full(5, .8), pitch), 0, atol=1e-12)
+
+    def test_right_elbow_adjustment_validation(self):
+        from trajectory_review import right_elbow_adjustment as adjust
+        for confidence, pitch in [([], []), ([0], [1, 2]), ([[1]], [[1]]),
+                                  ([np.nan], [90]), ([.7], [np.inf])]:
+            with self.assertRaises(ValueError):
+                adjust(confidence, pitch)
+
+    def test_adjustment_preserves_other_angles_and_masks(self):
+        from unittest.mock import patch
+        from trajectory_review import robust
+        rng = np.random.default_rng(9)
+        values = rng.uniform(30, 110, (80, 3, 5))
+        direct = values[:, :, 4]
+        arm = self.a.copy()
+        arm[:, :, 2] = rng.uniform(.2, .7, (80, 50))
+        args = (values, direct, direct, 1.5, arm, direct[:, :2])
+        with patch('trajectory_review.right_elbow_adjustment', return_value=0.):
+            original = robust(*args)
+        revised = robust(*args)
+        self.assertNotEqual(original, revised)
+        for before, after in zip(original, revised, strict=True):
+            self.assertEqual(before.keys(), after.keys())
+            for key in ('leftElbow', 'rightUpper'):
+                self.assertEqual(before.get(key), after.get(key))
