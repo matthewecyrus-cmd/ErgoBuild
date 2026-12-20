@@ -28,8 +28,8 @@ def fit(x,y,seed):
         p.extend([(rng.normal(size=(a,b))*(1.5/a)**.5).astype('f'),np.zeros(b,'f')])
     m=[np.zeros_like(q) for q in p];v=[q.copy() for q in m]
     t=0
-    for epoch in range(28):
-        lr=.0015*(1+np.cos(epoch*np.pi/28))/2+.00008
+    for epoch in range(36):
+        lr=.0015*(1+np.cos(epoch*np.pi/36))/2+.00008
         for ids in np.array_split(rng.permutation(len(x)),110):
             t+=1
             a=x[ids]
@@ -59,7 +59,7 @@ def train(tag,data):
         w=fit(x,(y-center)/scale,seed)
         np.savez(f'compact-{tag}-{seed}.npz',mu=mu,sd=sd,center=center,scale=scale,**{f'w{i}':q for i,q in enumerate(w)})
         print(tag,seed,len(x),flush=True)
-    with ThreadPoolExecutor(2) as pool:list(pool.map(run,[87,88]))
+    with ThreadPoolExecutor(4) as pool:list(pool.map(run,[87,88,89,90]))
 def replay(root='.',mode='loo'):
     result={};nets={}
     for sub,x,_,side,ids in dataset(root,False):
@@ -69,7 +69,7 @@ def replay(root='.',mode='loo'):
         else:
             if sub not in api['test']|api['second']:continue
             tag=sub
-        if tag not in nets:nets[tag]=[dict(np.load(f'compact-{tag}-{s}.npz')) for s in [87,88]]
+        if tag not in nets:nets[tag]=[dict(np.load(f'compact-{tag}-{s}.npz')) for s in [87,88,89,90]]
         preds=[]
         for p in nets[tag]:
             z=np.clip(np.nan_to_num((x-p['mu'])/p['sd']),-4,4)
@@ -86,5 +86,5 @@ if __name__=='__main__':
     if len(sys.argv)>1:replay(*sys.argv[1:])
     else:
         data=list(dataset())
-        with ThreadPoolExecutor(2) as pool:list(pool.map(lambda tag:train(tag,data),sorted(api['test']|api['second'])+['all']))
+        for tag in sorted(api['test']|api['second'])+['all']:train(tag,data)
         replay()
