@@ -2,7 +2,7 @@ name: Independent arm evaluation
 on:
   push:
     branches: ['validation/rtmw3d-accuracy']
-    paths: ['.github/workflows/arm-independent-eval.yml', 'scripts/arm_stack.py']
+    paths: ['.github/workflows/arm-independent-eval.yml', 'scripts/arm_stack.py', 'scripts/score-dev-loo.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -74,6 +74,12 @@ jobs:
           OMP_NUM_THREADS: '1'
         run: python -u scripts/arm_stack.py train
 
+      - name: Score development LOO per-recording
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+        run: python -u scripts/score-dev-loo.py
+
       - uses: actions/upload-artifact@v4
         with:
           name: trained-arm-models
@@ -82,6 +88,16 @@ jobs:
             limb-*.npz
             compact-*.npz
             xcam-config.json
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dev-loo-results
+          path: |
+            dev-scores.json
+            seqarm-fold.json
+            limb-fold.json
+            compact-loo.json
           if-no-files-found: error
 
   evaluate:
