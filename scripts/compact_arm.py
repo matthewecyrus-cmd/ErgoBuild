@@ -45,7 +45,7 @@ def fit(x,y,seed):
             for i,g in enumerate(grads):
                 m[i]*=.9;m[i]+=.1*g
                 v[i]*=.999;v[i]+=.001*g*g
-                p[i]-=lr*(m[i]/(1-.9**t)/(np.sqrt(v[i]/(1-.999**t))+1e-7)+.01*p[i])
+                p[i]-=lr*(m[i]/(1-.9**t)/(np.sqrt(v[i]/(1-.999**t))+1e-7)+.005*p[i])
     return p
 def train(tag,data):
     held=api['second'] if tag=='forward' else api['test'] if tag=='reverse' else {tag}
