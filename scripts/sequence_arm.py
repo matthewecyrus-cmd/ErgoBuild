@@ -62,7 +62,7 @@ def fit(x,y,ix,seed):
             pred,(a,b,c,d,mask)=forward(inp,ind,p,rng)
             e=np.nan_to_num(pred-y[ids])
             h=e/np.sqrt(.01+e*e)/len(ids)
-            h[:,:2]*=6
+            h[:,:2]*=6;h[:,2:]*=2.5
             j=(h@p[6].T)*(d>0)
             k=(j@p[4].T)*(c>0)
             u=(k@p[2].T).reshape(len(ids),5,-1)
