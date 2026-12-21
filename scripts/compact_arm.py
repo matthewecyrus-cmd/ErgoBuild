@@ -45,7 +45,7 @@ def fit(x,y,seed):
             for i,g in enumerate(grads):
                 m[i]*=.9;m[i]+=.1*g
                 v[i]*=.999;v[i]+=.001*g*g
-                p[i]-=lr*(m[i]/(1-.9**t)/(np.sqrt(v[i]/(1-.999**t))+1e-7)+.005*p[i])
+                p[i]-=lr*(m[i]/(1-.9**t)/(np.sqrt(v[i]/(1-.999**t))+1e-7)+.01*p[i])
     return p
 def train(tag,data):
     held=api['second'] if tag=='forward' else api['test'] if tag=='reverse' else {tag}
@@ -59,7 +59,7 @@ def train(tag,data):
         w=fit(x,(y-center)/scale,seed)
         np.savez(f'compact-{tag}-{seed}.npz',mu=mu,sd=sd,center=center,scale=scale,**{f'w{i}':q for i,q in enumerate(w)})
         print(tag,seed,len(x),flush=True)
-    with ThreadPoolExecutor(2) as pool:list(pool.map(run,[87,88,89,90]))
+    with ThreadPoolExecutor(2) as pool:list(pool.map(run,[87,88,89,90,91,92]))
 def replay(root='.',mode='loo'):
     result={};nets={}
     for sub,x,_,side,ids in dataset(root,False):
@@ -69,7 +69,7 @@ def replay(root='.',mode='loo'):
         else:
             if sub not in api['test']|api['second']:continue
             tag=sub
-        if tag not in nets:nets[tag]=[dict(np.load(f'compact-{tag}-{s}.npz')) for s in [87,88,89,90]]
+        if tag not in nets:nets[tag]=[dict(np.load(f'compact-{tag}-{s}.npz')) for s in [87,88,89,90,91,92]]
         preds=[]
         for p in nets[tag]:
             z=np.clip(np.nan_to_num((x-p['mu'])/p['sd']),-4,4)
