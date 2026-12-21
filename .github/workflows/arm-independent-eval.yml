@@ -2,7 +2,7 @@ name: Independent arm evaluation
 on:
   push:
     branches: ['validation/rtmw3d-accuracy']
-    paths: ['.github/workflows/arm-independent-eval.yml', 'scripts/arm_stack.py', 'scripts/score-dev-loo.py', 'scripts/sequence_arm.py', 'scripts/limb.py', 'scripts/compact_arm.py']
+    paths: ['.github/workflows/arm-independent-eval.yml', 'scripts/arm_stack.py', 'scripts/score-dev-loo.py', 'scripts/sequence_arm.py', 'scripts/seqarm-replay.py', 'scripts/limb.py', 'scripts/limb-replay.py', 'scripts/compact_arm.py']
   workflow_dispatch:
 permissions:
   contents: read

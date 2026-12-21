@@ -94,4 +94,4 @@ def train(data,tag,seed):
 if __name__=='__main__':
     import sys
     data=list(dataset())
-    with ThreadPoolExecutor(4) as pool:list(pool.map(lambda t:train(data,*t),[(tag,i) for tag in sys.argv[1:] for i in (78,79)]))
+    with ThreadPoolExecutor(4) as pool:list(pool.map(lambda t:train(data,*t),[(tag,i) for tag in sys.argv[1:] for i in (78,79,80,81)]))
