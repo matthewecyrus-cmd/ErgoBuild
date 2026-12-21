@@ -4,7 +4,7 @@ import json, math, sys, numpy as np
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from arm_stack import ANGLES, ref_labels, get_xcam_vals, fuse_elbows, EXCLUSION_PCT
+from arm_stack import ANGLES, ref_labels, get_xcam_vals, get_xcam_vals_weighted, fuse_elbows, EXCLUSION_PCT
 
 def wrap(x): return (x + 180) % 360 - 180
 def band(k, a):
@@ -43,10 +43,10 @@ def main():
                 row[ANGLES[side]] = float(y[fi, 0])
                 if side == 1: row[ANGLES[2]] = float(y[fi, 1])
 
-    # Compute rightUpper spreads for adaptive exclusion
+    # Compute rightUpper spreads for adaptive exclusion (compact-weighted)
     ru_spreads = {}
     for fid in common:
-        vals = get_xcam_vals(fid, seq, limb, compact, 'rightUpper')
+        vals = get_xcam_vals_weighted(fid, seq, limb, compact, 'rightUpper')
         ru_spreads[fid] = float(np.std(vals))
 
     sorted_spreads = sorted(ru_spreads.values())
@@ -59,7 +59,7 @@ def main():
     for fid in common:
         row = fuse_elbows(fid, seq, limb, compact)
         if ru_spreads[fid] <= thresh:
-            vals = get_xcam_vals(fid, seq, limb, compact, 'rightUpper')
+            vals = get_xcam_vals_weighted(fid, seq, limb, compact, 'rightUpper')
             pred = float(np.median(vals))
             row['rightUpper'] = float(np.clip(pred, -180, 180))
         preds[fid] = row

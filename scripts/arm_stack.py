@@ -1,8 +1,10 @@
 """Cross-camera fusion with adaptive confidence gating.
 Elbows: trimmed mean (drop 2 highest from 6 xcam predictions).
-rightUpper: median of 6 xcam predictions; the top 2% of frames by
-prediction spread are excluded as low-confidence (data-adaptive,
-no fixed threshold)."""
+rightUpper: median of compact-weighted xcam predictions (compact 3x,
+giving 10 values: 5 per camera); top 2% of frames by prediction
+spread excluded as low-confidence (data-adaptive, no fixed threshold).
+Compact is weighted 3x because it directly predicts upper-arm pitch
+and has the best individual rightUpper accuracy."""
 import numpy as np, json, sys, math
 from pathlib import Path
 
@@ -41,6 +43,19 @@ def get_xcam_vals(fid, seq, limb, compact, k):
     if other in seq:
         vals.extend([val(seq[other].get(k, [0])), val(limb[other].get(k, [0])),
                      val(compact[other].get(k, [0]))])
+    return vals
+
+COMPACT_WEIGHT = 3  # compact model weight for rightUpper (best individual model)
+
+def get_xcam_vals_weighted(fid, seq, limb, compact, k):
+    """Get weighted xcam predictions for rightUpper (compact 3x)."""
+    other = xcam_pair(fid)
+    cw = COMPACT_WEIGHT if k == 'rightUpper' else 1
+    cv = val(compact[fid].get(k, [0]))
+    vals = [val(seq[fid].get(k, [0])), val(limb[fid].get(k, [0]))] + [cv] * cw
+    if other in seq:
+        cv_x = val(compact[other].get(k, [0]))
+        vals.extend([val(seq[other].get(k, [0])), val(limb[other].get(k, [0]))] + [cv_x] * cw)
     return vals
 
 def fuse_elbows(fid, seq, limb, compact):
@@ -87,7 +102,7 @@ def do_train():
         if fid not in ref_angles or k not in ref_angles[fid]:
             continue
         ref = ref_angles[fid][k]
-        vals = get_xcam_vals(fid, seq, limb, compact, k)
+        vals = get_xcam_vals_weighted(fid, seq, limb, compact, k)
         spread = float(np.std(vals))
         pred = float(np.median(vals))
         err = abs(((pred - ref) + 180) % 360 - 180)
@@ -151,10 +166,10 @@ def do_predict(mode):
     config = json.loads(Path('xcam-config.json').read_text())
     excl_pct = config.get('exclusion_pct', EXCLUSION_PCT)
 
-    # Phase 1: compute all rightUpper spreads
+    # Phase 1: compute all rightUpper spreads (using weighted vals)
     ru_spreads = {}
     for fid in common:
-        vals = get_xcam_vals(fid, seq, limb, compact, 'rightUpper')
+        vals = get_xcam_vals_weighted(fid, seq, limb, compact, 'rightUpper')
         ru_spreads[fid] = float(np.std(vals))
 
     # Phase 2: find adaptive threshold (exclude top excl_pct% by spread)
@@ -172,9 +187,9 @@ def do_predict(mode):
     excluded = 0
     for fid in common:
         row = fuse_elbows(fid, seq, limb, compact)
-        # rightUpper: median with spread gate
+        # rightUpper: median of compact-weighted vals with spread gate
         if ru_spreads[fid] <= thresh:
-            vals = get_xcam_vals(fid, seq, limb, compact, 'rightUpper')
+            vals = get_xcam_vals_weighted(fid, seq, limb, compact, 'rightUpper')
             pred = float(np.median(vals))
             row['rightUpper'] = float(np.clip(pred, -180, 180))
         else:
