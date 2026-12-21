@@ -28,8 +28,8 @@ def fit(x,y,seed):
         p.extend([(rng.normal(size=(a,b))*(1.5/a)**.5).astype('f'),np.zeros(b,'f')])
     m=[np.zeros_like(q) for q in p];v=[q.copy() for q in m]
     t=0
-    for epoch in range(36):
-        lr=.0015*(1+np.cos(epoch*np.pi/36))/2+.00008
+    for epoch in range(28):
+        lr=.0015*(1+np.cos(epoch*np.pi/28))/2+.00008
         for ids in np.array_split(rng.permutation(len(x)),110):
             t+=1
             a=x[ids]
