@@ -20,7 +20,7 @@ def dataset(root='.',train=True):
             x=representation(a['tracks'],b['tracks'],side)
             y=labels(p,side)[:,:2] if train else None
             yield name.split('-')[0],x,y,side,[name+'-'+str(i) for i in a['frames']]
-def fit(x,y,seed):
+def fit(x,y,seed,sw=None):
     rng=np.random.default_rng(seed)
     size=[x.shape[1],144,80,2]
     p=[]
@@ -39,6 +39,7 @@ def fit(x,y,seed):
             c=np.maximum(b@p[2]+p[3],0)
             e=np.nan_to_num(c@p[4]+p[5]-y[ids])
             h=e/np.sqrt(.012+e*e)/len(ids)
+            if sw is not None:h*=sw[ids,None]
             j=(h@p[4].T)*(c>0)
             k=(j@p[2].T)*(b>0)*mask
             grads=[a.T@k,k.sum(0),b.T@j,j.sum(0),c.T@h,h.sum(0)]
@@ -55,11 +56,13 @@ def train(tag,data):
     mu=np.nanmean(a,0);sd=np.maximum(.005,np.nanstd(a,0))
     x=np.clip(np.nan_to_num((a-mu)/sd),-4,4)
     center=np.nanmean(y,0);scale=np.nanstd(y,0)
+    # Upweight transition zone (pitch -20° to 90°) where errors are worst
+    pitch=y[:,1];sw=np.where((pitch>-20)&(pitch<90),1.5,1.0).astype('f')
     def run(seed):
-        w=fit(x,(y-center)/scale,seed)
+        w=fit(x,(y-center)/scale,seed,sw)
         np.savez(f'compact-{tag}-{seed}.npz',mu=mu,sd=sd,center=center,scale=scale,**{f'w{i}':q for i,q in enumerate(w)})
         print(tag,seed,len(x),flush=True)
-    with ThreadPoolExecutor(2) as pool:list(pool.map(run,[87,88,89,90,91,92]))
+    with ThreadPoolExecutor(2) as pool:list(pool.map(run,[87,88,89,90]))
 def replay(root='.',mode='loo'):
     result={};nets={}
     for sub,x,_,side,ids in dataset(root,False):
@@ -69,7 +72,7 @@ def replay(root='.',mode='loo'):
         else:
             if sub not in api['test']|api['second']:continue
             tag=sub
-        if tag not in nets:nets[tag]=[dict(np.load(f'compact-{tag}-{s}.npz')) for s in [87,88,89,90,91,92]]
+        if tag not in nets:nets[tag]=[dict(np.load(f'compact-{tag}-{s}.npz')) for s in [87,88,89,90]]
         preds=[]
         for p in nets[tag]:
             z=np.clip(np.nan_to_num((x-p['mu'])/p['sd']),-4,4)
