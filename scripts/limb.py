@@ -60,7 +60,7 @@ def fit(x,y,seed):
             c=np.maximum(b@p[2]+p[3],0)
             e=np.nan_to_num(c@p[4]+p[5]-y[ids])
             h=e/np.sqrt(.008+e*e)/len(ids)
-            h[:,:2]*=7;h[:,2:]*=3
+            h[:,:2]*=7
             j=(h@p[4].T)*(c>0)
             k=(j@p[2].T)*(b>0)*mask
             grads=[a.T@k,k.sum(0),b.T@j,j.sum(0),c.T@h,h.sum(0)]
