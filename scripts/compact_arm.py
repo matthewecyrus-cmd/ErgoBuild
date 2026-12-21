@@ -22,7 +22,7 @@ def dataset(root='.',train=True):
             yield name.split('-')[0],x,y,side,[name+'-'+str(i) for i in a['frames']]
 def fit(x,y,seed):
     rng=np.random.default_rng(seed)
-    size=[x.shape[1],192,112,2]
+    size=[x.shape[1],144,80,2]
     p=[]
     for a,b in zip(size,size[1:]):
         p.extend([(rng.normal(size=(a,b))*(1.5/a)**.5).astype('f'),np.zeros(b,'f')])
