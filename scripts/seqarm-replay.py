@@ -16,7 +16,7 @@ def replay(root='.',mode='fold'):
         else:
             if sub not in api['test']|api['second']:continue
             tag=('forward' if sub in api['second'] else 'reverse') if mode=='fold' else sub
-        if tag not in nets:nets[tag]=[dict(np.load(f'seqarm-{tag}-{s}.npz')) for s in [78,79,80,81]]
+        if tag not in nets:nets[tag]=[dict(np.load(f'seqarm-{tag}-{s}.npz')) for s in [78,79]]
         for i,v in zip(ids,predict(x,nets[tag])):
             row=result.setdefault(i,{})
             row[keys[side]]=v[::2].tolist()

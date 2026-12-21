@@ -10,7 +10,7 @@ def predict(x,nets):
 def replay(root='.',mode='fold'):
     result={}
     for tag,held in ([('forward',api['second']),('reverse',api['test'])] if mode=='fold' else [('all',{'4801','4827'})] if mode=='all' else [(s,{s}) for s in sorted(api['test']|api['second'])]):
-        nets=[dict(np.load(f'limb-{tag}-{s}.npz')) for s in [70,71,72,73]]
+        nets=[dict(np.load(f'limb-{tag}-{s}.npz')) for s in [70,71]]
         for path in sorted((Path(root)/'arms').glob('*.npz')):
             if path.stem.split('-')[0] not in held:continue
             data=np.load(path)
