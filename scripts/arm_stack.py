@@ -1,4 +1,4 @@
-"""Cross-camera fusion with soft disagreement gate + underprediction offset.
+"""Cross-camera fusion with soft disagreement gate + posture-aware corrections.
 Elbows: trimmed mean (drop 2 highest from 6 xcam predictions).
 rightUpper: soft-gated blend of compact-only and max-model xcam.
 When models disagree (high pairwise spread), compact-only xcam
@@ -9,6 +9,11 @@ The offset corrects systematic underprediction in overhead and lifting
 work (high angles) without affecting crouching (low angles).
 A sigmoid transition (center=9°, steepness=2) smoothly blends
 between these regimes based on model disagreement.
+Posture correction: when elbow predictions indicate crouching
+(avg < 50°) and rightUpper prediction is in [45°, 55°], subtract 5°.
+This corrects systematic overprediction at the 45° band boundary
+during crouching, where torso lean makes ~35° shoulder flexion
+appear as ~50° from both cameras.
 No spread-based frame exclusion — the gate itself handles outliers."""
 import numpy as np, json, sys, math
 from pathlib import Path
@@ -19,6 +24,10 @@ GATE_CENTER = 9    # sigmoid center for model disagreement (degrees)
 GATE_STEEP = 2     # sigmoid steepness
 UNDERPRED_THRESH = 50  # conditional offset threshold (degrees)
 UNDERPRED_SCALE = 0.03  # scale factor for underprediction correction
+CROUCH_ELBOW_TH = 50   # elbow threshold for crouching posture detection (degrees)
+CROUCH_PULL = 5         # downward correction for crouching overprediction (degrees)
+CROUCH_UPPER_LO = 45   # lower bound of crouching correction zone (degrees)
+CROUCH_UPPER_HI = 55   # upper bound of crouching correction zone (degrees)
 
 # --- geometry helpers ---
 def _unit(x): return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-6)
@@ -79,14 +88,15 @@ def model_xcam_averages(fid, seq, limb, compact, k):
     return cv, sv, lv
 
 def fuse_right_upper(fid, seq, limb, compact):
-    """Soft-gated rightUpper fusion.
+    """Soft-gated rightUpper fusion with posture-aware correction.
     High model disagreement → compact-only (best individual model).
     Low disagreement → max of per-model xcam averages + conditional
     offset for underprediction correction in overhead/lifting work.
-    The offset adds UNDERPRED_SCALE × max(0, max_pred − UNDERPRED_THRESH)
-    so only predictions above the threshold are pushed up, leaving
-    crouching (low angle) predictions unaffected.
-    Sigmoid blends the two regimes based on model disagreement."""
+    Posture correction: when elbow predictions indicate crouching
+    posture (avg < CROUCH_ELBOW_TH) and the fused rightUpper
+    prediction is in [CROUCH_UPPER_LO, CROUCH_UPPER_HI], subtract
+    CROUCH_PULL degrees to correct the systematic boundary overshoot
+    caused by torso lean during crouching."""
     cv_raw = val(compact[fid].get('rightUpper', [0]))
     sv_raw = val(seq[fid].get('rightUpper', [0]))
     lv_raw = val(limb[fid].get('rightUpper', [0]))
@@ -104,6 +114,12 @@ def fuse_right_upper(fid, seq, limb, compact):
     # Sigmoid blend: alpha→1 when models disagree, alpha→0 when they agree
     alpha = 1.0 / (1.0 + math.exp(-(spread - GATE_CENTER) / GATE_STEEP))
     pred = alpha * compact_pred + (1.0 - alpha) * max_pred_corrected
+    # Posture correction: crouching overprediction at 45° boundary
+    avg_elbow = np.mean([val(compact[fid].get('rightElbow', [0])),
+                         val(seq[fid].get('rightElbow', [0])),
+                         val(limb[fid].get('rightElbow', [0]))])
+    if avg_elbow < CROUCH_ELBOW_TH and CROUCH_UPPER_LO <= pred <= CROUCH_UPPER_HI:
+        pred -= CROUCH_PULL
     return float(np.clip(pred, -180, 180))
 
 def fuse_elbows(fid, seq, limb, compact):
@@ -172,7 +188,11 @@ def do_train():
     config = {'exclusion_pct': EXCLUSION_PCT,
               'gate_center': GATE_CENTER, 'gate_steep': GATE_STEEP,
               'underpred_thresh': UNDERPRED_THRESH,
-              'underpred_scale': UNDERPRED_SCALE}
+              'underpred_scale': UNDERPRED_SCALE,
+              'crouch_elbow_th': CROUCH_ELBOW_TH,
+              'crouch_pull': CROUCH_PULL,
+              'crouch_upper_lo': CROUCH_UPPER_LO,
+              'crouch_upper_hi': CROUCH_UPPER_HI}
     Path('xcam-config.json').write_text(json.dumps(config))
     print(f'Saved config: {config}', flush=True)
 
