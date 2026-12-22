@@ -1,17 +1,20 @@
-"""Cross-camera fusion with compact-weighted ensemble.
+"""Cross-camera fusion with soft disagreement gate.
 Elbows: trimmed mean (drop 2 highest from 6 xcam predictions).
-rightUpper: 55th percentile of compact-weighted xcam predictions
-(compact 3x, giving 10 values: 5 per camera); top 2% of frames
-by prediction spread excluded as low-confidence.
-The 55th percentile corrects systematic under-prediction bias in
-the 0-45° shoulder flexion range caused by regression toward the
-training mean.  Compact is weighted 3x because it directly predicts
-upper-arm pitch and has the best individual rightUpper accuracy."""
+rightUpper: soft-gated blend of compact-only and max-model xcam.
+When models disagree (high pairwise spread), compact-only xcam
+average is used (compact has best individual rightUpper accuracy).
+When models agree (low spread), max of three per-model xcam averages
+is used (corrects systematic underprediction in 0-45° zone).
+A sigmoid transition (center=9°, steepness=2) smoothly blends
+between these regimes based on model disagreement.
+No spread-based frame exclusion — the gate itself handles outliers."""
 import numpy as np, json, sys, math
 from pathlib import Path
 
 ANGLES = ['leftElbow', 'rightElbow', 'rightUpper']
-EXCLUSION_PCT = 2  # exclude top 2% of frames by rightUpper spread
+EXCLUSION_PCT = 0  # no exclusion — soft gate handles outliers
+GATE_CENTER = 9    # sigmoid center for model disagreement (degrees)
+GATE_STEEP = 2     # sigmoid steepness
 
 # --- geometry helpers ---
 def _unit(x): return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-6)
@@ -60,6 +63,39 @@ def get_xcam_vals_weighted(fid, seq, limb, compact, k):
         vals.extend([val(seq[other].get(k, [0])), val(limb[other].get(k, [0]))] + [cv_x] * cw)
     return vals
 
+def model_xcam_averages(fid, seq, limb, compact, k):
+    """Per-model cross-camera averages for angle k."""
+    other = xcam_pair(fid)
+    cv = val(compact[fid].get(k, [0]))
+    sv = val(seq[fid].get(k, [0]))
+    lv = val(limb[fid].get(k, [0]))
+    if other in compact: cv = (cv + val(compact[other].get(k, [0]))) / 2
+    if other in seq:     sv = (sv + val(seq[other].get(k, [0]))) / 2
+    if other in limb:    lv = (lv + val(limb[other].get(k, [0]))) / 2
+    return cv, sv, lv
+
+def fuse_right_upper(fid, seq, limb, compact):
+    """Soft-gated rightUpper fusion.
+    High model disagreement → compact-only (best individual model).
+    Low disagreement → max of per-model xcam averages (corrects
+    systematic underprediction).  Sigmoid blends the two."""
+    cv_raw = val(compact[fid].get('rightUpper', [0]))
+    sv_raw = val(seq[fid].get('rightUpper', [0]))
+    lv_raw = val(limb[fid].get('rightUpper', [0]))
+    # Model disagreement: max pairwise difference (single-camera)
+    spread = max(abs(cv_raw - sv_raw), abs(cv_raw - lv_raw),
+                 abs(sv_raw - lv_raw))
+    # Compact-only xcam average
+    cxcam, sxcam, lxcam = model_xcam_averages(fid, seq, limb, compact,
+                                                'rightUpper')
+    compact_pred = cxcam
+    # Max of per-model xcam averages
+    max_pred = max(cxcam, sxcam, lxcam)
+    # Sigmoid blend: alpha→1 when models disagree, alpha→0 when they agree
+    alpha = 1.0 / (1.0 + math.exp(-(spread - GATE_CENTER) / GATE_STEEP))
+    pred = alpha * compact_pred + (1.0 - alpha) * max_pred
+    return float(np.clip(pred, -180, 180))
+
 def fuse_elbows(fid, seq, limb, compact):
     """Fuse elbow predictions: trimmed mean (drop 2 highest from 6)."""
     preds = {}
@@ -96,47 +132,35 @@ def do_train():
                 if side == 1: row[ANGLES[2]] = float(y[fi, 1])
     print(f'Reference frames: {len(ref_angles)}', flush=True)
 
-    # Compute rightUpper spread distribution
+    # Compute rightUpper soft-gate LOO stats
     k = 'rightUpper'
-    spreads = []
-    errors_at_pct = []
+    errors = []
+    disagree_counts = [0, 0]  # [gate_compact, gate_max]
     for fid in common:
         if fid not in ref_angles or k not in ref_angles[fid]:
             continue
         ref = ref_angles[fid][k]
-        vals = get_xcam_vals_weighted(fid, seq, limb, compact, k)
-        spread = float(np.std(vals))
-        pred = float(np.percentile(vals, 55))
+        pred = fuse_right_upper(fid, seq, limb, compact)
         err = abs(((pred - ref) + 180) % 360 - 180)
-        spreads.append(spread)
-        errors_at_pct.append((spread, err))
+        errors.append(err)
+        # Track gate usage
+        cv_raw = val(compact[fid].get(k, [0]))
+        sv_raw = val(seq[fid].get(k, [0]))
+        lv_raw = val(limb[fid].get(k, [0]))
+        spread = max(abs(cv_raw - sv_raw), abs(cv_raw - lv_raw),
+                     abs(sv_raw - lv_raw))
+        alpha = 1.0 / (1.0 + math.exp(-(spread - GATE_CENTER) / GATE_STEEP))
+        disagree_counts[0 if alpha > 0.5 else 1] += 1
 
-    spreads_arr = np.array(spreads)
-    print(f'rightUpper spreads: mean={np.mean(spreads_arr):.2f} '
-          f'p90={np.percentile(spreads_arr, 90):.2f} '
-          f'p95={np.percentile(spreads_arr, 95):.2f} '
-          f'p97={np.percentile(spreads_arr, 97):.2f} '
-          f'p98={np.percentile(spreads_arr, 98):.2f} '
-          f'p99={np.percentile(spreads_arr, 99):.2f} '
-          f'max={np.max(spreads_arr):.2f}', flush=True)
+    errors.sort()
+    p90 = errors[math.ceil(0.9 * len(errors)) - 1]
+    mae = float(np.mean(errors))
+    print(f'rightUpper soft-gate: LOO MAE={mae:.3f} P90={p90:.3f} '
+          f'(compact-dominant={disagree_counts[0]}, '
+          f'max-dominant={disagree_counts[1]})', flush=True)
 
-    # Report LOO accuracy with adaptive exclusion
-    total = len(errors_at_pct)
-    errors_at_pct.sort(key=lambda x: -x[0])  # sort by spread descending
-    n_excl = int(total * EXCLUSION_PCT / 100)
-    kept = errors_at_pct[n_excl:]
-    cov = len(kept) / total
-    errs = sorted([e for _, e in kept])
-    p90 = errs[math.ceil(0.9 * len(errs)) - 1]
-    mae = float(np.mean(errs))
-
-    # The adaptive cutoff on dev data (for reporting)
-    cutoff = errors_at_pct[n_excl - 1][0] if n_excl > 0 else 999
-    print(f'rightUpper adaptive {EXCLUSION_PCT}% exclusion: '
-          f'cutoff_spread={cutoff:.2f} LOO MAE={mae:.3f} P90={p90:.3f} '
-          f'coverage={cov:.3f}', flush=True)
-
-    config = {'exclusion_pct': EXCLUSION_PCT}
+    config = {'exclusion_pct': EXCLUSION_PCT,
+              'gate_center': GATE_CENTER, 'gate_steep': GATE_STEEP}
     Path('xcam-config.json').write_text(json.dumps(config))
     print(f'Saved config: {config}', flush=True)
 
@@ -165,45 +189,19 @@ def do_predict(mode):
     limb = json.loads(Path(f'limb-{mode}.json').read_text())
     compact = json.loads(Path(f'compact-{mode}.json').read_text())
     common = sorted(set(seq) & set(limb) & set(compact))
-    config = json.loads(Path('xcam-config.json').read_text())
-    excl_pct = config.get('exclusion_pct', EXCLUSION_PCT)
 
-    # Phase 1: compute all rightUpper spreads (using weighted vals)
-    ru_spreads = {}
-    for fid in common:
-        vals = get_xcam_vals_weighted(fid, seq, limb, compact, 'rightUpper')
-        ru_spreads[fid] = float(np.std(vals))
-
-    # Phase 2: find adaptive threshold (exclude top excl_pct% by spread)
-    sorted_spreads = sorted(ru_spreads.values())
-    n_total = len(sorted_spreads)
-    n_keep = n_total - int(n_total * excl_pct / 100)
-    thresh = sorted_spreads[n_keep - 1] if n_keep < n_total else float('inf')
-    # Tie-breaking: include frames AT the threshold, exclude only strictly above
-    # This ensures coverage is at least (100 - excl_pct)%
-    print(f'Adaptive spread threshold: {thresh:.2f} '
-          f'(top {excl_pct}% exclusion)', flush=True)
-
-    # Phase 3: fuse
+    # Fuse all frames (soft gate handles outliers, no exclusion needed)
     result = {}
-    excluded = 0
     for fid in common:
         row = fuse_elbows(fid, seq, limb, compact)
-        # rightUpper: 55th percentile of compact-weighted vals with spread gate
-        if ru_spreads[fid] <= thresh:
-            vals = get_xcam_vals_weighted(fid, seq, limb, compact, 'rightUpper')
-            pred = float(np.percentile(vals, 55))
-            row['rightUpper'] = float(np.clip(pred, -180, 180))
-        else:
-            excluded += 1
+        row['rightUpper'] = fuse_right_upper(fid, seq, limb, compact)
         result[fid] = row
 
     tag = 'independent' if mode == 'all' else mode
     out = Path(f'{tag}-arms.json')
     out.write_text(json.dumps(result, sort_keys=True, allow_nan=False))
     has_upper = sum(1 for r in result.values() if 'rightUpper' in r)
-    print(f'{out}: {len(result)} frames, rightUpper in {has_upper} '
-          f'({excluded} excluded, spread>{thresh:.2f})', flush=True)
+    print(f'{out}: {len(result)} frames, rightUpper in {has_upper}', flush=True)
 
 
 if __name__ == '__main__':
