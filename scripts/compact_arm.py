@@ -32,12 +32,15 @@ def fit(x,y,seed):
         lr=.0015*(1+np.cos(epoch*np.pi/28))/2+.00008
         for ids in np.array_split(rng.permutation(len(x)),110):
             t+=1
-            a=x[ids]+rng.normal(0,.02,x[ids].shape).astype('f')
+            lam=rng.beta(.3,.3,(len(ids),1)).astype('f')
+            partner=rng.integers(0,len(x),len(ids))
+            a=lam*x[ids]+(1-lam)*x[partner]
+            ty=lam*y[ids]+(1-lam)*y[partner]
             b=np.maximum(a@p[0]+p[1],0)
             mask=(rng.random(b.shape,dtype='f')>.1).astype('f')/.9
             b*=mask
             c=np.maximum(b@p[2]+p[3],0)
-            e=np.nan_to_num(c@p[4]+p[5]-y[ids])
+            e=np.nan_to_num(c@p[4]+p[5]-ty)
             h=e/np.sqrt(.012+e*e)/len(ids)
             j=(h@p[4].T)*(c>0)
             k=(j@p[2].T)*(b>0)*mask
