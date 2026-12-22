@@ -1,23 +1,14 @@
 """Cross-camera fusion with soft disagreement gate + posture-aware corrections.
-Elbows: symmetric trimmed mean (drop 1 lowest, 1 highest from 6 xcam
-predictions). rightElbow gets an additional overhead correction: when
+Elbows: 4-model fusion using seq, limb, compact, and celbow (dedicated
+elbow model). Symmetric trimmed mean of 8 xcam predictions (drop 1
+lowest and 1 highest). rightElbow gets an overhead correction: when
 rightUpper > 60° and predicted rightElbow is in [50°, 65°], subtract 5°.
-This corrects systematic overprediction during overhead/side-reach work
-where all three models share a positive bias in the 0-60° reference zone.
 rightUpper: soft-gated blend of compact-only and max-model xcam.
-When models disagree (high pairwise spread), compact-only xcam
-average is used (compact has best individual rightUpper accuracy).
-When models agree (low spread), max of three per-model xcam averages
-is used, plus a conditional offset: 0.025 × max(0, max_pred − 50°).
-The offset corrects systematic underprediction in overhead and lifting
-work (high angles) without affecting crouching (low angles).
-A sigmoid transition (center=9°, steepness=2) smoothly blends
-between these regimes based on model disagreement.
+When models disagree, compact-only xcam average dominates.
+When models agree, max of per-model xcam averages is used, plus a
+conditional offset: 0.025 × max(0, max_pred − 50°).
 Posture correction: when elbow predictions indicate crouching
-(avg < 50°) and rightUpper prediction is in [45°, 60°], subtract 5°.
-This corrects systematic overprediction at the 45° band boundary
-during crouching, where torso lean makes ~35° shoulder flexion
-appear as ~50° from both cameras.
+(avg < 50°) and rightUpper is in [45°, 60°], subtract 5°.
 No spread-based frame exclusion — the gate itself handles outliers."""
 import numpy as np, json, sys, math
 from pathlib import Path
@@ -61,14 +52,19 @@ def xcam_pair(fid):
     parts[2] = str(2 - cam)
     return '-'.join(parts)
 
-def get_xcam_vals(fid, seq, limb, compact, k):
-    """Get all cross-camera predictions for angle k at frame fid."""
+def get_xcam_vals(fid, seq, limb, compact, k, celbow=None):
+    """Get all cross-camera predictions for angle k at frame fid.
+    For elbow angles, includes the dedicated celbow model if available."""
     other = xcam_pair(fid)
     vals = [val(seq[fid].get(k, [0])), val(limb[fid].get(k, [0])),
             val(compact[fid].get(k, [0]))]
+    if celbow is not None and k in ('leftElbow', 'rightElbow') and fid in celbow:
+        vals.append(val(celbow[fid].get(k, [0])))
     if other in seq:
         vals.extend([val(seq[other].get(k, [0])), val(limb[other].get(k, [0])),
                      val(compact[other].get(k, [0]))])
+        if celbow is not None and k in ('leftElbow', 'rightElbow') and other in celbow:
+            vals.append(val(celbow[other].get(k, [0])))
     return vals
 
 COMPACT_WEIGHT = 3  # compact model weight for rightUpper (best individual model)
@@ -130,15 +126,17 @@ def fuse_right_upper(fid, seq, limb, compact):
         pred -= CROUCH_PULL
     return float(np.clip(pred, -180, 180))
 
-def fuse_elbows(fid, seq, limb, compact, right_upper_pred=None):
-    """Fuse elbow predictions: symmetric trim (drop 1 lowest, 1 highest from 6).
-    rightElbow gets an additional overhead correction: when rightUpper > 60°
-    and predicted rightElbow is in [50°, 65°], subtract 5° to correct
-    systematic overprediction during overhead/side-reach work where all
-    three models share a positive bias near the 60° band boundary."""
+def fuse_elbows(fid, seq, limb, compact, right_upper_pred=None, celbow=None):
+    """Fuse elbow predictions: 4-model symmetric trim.
+    With celbow (dedicated elbow model), there are 8 xcam predictions
+    (4 models x 2 cameras). Drop 1 lowest and 1 highest, average the
+    remaining 6 — the extra model reduces variance on high-error frames.
+    Without celbow, falls back to 3-model 6-prediction trim.
+    rightElbow gets an overhead correction: when rightUpper > 60°
+    and predicted rightElbow is in [50°, 65°], subtract 5°."""
     preds = {}
     for k in ['leftElbow', 'rightElbow']:
-        vals = get_xcam_vals(fid, seq, limb, compact, k)
+        vals = get_xcam_vals(fid, seq, limb, compact, k, celbow=celbow)
         vals.sort()
         # Symmetric trim: drop 1 lowest and 1 highest
         if len(vals) >= 4:
@@ -158,7 +156,11 @@ def do_train():
     seq = json.loads(Path('seqarm-fold.json').read_text())
     limb = json.loads(Path('limb-fold.json').read_text())
     compact = json.loads(Path('compact-loo.json').read_text())
+    celbow_path = Path('celbow-loo.json')
+    celbow = json.loads(celbow_path.read_text()) if celbow_path.exists() else None
     common = sorted(set(seq) & set(limb) & set(compact))
+    if celbow is not None:
+        print(f'celbow LOO frames: {len(celbow)}', flush=True)
     print(f'LOO frames: {len(common)}', flush=True)
 
     # Geometry references for all dev subjects
@@ -229,7 +231,7 @@ def do_train():
                 continue
             ref = ref_angles[fid][ek]
             ru = fuse_right_upper(fid, seq, limb, compact) if ek == 'rightElbow' else None
-            row = fuse_elbows(fid, seq, limb, compact, right_upper_pred=ru)
+            row = fuse_elbows(fid, seq, limb, compact, right_upper_pred=ru, celbow=celbow)
             pred = row[ek]
             err = abs(((pred - ref) + 180) % 360 - 180)
             errors.append(err)
@@ -244,13 +246,17 @@ def do_predict(mode):
     seq = json.loads(Path(f'seqarm-{mode}.json').read_text())
     limb = json.loads(Path(f'limb-{mode}.json').read_text())
     compact = json.loads(Path(f'compact-{mode}.json').read_text())
+    celbow_path = Path(f'celbow-{mode}.json')
+    celbow = json.loads(celbow_path.read_text()) if celbow_path.exists() else None
+    if celbow is not None:
+        print(f'celbow loaded: {len(celbow)} frames', flush=True)
     common = sorted(set(seq) & set(limb) & set(compact))
 
     # Fuse all frames: rightUpper first (needed for elbow overhead correction)
     result = {}
     for fid in common:
         ru = fuse_right_upper(fid, seq, limb, compact)
-        row = fuse_elbows(fid, seq, limb, compact, right_upper_pred=ru)
+        row = fuse_elbows(fid, seq, limb, compact, right_upper_pred=ru, celbow=celbow)
         row['rightUpper'] = ru
         result[fid] = row
 

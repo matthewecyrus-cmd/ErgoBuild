@@ -1,0 +1,122 @@
+"""Dedicated elbow regressor. Single output per side — no multi-task conflict
+with upper-arm pitch. Wider network, richer features (view-difference channels),
+asymmetric loss penalising overprediction, and 8-seed ensemble for variance
+reduction.  Outputs only the same-side elbow angle."""
+from segment import *
+from spatial import features as spatial_features
+
+def representation(a, b, side):
+    g = local(geom(a, b, side), .65)
+    # Include view-difference features (z[:328]) not just z[:180]
+    z = spatial_features(b, side)[:, :328]
+    chunks = [g, z, local(g, 2.5) - g, np.gradient(local(g, 1.3), axis=0)]
+    for k in (2, 6):
+        l, r = [g[np.clip(np.arange(len(g)) + j, 0, len(g) - 1)] for j in (-k, k)]
+        chunks.extend([r - l, (l + r) / 2 - g])
+    return np.column_stack([*chunks, np.full(len(g), side)]).astype('f')
+
+
+def dataset(root='.', train=True):
+    for path in sorted((Path(root) / 'arms').glob('*.npz')):
+        a = np.load(path); b = np.load(Path(root) / 'tracks' / path.name)
+        assert np.array_equal(a['frames'], b['frames']) and np.all(np.diff(a['frames']) == 4)
+        name = path.stem
+        if train:
+            p = np.load('geometry/' + name.rsplit('-', 1)[0] + '.npz')['points']
+        for side in (0, 1):
+            x = representation(a['tracks'], b['tracks'], side)
+            # Single output: elbow angle only (column 0 of labels)
+            y = labels(p, side)[:, :1] if train else None
+            yield name.split('-')[0], x, y, side, [name + '-' + str(i) for i in a['frames']]
+
+
+def fit(x, y, seed):
+    rng = np.random.default_rng(seed)
+    # Wider: 192 -> 96 -> 1
+    size = [x.shape[1], 192, 96, 1]
+    p = []
+    for a, b in zip(size, size[1:]):
+        p.extend([(rng.normal(size=(a, b)) * (1.5 / a) ** .5).astype('f'),
+                   np.zeros(b, 'f')])
+    m = [np.zeros_like(q) for q in p]
+    v = [q.copy() for q in m]
+    t = 0
+    for epoch in range(36):
+        lr = .0015 * (1 + np.cos(epoch * np.pi / 36)) / 2 + .00008
+        for ids in np.array_split(rng.permutation(len(x)), 120):
+            t += 1
+            a = x[ids]
+            b = np.maximum(a @ p[0] + p[1], 0)
+            mask = (rng.random(b.shape, dtype='f') > .1).astype('f') / .9
+            b *= mask
+            c = np.maximum(b @ p[2] + p[3], 0)
+            e = np.nan_to_num(c @ p[4] + p[5] - y[ids])
+            # Asymmetric Huber: penalise positive errors (overprediction) 1.5x
+            sign_weight = np.where(e > 0, 1.5, 1.0)
+            h = sign_weight * e / np.sqrt(.012 + e * e) / len(ids)
+            j = (h @ p[4].T) * (c > 0)
+            k = (j @ p[2].T) * (b > 0) * mask
+            grads = [a.T @ k, k.sum(0), b.T @ j, j.sum(0), c.T @ h, h.sum(0)]
+            for i, g in enumerate(grads):
+                m[i] *= .9; m[i] += .1 * g
+                v[i] *= .999; v[i] += .001 * g * g
+                p[i] -= lr * (m[i] / (1 - .9 ** t) / (np.sqrt(v[i] / (1 - .999 ** t)) + 1e-7) + .01 * p[i])
+    return p
+
+
+def train(tag, data):
+    held = api['second'] if tag == 'forward' else api['test'] if tag == 'reverse' else {tag}
+    tr = [row for row in data if row[0] not in held]
+    assert not held.intersection(r[0] for r in tr)
+    a = np.vstack([r[1] for r in tr]); y = np.vstack([r[2] for r in tr])
+    mu = np.nanmean(a, 0); sd = np.maximum(.005, np.nanstd(a, 0))
+    x = np.clip(np.nan_to_num((a - mu) / sd), -4, 4)
+    center = np.nanmean(y, 0); scale = np.nanstd(y, 0)
+
+    def run(seed):
+        w = fit(x, (y - center) / scale, seed)
+        np.savez(f'celbow-{tag}-{seed}.npz', mu=mu, sd=sd, center=center, scale=scale,
+                 **{f'w{i}': q for i, q in enumerate(w)})
+        print(tag, seed, len(x), flush=True)
+
+    # 8-seed ensemble for better variance reduction
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(run, [100, 101, 102, 103, 104, 105, 106, 107]))
+
+
+def replay(root='.', mode='loo'):
+    result = {}; nets = {}
+    for sub, x, _, side, ids in dataset(root, False):
+        if mode == 'all':
+            assert sub in ('4801', '4827')
+            tag = mode
+        else:
+            if sub not in api['test'] | api['second']: continue
+            tag = sub
+        if tag not in nets:
+            nets[tag] = [dict(np.load(f'celbow-{tag}-{s}.npz'))
+                         for s in [100, 101, 102, 103, 104, 105, 106, 107]]
+        preds = []
+        for p in nets[tag]:
+            z = np.clip(np.nan_to_num((x - p['mu']) / p['sd']), -4, 4)
+            preds.append(api['original']['forward'](z, [p[f'w{i}'] for i in range(6)]) * p['scale'] + p['center'])
+        y = gaussian_filter1d(np.mean(preds, 0), .55, axis=0, mode='nearest')
+        for i, v in zip(ids, y):
+            row = result.setdefault(i, {})
+            # Single output: only the elbow angle for this side
+            row[keys[side]] = [float(v[0])]
+    if mode != 'all':
+        assert len(result) == 21042
+    Path('celbow-' + mode + '.json').write_text(json.dumps(result, allow_nan=False))
+
+
+if __name__ == '__main__':
+    import sys
+    if len(sys.argv) > 1:
+        replay(*sys.argv[1:])
+    else:
+        data = list(dataset())
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(lambda tag: train(tag, data),
+                          sorted(api['test'] | api['second']) + ['all']))
+        replay()
