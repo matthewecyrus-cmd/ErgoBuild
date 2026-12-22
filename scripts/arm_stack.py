@@ -1,10 +1,12 @@
-"""Cross-camera fusion with soft disagreement gate.
+"""Cross-camera fusion with soft disagreement gate + underprediction offset.
 Elbows: trimmed mean (drop 2 highest from 6 xcam predictions).
 rightUpper: soft-gated blend of compact-only and max-model xcam.
 When models disagree (high pairwise spread), compact-only xcam
 average is used (compact has best individual rightUpper accuracy).
 When models agree (low spread), max of three per-model xcam averages
-is used (corrects systematic underprediction in 0-45° zone).
+is used, plus a conditional offset: 0.03 × max(0, max_pred − 50°).
+The offset corrects systematic underprediction in overhead and lifting
+work (high angles) without affecting crouching (low angles).
 A sigmoid transition (center=9°, steepness=2) smoothly blends
 between these regimes based on model disagreement.
 No spread-based frame exclusion — the gate itself handles outliers."""
@@ -15,6 +17,8 @@ ANGLES = ['leftElbow', 'rightElbow', 'rightUpper']
 EXCLUSION_PCT = 0  # no exclusion — soft gate handles outliers
 GATE_CENTER = 9    # sigmoid center for model disagreement (degrees)
 GATE_STEEP = 2     # sigmoid steepness
+UNDERPRED_THRESH = 50  # conditional offset threshold (degrees)
+UNDERPRED_SCALE = 0.03  # scale factor for underprediction correction
 
 # --- geometry helpers ---
 def _unit(x): return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-6)
@@ -77,8 +81,12 @@ def model_xcam_averages(fid, seq, limb, compact, k):
 def fuse_right_upper(fid, seq, limb, compact):
     """Soft-gated rightUpper fusion.
     High model disagreement → compact-only (best individual model).
-    Low disagreement → max of per-model xcam averages (corrects
-    systematic underprediction).  Sigmoid blends the two."""
+    Low disagreement → max of per-model xcam averages + conditional
+    offset for underprediction correction in overhead/lifting work.
+    The offset adds UNDERPRED_SCALE × max(0, max_pred − UNDERPRED_THRESH)
+    so only predictions above the threshold are pushed up, leaving
+    crouching (low angle) predictions unaffected.
+    Sigmoid blends the two regimes based on model disagreement."""
     cv_raw = val(compact[fid].get('rightUpper', [0]))
     sv_raw = val(seq[fid].get('rightUpper', [0]))
     lv_raw = val(limb[fid].get('rightUpper', [0]))
@@ -89,11 +97,13 @@ def fuse_right_upper(fid, seq, limb, compact):
     cxcam, sxcam, lxcam = model_xcam_averages(fid, seq, limb, compact,
                                                 'rightUpper')
     compact_pred = cxcam
-    # Max of per-model xcam averages
+    # Max of per-model xcam averages + conditional offset
     max_pred = max(cxcam, sxcam, lxcam)
+    offset = UNDERPRED_SCALE * max(0.0, max_pred - UNDERPRED_THRESH)
+    max_pred_corrected = max_pred + offset
     # Sigmoid blend: alpha→1 when models disagree, alpha→0 when they agree
     alpha = 1.0 / (1.0 + math.exp(-(spread - GATE_CENTER) / GATE_STEEP))
-    pred = alpha * compact_pred + (1.0 - alpha) * max_pred
+    pred = alpha * compact_pred + (1.0 - alpha) * max_pred_corrected
     return float(np.clip(pred, -180, 180))
 
 def fuse_elbows(fid, seq, limb, compact):
@@ -160,7 +170,9 @@ def do_train():
           f'max-dominant={disagree_counts[1]})', flush=True)
 
     config = {'exclusion_pct': EXCLUSION_PCT,
-              'gate_center': GATE_CENTER, 'gate_steep': GATE_STEEP}
+              'gate_center': GATE_CENTER, 'gate_steep': GATE_STEEP,
+              'underpred_thresh': UNDERPRED_THRESH,
+              'underpred_scale': UNDERPRED_SCALE}
     Path('xcam-config.json').write_text(json.dumps(config))
     print(f'Saved config: {config}', flush=True)
 
