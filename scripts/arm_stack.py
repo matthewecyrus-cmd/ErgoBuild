@@ -196,39 +196,6 @@ def do_predict(mode):
             excluded += 1
         result[fid] = row
 
-    # Temporal median filter for rightUpper within each recording
-    # Group frames by recording (subject-task-camera)
-    from collections import defaultdict
-    rec_frames = defaultdict(list)
-    for fid in result:
-        if 'rightUpper' not in result[fid]:
-            continue
-        parts = fid.split('-')
-        rec_key = f'{parts[0]}-{parts[1]}-{parts[2]}'
-        frame_num = int(parts[3])
-        rec_frames[rec_key].append((frame_num, fid))
-
-    MEDFILT_HALF = 2  # median filter half-width (window = 2*half+1 = 5 frames)
-    n_changed = 0
-    for rec_key in rec_frames:
-        frames = sorted(rec_frames[rec_key])
-        vals = [result[fid]['rightUpper'] for _, fid in frames]
-        n = len(vals)
-        if n < 2 * MEDFILT_HALF + 1:
-            continue
-        filtered = list(vals)  # copy
-        for i in range(n):
-            lo = max(0, i - MEDFILT_HALF)
-            hi = min(n, i + MEDFILT_HALF + 1)
-            filtered[i] = float(np.median(vals[lo:hi]))
-        for idx, (_, fid) in enumerate(frames):
-            if filtered[idx] != vals[idx]:
-                n_changed += 1
-            result[fid]['rightUpper'] = filtered[idx]
-
-    print(f'Temporal median filter (half={MEDFILT_HALF}): {n_changed} frames changed '
-          f'across {len(rec_frames)} recordings', flush=True)
-
     tag = 'independent' if mode == 'all' else mode
     out = Path(f'{tag}-arms.json')
     out.write_text(json.dumps(result, sort_keys=True, allow_nan=False))
