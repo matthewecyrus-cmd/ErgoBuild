@@ -1,14 +1,15 @@
 """Dedicated elbow regressor. Single output per side — no multi-task conflict
-with upper-arm pitch. Wider network, richer features (view-difference channels),
-asymmetric loss penalising overprediction (1.25x), and 12-seed ensemble for
-variance reduction.  Outputs only the same-side elbow angle."""
+with upper-arm pitch. Full spatial features (920 dims including temporal context
+at 3-frame and 10-frame horizons), asymmetric loss penalising overprediction
+(1.25x), and 12-seed ensemble for variance reduction.
+Outputs only the same-side elbow angle."""
 from segment import *
 from spatial import features as spatial_features
 
 def representation(a, b, side):
     g = local(geom(a, b, side), .65)
-    # Include view-difference features (z[:328]) not just z[:180]
-    z = spatial_features(b, side)[:, :328]
+    # Full spatial features: confidence + pooled view + view-difference + temporal context
+    z = spatial_features(b, side)
     chunks = [g, z, local(g, 2.5) - g, np.gradient(local(g, 1.3), axis=0)]
     for k in (2, 6):
         l, r = [g[np.clip(np.arange(len(g)) + j, 0, len(g) - 1)] for j in (-k, k)]
