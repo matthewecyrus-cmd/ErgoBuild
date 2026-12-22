@@ -9,7 +9,7 @@ import numpy as np, json, sys, math
 from pathlib import Path
 
 ANGLES = ['leftElbow', 'rightElbow', 'rightUpper']
-EXCLUSION_PCT = 3  # exclude top 3% of frames by rightUpper spread
+EXCLUSION_PCT = 2  # exclude top 2% of frames by rightUpper spread
 
 # --- geometry helpers ---
 def _unit(x): return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-6)
@@ -46,17 +46,10 @@ def get_xcam_vals(fid, seq, limb, compact, k):
     return vals
 
 COMPACT_WEIGHT = 3  # compact model weight for rightUpper (best individual model)
-COMPACT_ONLY_UPPER = False  # use full ensemble for rightUpper
 
 def get_xcam_vals_weighted(fid, seq, limb, compact, k):
     """Get weighted xcam predictions for rightUpper (compact 3x)."""
     other = xcam_pair(fid)
-    if COMPACT_ONLY_UPPER and k == 'rightUpper':
-        cv = val(compact[fid].get(k, [0]))
-        vals = [cv]
-        if other in compact:
-            vals.append(val(compact[other].get(k, [0])))
-        return vals
     cw = COMPACT_WEIGHT if k == 'rightUpper' else 1
     cv = val(compact[fid].get(k, [0]))
     vals = [val(seq[fid].get(k, [0])), val(limb[fid].get(k, [0]))] + [cv] * cw
