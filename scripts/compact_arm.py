@@ -74,7 +74,7 @@ def replay(root='.',mode='loo'):
         for p in nets[tag]:
             z=np.clip(np.nan_to_num((x-p['mu'])/p['sd']),-4,4)
             preds.append(api['original']['forward'](z,[p[f'w{i}'] for i in range(6)])*p['scale']+p['center'])
-        y=gaussian_filter1d(np.mean(preds,0),.35,axis=0,mode='nearest')
+        y=gaussian_filter1d(np.mean(preds,0),.55,axis=0,mode='nearest')
         for i,v in zip(ids,y):
             row=result.setdefault(i,{})
             row[keys[side]]=[float(v[0])]

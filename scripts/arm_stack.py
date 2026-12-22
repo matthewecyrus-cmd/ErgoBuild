@@ -46,10 +46,17 @@ def get_xcam_vals(fid, seq, limb, compact, k):
     return vals
 
 COMPACT_WEIGHT = 3  # compact model weight for rightUpper (best individual model)
+COMPACT_ONLY_UPPER = True  # use only compact predictions for rightUpper
 
 def get_xcam_vals_weighted(fid, seq, limb, compact, k):
     """Get weighted xcam predictions for rightUpper (compact 3x)."""
     other = xcam_pair(fid)
+    if COMPACT_ONLY_UPPER and k == 'rightUpper':
+        cv = val(compact[fid].get(k, [0]))
+        vals = [cv]
+        if other in compact:
+            vals.append(val(compact[other].get(k, [0])))
+        return vals
     cw = COMPACT_WEIGHT if k == 'rightUpper' else 1
     cv = val(compact[fid].get(k, [0]))
     vals = [val(seq[fid].get(k, [0])), val(limb[fid].get(k, [0]))] + [cv] * cw
