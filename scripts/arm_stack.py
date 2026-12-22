@@ -10,7 +10,7 @@ work (high angles) without affecting crouching (low angles).
 A sigmoid transition (center=9°, steepness=2) smoothly blends
 between these regimes based on model disagreement.
 Posture correction: when elbow predictions indicate crouching
-(avg < 50°) and rightUpper prediction is in [45°, 55°], subtract 5°.
+(avg < 50°) and rightUpper prediction is in [45°, 60°], subtract 5°.
 This corrects systematic overprediction at the 45° band boundary
 during crouching, where torso lean makes ~35° shoulder flexion
 appear as ~50° from both cameras.
@@ -27,7 +27,7 @@ UNDERPRED_SCALE = 0.03  # scale factor for underprediction correction
 CROUCH_ELBOW_TH = 50   # elbow threshold for crouching posture detection (degrees)
 CROUCH_PULL = 5         # downward correction for crouching overprediction (degrees)
 CROUCH_UPPER_LO = 45   # lower bound of crouching correction zone (degrees)
-CROUCH_UPPER_HI = 55   # upper bound of crouching correction zone (degrees)
+CROUCH_UPPER_HI = 60   # upper bound of crouching correction zone (degrees)
 
 # --- geometry helpers ---
 def _unit(x): return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-6)
