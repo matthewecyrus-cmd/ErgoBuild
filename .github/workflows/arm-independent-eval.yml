@@ -2,7 +2,7 @@ name: Independent arm evaluation
 on:
   push:
     branches: ['validation/rtmw3d-accuracy']
-    paths: ['.github/workflows/arm-independent-eval.yml', 'scripts/arm_stack.py', 'scripts/score-dev-loo.py', 'scripts/sequence_arm.py', 'scripts/seqarm-replay.py', 'scripts/limb.py', 'scripts/limb-replay.py', 'scripts/compact_arm.py', 'scripts/compact_elbow.py', 'scripts/celbow-replay.py']
+    paths: ['.github/workflows/arm-independent-eval.yml', 'scripts/arm_stack.py', 'scripts/score-dev-loo.py', 'scripts/sequence_arm.py', 'scripts/seqarm-replay.py', 'scripts/limb.py', 'scripts/limb-replay.py', 'scripts/compact_arm.py', 'scripts/compact_elbow.py', 'scripts/celbow-replay.py', 'scripts/design_elbow.py', 'scripts/delbow-replay.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,7 +10,7 @@ permissions:
 jobs:
   train:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -54,6 +54,7 @@ jobs:
           python -u scripts/limb.py forward reverse all
           python -u scripts/compact_arm.py
           python -u scripts/compact_elbow.py
+          python -u scripts/design_elbow.py
 
       - name: Generate LOO predictions for stacker training
         env:
@@ -70,6 +71,7 @@ jobs:
           echo "limb-fold.json: $(python3 -c 'import json; print(len(json.load(open("limb-fold.json"))))')"
           echo "compact-loo.json: $(python3 -c 'import json; print(len(json.load(open("compact-loo.json"))))')"
           echo "celbow-loo.json: $(python3 -c 'import json; print(len(json.load(open("celbow-loo.json"))))')"
+          echo "delbow-loo.json: $(python3 -c 'import json; print(len(json.load(open("delbow-loo.json"))))')"
 
       - name: Train stacker
         env:
@@ -91,6 +93,7 @@ jobs:
             limb-*.npz
             compact-*.npz
             celbow-*.npz
+            delbow-*.npz
             xcam-config.json
           if-no-files-found: error
 
@@ -103,6 +106,7 @@ jobs:
             limb-fold.json
             compact-loo.json
             celbow-loo.json
+            delbow-loo.json
           if-no-files-found: error
 
   evaluate:
@@ -142,6 +146,7 @@ jobs:
           python -u scripts/limb-replay.py independent all
           python -u scripts/compact_arm.py independent all
           python -u scripts/celbow-replay.py independent all
+          python -u scripts/delbow-replay.py independent all
 
       - name: Fuse with cross-camera averaging
         run: python -u scripts/arm_stack.py independent
@@ -197,3 +202,4 @@ jobs:
             limb-all.json
             compact-all.json
             celbow-all.json
+            delbow-all.json
