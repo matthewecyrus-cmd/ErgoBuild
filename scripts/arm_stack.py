@@ -134,53 +134,9 @@ def do_train():
           f'cutoff_spread={cutoff:.2f} LOO MAE={mae:.3f} P90={p90:.3f} '
           f'coverage={cov:.3f}', flush=True)
 
-    # Fit rightUpper calibration: piecewise linear correction from LOO data
-    cal_pairs = []  # (predicted, reference)
-    for fid in common:
-        if fid not in ref_angles or k not in ref_angles[fid]:
-            continue
-        ref = ref_angles[fid][k]
-        vals = get_xcam_vals_weighted(fid, seq, limb, compact, k)
-        pred = float(np.median(vals))
-        cal_pairs.append((pred, ref))
-    cal_pairs.sort()
-    preds_arr = np.array([p for p, _ in cal_pairs])
-    refs_arr = np.array([r for _, r in cal_pairs])
-    # Isotonic regression: fit monotonically increasing mapping pred→ref
-    # Using pool-adjacent-violators algorithm (PAVA)
-    n_cal = len(preds_arr)
-    # Bin into ~50 equal-count bins for stable isotonic fit
-    n_bins = 50
-    bin_preds = []
-    bin_refs = []
-    for i in range(n_bins):
-        lo = i * n_cal // n_bins
-        hi = (i + 1) * n_cal // n_bins
-        bin_preds.append(float(np.mean(preds_arr[lo:hi])))
-        bin_refs.append(float(np.mean(refs_arr[lo:hi])))
-    # PAVA for isotonic regression on binned data
-    blocks = [[bin_preds[i], bin_refs[i], 1] for i in range(n_bins)]
-    i = 1
-    while i < len(blocks):
-        if blocks[i][1] < blocks[i-1][1]:
-            # Merge blocks
-            w0, w1 = blocks[i-1][2], blocks[i][2]
-            blocks[i-1][0] = (blocks[i-1][0]*w0 + blocks[i][0]*w1) / (w0+w1)
-            blocks[i-1][1] = (blocks[i-1][1]*w0 + blocks[i][1]*w1) / (w0+w1)
-            blocks[i-1][2] = w0 + w1
-            blocks.pop(i)
-            if i > 1: i -= 1
-        else:
-            i += 1
-    cal_x = [b[0] for b in blocks]
-    cal_y = [b[1] for b in blocks]
-    print(f'rightUpper calibration: {len(blocks)} isotonic segments '
-          f'from {cal_x[0]:.1f}→{cal_y[0]:.1f} to {cal_x[-1]:.1f}→{cal_y[-1]:.1f}', flush=True)
-
-    config = {'exclusion_pct': EXCLUSION_PCT,
-              'calibration_x': cal_x, 'calibration_y': cal_y}
+    config = {'exclusion_pct': EXCLUSION_PCT}
     Path('xcam-config.json').write_text(json.dumps(config))
-    print(f'Saved config with calibration', flush=True)
+    print(f'Saved config: {config}', flush=True)
 
     # Print elbow stats for reference
     for ek in ['leftElbow', 'rightElbow']:
@@ -227,18 +183,6 @@ def do_predict(mode):
           f'(top {excl_pct}% exclusion)', flush=True)
 
     # Phase 3: fuse
-    # Load calibration curve if available
-    cal_x = config.get('calibration_x')
-    cal_y = config.get('calibration_y')
-    if cal_x and cal_y:
-        cal_x = np.array(cal_x)
-        cal_y = np.array(cal_y)
-        print(f'Loaded calibration: {len(cal_x)} knots, '
-              f'range [{cal_x[0]:.1f},{cal_x[-1]:.1f}]→[{cal_y[0]:.1f},{cal_y[-1]:.1f}]',
-              flush=True)
-    else:
-        cal_x = cal_y = None
-
     result = {}
     excluded = 0
     for fid in common:
@@ -247,9 +191,6 @@ def do_predict(mode):
         if ru_spreads[fid] <= thresh:
             vals = get_xcam_vals_weighted(fid, seq, limb, compact, 'rightUpper')
             pred = float(np.median(vals))
-            # Apply isotonic calibration
-            if cal_x is not None:
-                pred = float(np.interp(pred, cal_x, cal_y))
             row['rightUpper'] = float(np.clip(pred, -180, 180))
         else:
             excluded += 1
