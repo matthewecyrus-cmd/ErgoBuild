@@ -1,10 +1,14 @@
 """Cross-camera fusion with soft disagreement gate + posture-aware corrections.
-Elbows: trimmed mean (drop 2 highest from 6 xcam predictions).
+Elbows: symmetric trimmed mean (drop 1 lowest, 1 highest from 6 xcam
+predictions). rightElbow gets an additional overhead correction: when
+rightUpper > 60° and predicted rightElbow is in [50°, 65°], subtract 5°.
+This corrects systematic overprediction during overhead/side-reach work
+where all three models share a positive bias in the 0-60° reference zone.
 rightUpper: soft-gated blend of compact-only and max-model xcam.
 When models disagree (high pairwise spread), compact-only xcam
 average is used (compact has best individual rightUpper accuracy).
 When models agree (low spread), max of three per-model xcam averages
-is used, plus a conditional offset: 0.03 × max(0, max_pred − 50°).
+is used, plus a conditional offset: 0.025 × max(0, max_pred − 50°).
 The offset corrects systematic underprediction in overhead and lifting
 work (high angles) without affecting crouching (low angles).
 A sigmoid transition (center=9°, steepness=2) smoothly blends
@@ -28,6 +32,10 @@ CROUCH_ELBOW_TH = 50   # elbow threshold for crouching posture detection (degree
 CROUCH_PULL = 5         # downward correction for crouching overprediction (degrees)
 CROUCH_UPPER_LO = 45   # lower bound of crouching correction zone (degrees)
 CROUCH_UPPER_HI = 60   # upper bound of crouching correction zone (degrees)
+OVERHEAD_ELBOW_RU_TH = 60  # rightUpper threshold for overhead elbow correction (degrees)
+OVERHEAD_ELBOW_PULL = 5    # downward correction for overhead elbow overprediction (degrees)
+OVERHEAD_ELBOW_LO = 50     # lower bound of overhead elbow correction zone (degrees)
+OVERHEAD_ELBOW_HI = 65     # upper bound of overhead elbow correction zone (degrees)
 
 # --- geometry helpers ---
 def _unit(x): return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-6)
@@ -122,14 +130,26 @@ def fuse_right_upper(fid, seq, limb, compact):
         pred -= CROUCH_PULL
     return float(np.clip(pred, -180, 180))
 
-def fuse_elbows(fid, seq, limb, compact):
-    """Fuse elbow predictions: trimmed mean (drop 2 highest from 6)."""
+def fuse_elbows(fid, seq, limb, compact, right_upper_pred=None):
+    """Fuse elbow predictions: symmetric trim (drop 1 lowest, 1 highest from 6).
+    rightElbow gets an additional overhead correction: when rightUpper > 60°
+    and predicted rightElbow is in [50°, 65°], subtract 5° to correct
+    systematic overprediction during overhead/side-reach work where all
+    three models share a positive bias near the 60° band boundary."""
     preds = {}
     for k in ['leftElbow', 'rightElbow']:
         vals = get_xcam_vals(fid, seq, limb, compact, k)
         vals.sort()
-        n_drop = min(2, max(0, len(vals) - 2))
-        pred = float(np.mean(vals[:len(vals) - n_drop]))
+        # Symmetric trim: drop 1 lowest and 1 highest
+        if len(vals) >= 4:
+            pred = float(np.mean(vals[1:-1]))
+        else:
+            pred = float(np.mean(vals))
+        # Overhead correction for rightElbow only
+        if k == 'rightElbow' and right_upper_pred is not None:
+            if (right_upper_pred > OVERHEAD_ELBOW_RU_TH and
+                    OVERHEAD_ELBOW_LO <= pred <= OVERHEAD_ELBOW_HI):
+                pred -= OVERHEAD_ELBOW_PULL
         preds[k] = float(np.clip(pred, 0, 180))
     return preds
 
@@ -192,21 +212,25 @@ def do_train():
               'crouch_elbow_th': CROUCH_ELBOW_TH,
               'crouch_pull': CROUCH_PULL,
               'crouch_upper_lo': CROUCH_UPPER_LO,
-              'crouch_upper_hi': CROUCH_UPPER_HI}
+              'crouch_upper_hi': CROUCH_UPPER_HI,
+              'overhead_elbow_ru_th': OVERHEAD_ELBOW_RU_TH,
+              'overhead_elbow_pull': OVERHEAD_ELBOW_PULL,
+              'overhead_elbow_lo': OVERHEAD_ELBOW_LO,
+              'overhead_elbow_hi': OVERHEAD_ELBOW_HI}
     Path('xcam-config.json').write_text(json.dumps(config))
     print(f'Saved config: {config}', flush=True)
 
-    # Print elbow stats for reference
+    # Print elbow stats using the full fuse_elbows pipeline
+    # Need rightUpper predictions for the overhead elbow correction
     for ek in ['leftElbow', 'rightElbow']:
         errors = []
         for fid in common:
             if fid not in ref_angles or ek not in ref_angles[fid]:
                 continue
             ref = ref_angles[fid][ek]
-            vals = get_xcam_vals(fid, seq, limb, compact, ek)
-            vals.sort()
-            n_drop = min(2, max(0, len(vals) - 2))
-            pred = float(np.mean(vals[:len(vals) - n_drop]))
+            ru = fuse_right_upper(fid, seq, limb, compact) if ek == 'rightElbow' else None
+            row = fuse_elbows(fid, seq, limb, compact, right_upper_pred=ru)
+            pred = row[ek]
             err = abs(((pred - ref) + 180) % 360 - 180)
             errors.append(err)
         errors.sort()
@@ -222,11 +246,12 @@ def do_predict(mode):
     compact = json.loads(Path(f'compact-{mode}.json').read_text())
     common = sorted(set(seq) & set(limb) & set(compact))
 
-    # Fuse all frames (soft gate handles outliers, no exclusion needed)
+    # Fuse all frames: rightUpper first (needed for elbow overhead correction)
     result = {}
     for fid in common:
-        row = fuse_elbows(fid, seq, limb, compact)
-        row['rightUpper'] = fuse_right_upper(fid, seq, limb, compact)
+        ru = fuse_right_upper(fid, seq, limb, compact)
+        row = fuse_elbows(fid, seq, limb, compact, right_upper_pred=ru)
+        row['rightUpper'] = ru
         result[fid] = row
 
     tag = 'independent' if mode == 'all' else mode
