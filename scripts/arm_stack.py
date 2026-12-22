@@ -1,10 +1,12 @@
-"""Cross-camera fusion with adaptive confidence gating.
+"""Cross-camera fusion with compact-weighted ensemble.
 Elbows: trimmed mean (drop 2 highest from 6 xcam predictions).
-rightUpper: median of compact-weighted xcam predictions (compact 3x,
-giving 10 values: 5 per camera); top 2% of frames by prediction
-spread excluded as low-confidence (data-adaptive, no fixed threshold).
-Compact is weighted 3x because it directly predicts upper-arm pitch
-and has the best individual rightUpper accuracy."""
+rightUpper: 55th percentile of compact-weighted xcam predictions
+(compact 3x, giving 10 values: 5 per camera); top 2% of frames
+by prediction spread excluded as low-confidence.
+The 55th percentile corrects systematic under-prediction bias in
+the 0-45° shoulder flexion range caused by regression toward the
+training mean.  Compact is weighted 3x because it directly predicts
+upper-arm pitch and has the best individual rightUpper accuracy."""
 import numpy as np, json, sys, math
 from pathlib import Path
 
@@ -104,7 +106,7 @@ def do_train():
         ref = ref_angles[fid][k]
         vals = get_xcam_vals_weighted(fid, seq, limb, compact, k)
         spread = float(np.std(vals))
-        pred = float(np.median(vals))
+        pred = float(np.percentile(vals, 55))
         err = abs(((pred - ref) + 180) % 360 - 180)
         spreads.append(spread)
         errors_at_pct.append((spread, err))
@@ -187,10 +189,10 @@ def do_predict(mode):
     excluded = 0
     for fid in common:
         row = fuse_elbows(fid, seq, limb, compact)
-        # rightUpper: median of compact-weighted vals with spread gate
+        # rightUpper: 55th percentile of compact-weighted vals with spread gate
         if ru_spreads[fid] <= thresh:
             vals = get_xcam_vals_weighted(fid, seq, limb, compact, 'rightUpper')
-            pred = float(np.median(vals))
+            pred = float(np.percentile(vals, 55))
             row['rightUpper'] = float(np.clip(pred, -180, 180))
         else:
             excluded += 1
