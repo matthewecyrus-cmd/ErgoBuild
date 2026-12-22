@@ -4,10 +4,8 @@ from spatial import features as spatial_features
 def representation(a,b,side):
     g=local(geom(a,b,side),.65)
     # Use velocity and local curvature at different timescales.
-    sf=spatial_features(b,side)
-    z=sf[:,:180]
-    vd=sf[:,180:328]  # inter-view disagreement features
-    chunks=[g,z,vd,local(g,2.5)-g,np.gradient(local(g,1.3),axis=0)]
+    z=spatial_features(b,side)[:,:180]
+    chunks=[g,z,local(g,2.5)-g,np.gradient(local(g,1.3),axis=0)]
     for k in (2,6):
         l,r=[g[np.clip(np.arange(len(g))+j,0,len(g)-1)] for j in (-k,k)]
         chunks.extend([r-l,(l+r)/2-g])
