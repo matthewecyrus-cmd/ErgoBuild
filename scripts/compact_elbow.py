@@ -1,7 +1,7 @@
 """Dedicated elbow regressor. Single output per side — no multi-task conflict
 with upper-arm pitch. Wider network, richer features (view-difference channels),
-asymmetric loss penalising overprediction, and 8-seed ensemble for variance
-reduction.  Outputs only the same-side elbow angle."""
+asymmetric loss penalising overprediction (1.25x), and 12-seed ensemble for
+variance reduction.  Outputs only the same-side elbow angle."""
 from segment import *
 from spatial import features as spatial_features
 
@@ -51,8 +51,8 @@ def fit(x, y, seed):
             b *= mask
             c = np.maximum(b @ p[2] + p[3], 0)
             e = np.nan_to_num(c @ p[4] + p[5] - y[ids])
-            # Asymmetric Huber: penalise positive errors (overprediction) 1.5x
-            sign_weight = np.where(e > 0, 1.5, 1.0)
+            # Asymmetric Huber: penalise positive errors (overprediction) 1.25x
+            sign_weight = np.where(e > 0, 1.25, 1.0)
             h = sign_weight * e / np.sqrt(.012 + e * e) / len(ids)
             j = (h @ p[4].T) * (c > 0)
             k = (j @ p[2].T) * (b > 0) * mask
@@ -79,9 +79,9 @@ def train(tag, data):
                  **{f'w{i}': q for i, q in enumerate(w)})
         print(tag, seed, len(x), flush=True)
 
-    # 8-seed ensemble for better variance reduction
+    # 12-seed ensemble for better variance reduction
     with ThreadPoolExecutor(4) as pool:
-        list(pool.map(run, [100, 101, 102, 103, 104, 105, 106, 107]))
+        list(pool.map(run, [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111]))
 
 
 def replay(root='.', mode='loo'):
@@ -95,7 +95,7 @@ def replay(root='.', mode='loo'):
             tag = sub
         if tag not in nets:
             nets[tag] = [dict(np.load(f'celbow-{tag}-{s}.npz'))
-                         for s in [100, 101, 102, 103, 104, 105, 106, 107]]
+                         for s in [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111]]
         preds = []
         for p in nets[tag]:
             z = np.clip(np.nan_to_num((x - p['mu']) / p['sd']), -4, 4)
