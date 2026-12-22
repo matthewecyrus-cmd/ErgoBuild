@@ -81,7 +81,7 @@ def train(tag,data):
         w=fit(x,(y-center)/scale,seed)
         np.savez(f'limb-{tag}-{seed}.npz',mu=mu,sd=sd,center=center,scale=scale,**{f'w{i}':q for i,q in enumerate(w)})
         print(tag,seed,len(x),flush=True)
-    with ThreadPoolExecutor(2) as pool:list(pool.map(run,[70,71,72,73]))
+    with ThreadPoolExecutor(2) as pool:list(pool.map(run,[70,71]))
 if __name__=='__main__':
     import sys
     data=list(getdata())
