@@ -32,15 +32,12 @@ def fit(x,y,seed):
         lr=.0015*(1+np.cos(epoch*np.pi/28))/2+.00008
         for ids in np.array_split(rng.permutation(len(x)),110):
             t+=1
-            lam=rng.beta(.3,.3,(len(ids),1)).astype('f')
-            partner=rng.integers(0,len(x),len(ids))
-            a=lam*x[ids]+(1-lam)*x[partner]
-            ty=lam*y[ids]+(1-lam)*y[partner]
+            a=x[ids]
             b=np.maximum(a@p[0]+p[1],0)
             mask=(rng.random(b.shape,dtype='f')>.1).astype('f')/.9
             b*=mask
             c=np.maximum(b@p[2]+p[3],0)
-            e=np.nan_to_num(c@p[4]+p[5]-ty)
+            e=np.nan_to_num(c@p[4]+p[5]-y[ids])
             h=e/np.sqrt(.012+e*e)/len(ids)
             j=(h@p[4].T)*(c>0)
             k=(j@p[2].T)*(b>0)*mask
@@ -77,7 +74,7 @@ def replay(root='.',mode='loo'):
         for p in nets[tag]:
             z=np.clip(np.nan_to_num((x-p['mu'])/p['sd']),-4,4)
             preds.append(api['original']['forward'](z,[p[f'w{i}'] for i in range(6)])*p['scale']+p['center'])
-        y=gaussian_filter1d(np.mean(preds,0),.55,axis=0,mode='nearest')
+        y=gaussian_filter1d(np.mean(preds,0),.35,axis=0,mode='nearest')
         for i,v in zip(ids,y):
             row=result.setdefault(i,{})
             row[keys[side]]=[float(v[0])]
