@@ -16,7 +16,15 @@ def replay_independent(root='.', mode='all'):
         preds = []
         for p in nets[tag]:
             z = np.clip(np.nan_to_num((x - p['mu']) / p['sd']), -4, 4)
-            preds.append(api['original']['forward'](z, [p[f'w{i}'] for i in range(6)]) * p['scale'] + p['center'])
+            # Determine number of weight arrays (8 for 4-layer, 6 for 3-layer)
+            nw = max(i for i in range(20) if f'w{i}' in p) + 1
+            weights = [p[f'w{i}'] for i in range(nw)]
+            # Generic forward pass: ReLU hidden layers, linear output
+            h = z
+            for layer in range(0, nw - 2, 2):
+                h = np.maximum(h @ weights[layer] + weights[layer + 1], 0)
+            h = h @ weights[-2] + weights[-1]  # output layer (linear)
+            preds.append(h * p['scale'] + p['center'])
         y = gaussian_filter1d(np.mean(preds, 0), .55, axis=0, mode='nearest')
         for i, v in zip(ids, y):
             row = result.setdefault(i, {})

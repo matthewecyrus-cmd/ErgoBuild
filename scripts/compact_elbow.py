@@ -1,7 +1,8 @@
 """Dedicated elbow regressor. Single output per side — no multi-task conflict
 with upper-arm pitch. Full spatial features (920 dims including temporal context
-at 3-frame and 10-frame horizons), asymmetric loss penalising overprediction
-(1.25x), and 12-seed ensemble for variance reduction.
+at 3-frame and 10-frame horizons), deeper/wider network (512→256→128→1) to
+resolve regression-to-mean at angle extremes, asymmetric loss penalising
+overprediction (1.25x), 48 epochs, and 12-seed ensemble.
 Outputs only the same-side elbow angle."""
 from segment import *
 from spatial import features as spatial_features
@@ -33,8 +34,9 @@ def dataset(root='.', train=True):
 
 def fit(x, y, seed):
     rng = np.random.default_rng(seed)
-    # Wider: 192 -> 96 -> 1
-    size = [x.shape[1], 192, 96, 1]
+    # Deeper/wider: 512→256→128→1 to resolve regression-to-mean
+    size = [x.shape[1], 512, 256, 128, 1]
+    nlayers = len(size) - 1  # 4 layers
     p = []
     for a, b in zip(size, size[1:]):
         p.extend([(rng.normal(size=(a, b)) * (1.5 / a) ** .5).astype('f'),
@@ -42,22 +44,40 @@ def fit(x, y, seed):
     m = [np.zeros_like(q) for q in p]
     v = [q.copy() for q in m]
     t = 0
-    for epoch in range(36):
-        lr = .0015 * (1 + np.cos(epoch * np.pi / 36)) / 2 + .00008
+    for epoch in range(48):
+        lr = .0015 * (1 + np.cos(epoch * np.pi / 48)) / 2 + .00008
         for ids in np.array_split(rng.permutation(len(x)), 120):
             t += 1
-            a = x[ids]
-            b = np.maximum(a @ p[0] + p[1], 0)
-            mask = (rng.random(b.shape, dtype='f') > .1).astype('f') / .9
-            b *= mask
-            c = np.maximum(b @ p[2] + p[3], 0)
-            e = np.nan_to_num(c @ p[4] + p[5] - y[ids])
-            # Asymmetric Huber: penalise positive errors (overprediction) 1.25x
+            # Forward pass: input → hidden layers (ReLU + dropout) → output
+            activations = [x[ids]]
+            masks = []
+            for layer in range(nlayers):
+                wi = layer * 2
+                h = activations[-1] @ p[wi] + p[wi + 1]
+                if layer < nlayers - 1:  # hidden layers get ReLU + dropout
+                    h = np.maximum(h, 0)
+                    if layer == 0:  # dropout on first hidden layer only
+                        msk = (rng.random(h.shape, dtype='f') > .1).astype('f') / .9
+                        h = h * msk
+                        masks.append(msk)
+                    else:
+                        masks.append(None)
+                activations.append(h)
+            # Loss gradient (asymmetric Huber)
+            e = np.nan_to_num(activations[-1] - y[ids])
             sign_weight = np.where(e > 0, 1.25, 1.0)
-            h = sign_weight * e / np.sqrt(.012 + e * e) / len(ids)
-            j = (h @ p[4].T) * (c > 0)
-            k = (j @ p[2].T) * (b > 0) * mask
-            grads = [a.T @ k, k.sum(0), b.T @ j, j.sum(0), c.T @ h, h.sum(0)]
+            grad = sign_weight * e / np.sqrt(.012 + e * e) / len(ids)
+            # Backward pass
+            grads = []
+            for layer in range(nlayers - 1, -1, -1):
+                wi = layer * 2
+                grads.insert(0, grad.sum(0))               # bias gradient
+                grads.insert(0, activations[layer].T @ grad) # weight gradient
+                if layer > 0:
+                    grad = (grad @ p[wi].T) * (activations[layer] > 0)
+                    if masks[layer - 1] is not None:
+                        grad = grad * masks[layer - 1]
+            # Adam update
             for i, g in enumerate(grads):
                 m[i] *= .9; m[i] += .1 * g
                 v[i] *= .999; v[i] += .001 * g * g
@@ -100,7 +120,15 @@ def replay(root='.', mode='loo'):
         preds = []
         for p in nets[tag]:
             z = np.clip(np.nan_to_num((x - p['mu']) / p['sd']), -4, 4)
-            preds.append(api['original']['forward'](z, [p[f'w{i}'] for i in range(6)]) * p['scale'] + p['center'])
+            # Determine number of weight arrays (8 for 4-layer, 6 for 3-layer)
+            nw = max(i for i in range(20) if f'w{i}' in p) + 1
+            weights = [p[f'w{i}'] for i in range(nw)]
+            # Generic forward pass: ReLU hidden layers, linear output
+            h = z
+            for layer in range(0, nw - 2, 2):
+                h = np.maximum(h @ weights[layer] + weights[layer + 1], 0)
+            h = h @ weights[-2] + weights[-1]  # output layer (linear)
+            preds.append(h * p['scale'] + p['center'])
         y = gaussian_filter1d(np.mean(preds, 0), .55, axis=0, mode='nearest')
         for i, v in zip(ids, y):
             row = result.setdefault(i, {})
