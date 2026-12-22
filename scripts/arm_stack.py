@@ -1,12 +1,9 @@
-"""Cross-camera fusion with soft disagreement gate + learned elbow stacker.
-Elbows: ridge-regression stacker trained on LOO development data.
-Features: per-model per-camera predictions for rightElbow, leftElbow,
-rightUpper, plus statistical summaries (spread, range, mean, median, min, P25).
-The stacker learns optimal model weighting from 21K+ LOO frames across
-8 development subjects. Regularization (lambda=1) prevents overfitting.
-Fallback: if stacker weights are unavailable, uses symmetric trimmed mean
-of up to 10 xcam predictions (drop 1 lowest and 1 highest) with overhead
-correction.
+"""Cross-camera fusion with soft disagreement gate + posture-aware corrections.
+Elbows: 5-model fusion using seq, limb, compact, celbow (dedicated geom-based
+elbow model), and delbow (design-feature-based elbow model). Symmetric
+trimmed mean of up to 10 xcam predictions (drop 1 lowest and 1 highest).
+rightElbow gets an overhead correction: when rightUpper > 60° and predicted
+rightElbow is in [50°, 65°], subtract 5°.
 rightUpper: soft-gated blend of compact-only and max-model xcam.
 When models disagree, compact-only xcam average dominates.
 When models agree, max of per-model xcam averages is used, plus a
@@ -75,54 +72,6 @@ def get_xcam_vals(fid, seq, limb, compact, k, celbow=None, delbow=None):
             vals.append(val(delbow[other].get(k, [0])))
     return vals
 
-STACKER_LAMBDA = 1.0  # ridge regression regularization for elbow stacker
-
-# --- learned elbow stacker ---
-# Fixed feature layout: 5 models × 2 cameras × 3 angles = 30 + 6 stats = 36
-STACKER_MODELS = ['seq', 'limb', 'compact', 'celbow', 'delbow']
-STACKER_N_FEAT = len(STACKER_MODELS) * 2 * 3 + 6  # 36
-
-def build_elbow_features(fid, seq, limb, compact, celbow=None, delbow=None):
-    """Build fixed-size feature vector for the elbow stacker.
-    Always 36 features: 5 models × 2 cameras × 3 angles + 6 statistics.
-    Missing models get 0.0 for all slots."""
-    other = xcam_pair(fid)
-    model_preds = [seq, limb, compact, celbow, delbow]
-
-    feats = []
-    re_vals = []
-    for preds in model_preds:
-        for f in [fid, other]:
-            for angle in ['rightElbow', 'leftElbow', 'rightUpper']:
-                if preds is not None and f in preds and angle in preds[f]:
-                    v = abs(val(preds[f][angle]))
-                else:
-                    v = 0.0
-                feats.append(v)
-                if angle == 'rightElbow' and v > 0:
-                    re_vals.append(v)
-
-    # Statistical features from non-zero rightElbow predictions
-    if re_vals:
-        re_arr = np.array(re_vals)
-        feats.append(float(np.std(re_arr)))
-        feats.append(float(np.max(re_arr) - np.min(re_arr)))
-        feats.append(float(np.mean(re_arr)))
-        feats.append(float(np.median(re_arr)))
-        feats.append(float(np.min(re_arr)))
-        feats.append(float(np.percentile(re_arr, 25)))
-    else:
-        feats.extend([0.0] * 6)
-
-    assert len(feats) == STACKER_N_FEAT, f'Expected {STACKER_N_FEAT} features, got {len(feats)}'
-    return np.array(feats, dtype='f')
-
-
-def stacker_predict(features, weights):
-    """Apply ridge regression weights to features."""
-    # weights has shape (n_features + 1,) — last element is bias
-    return float(features @ weights[:-1] + weights[-1])
-
 COMPACT_WEIGHT = 3  # compact model weight for rightUpper (best individual model)
 
 def get_xcam_vals_weighted(fid, seq, limb, compact, k):
@@ -183,39 +132,22 @@ def fuse_right_upper(fid, seq, limb, compact):
     return float(np.clip(pred, -180, 180))
 
 def fuse_elbows(fid, seq, limb, compact, right_upper_pred=None,
-                celbow=None, delbow=None, stacker_weights=None):
-    """Fuse elbow predictions using learned stacker or symmetric trim fallback.
-    When stacker_weights is provided (dict with 'rightElbow', 'leftElbow' keys,
-    each containing 'weights', 'mu', 'sd' arrays), uses a ridge regression
-    trained on LOO development data.
-    Otherwise falls back to symmetric trimmed mean with overhead correction."""
+                celbow=None, delbow=None):
+    """Fuse elbow predictions: 5-model symmetric trim.
+    With celbow + delbow (dedicated elbow models), there are up to 10
+    xcam predictions (5 models x 2 cameras). Drop 1 lowest and 1 highest,
+    average the remaining 8. The delbow model uses design() features
+    (low correlation with geom()-based models), providing genuine
+    ensemble diversity that breaks correlated errors.
+    Without dedicated models, falls back to 3-model 6-prediction trim.
+    rightElbow gets an overhead correction: when rightUpper > 60°
+    and predicted rightElbow is in [50°, 65°], subtract 5°."""
     preds = {}
-
-    # Try learned stacker first
-    if stacker_weights is not None:
-        feat = build_elbow_features(fid, seq, limb, compact,
-                                    celbow=celbow, delbow=delbow)
-        for k in ['leftElbow', 'rightElbow']:
-            if k in stacker_weights:
-                sw = stacker_weights[k]
-                # Normalize features using saved mu/sd
-                feat_norm = np.clip((feat - sw['mu']) / sw['sd'], -4, 4)
-                pred = stacker_predict(feat_norm, sw['weights'])
-                preds[k] = float(np.clip(pred, 0, 180))
-            else:
-                # Fallback for this angle
-                vals = get_xcam_vals(fid, seq, limb, compact, k,
-                                     celbow=celbow, delbow=delbow)
-                vals.sort()
-                pred = float(np.mean(vals[1:-1])) if len(vals) >= 4 else float(np.mean(vals))
-                preds[k] = float(np.clip(pred, 0, 180))
-        return preds
-
-    # Fallback: symmetric trimmed mean
     for k in ['leftElbow', 'rightElbow']:
         vals = get_xcam_vals(fid, seq, limb, compact, k,
                              celbow=celbow, delbow=delbow)
         vals.sort()
+        # Symmetric trim: drop 1 lowest and 1 highest
         if len(vals) >= 4:
             pred = float(np.mean(vals[1:-1]))
         else:
@@ -303,81 +235,8 @@ def do_train():
     Path('xcam-config.json').write_text(json.dumps(config))
     print(f'Saved config: {config}', flush=True)
 
-    # --- Train learned elbow stacker ---
-    # Build features and targets for all LOO frames
-    stacker_data = {ek: {'features': [], 'targets': [], 'subjects': []}
-                    for ek in ['leftElbow', 'rightElbow']}
-    for fid in common:
-        if fid not in ref_angles:
-            continue
-        feat = build_elbow_features(fid, seq, limb, compact,
-                                    celbow=celbow, delbow=delbow)
-        subj = fid.split('-')[0]
-        for ek in ['leftElbow', 'rightElbow']:
-            if ek in ref_angles[fid]:
-                stacker_data[ek]['features'].append(feat)
-                stacker_data[ek]['targets'].append(ref_angles[fid][ek])
-                stacker_data[ek]['subjects'].append(subj)
-
-    stacker_weights = {}
-    for ek in ['leftElbow', 'rightElbow']:
-        X = np.array(stacker_data[ek]['features'])
-        y = np.array(stacker_data[ek]['targets'])
-        subjs = np.array(stacker_data[ek]['subjects'])
-        print(f'{ek} stacker: {len(X)} samples, {X.shape[1]} features', flush=True)
-
-        # Normalize features
-        mu = X.mean(0).astype('f')
-        sd = X.std(0).astype('f')
-        sd[sd < 1e-6] = 1.0
-        Xn = np.clip((X - mu) / sd, -4, 4)
-
-        # Ridge regression: w = (X^T X + lambda I)^{-1} X^T y
-        Xa = np.column_stack([Xn, np.ones(len(Xn))])  # add bias column
-        lam = STACKER_LAMBDA
-        w = np.linalg.solve(Xa.T @ Xa + lam * np.eye(Xa.shape[1]), Xa.T @ y)
-
-        # Evaluate on full LOO (in-sample, but LOO predictions are out-of-fold)
-        pred_all = Xa @ w
-        err_all = np.abs(pred_all - y)
-        p90_all = np.percentile(err_all, 90)
-        mae_all = np.mean(err_all)
-        print(f'{ek} stacker LOO: MAE={mae_all:.3f} P90={p90_all:.3f}', flush=True)
-
-        # Leave-one-subject-out cross-validation
-        unique_subjs = sorted(set(subjs))
-        cv_errors = []
-        for held_out in unique_subjs:
-            train_mask = subjs != held_out
-            test_mask = subjs == held_out
-            X_tr = Xa[train_mask]
-            y_tr = y[train_mask]
-            X_te = Xa[test_mask]
-            y_te = y[test_mask]
-            w_cv = np.linalg.solve(X_tr.T @ X_tr + lam * np.eye(X_tr.shape[1]),
-                                    X_tr.T @ y_tr)
-            pred_cv = X_te @ w_cv
-            cv_errors.extend(np.abs(pred_cv - y_te).tolist())
-        cv_errors.sort()
-        cv_p90 = cv_errors[math.ceil(0.9 * len(cv_errors)) - 1]
-        cv_mae = np.mean(cv_errors)
-        print(f'{ek} stacker LOSO-CV: MAE={cv_mae:.3f} P90={cv_p90:.3f}', flush=True)
-
-        stacker_weights[ek] = {
-            'weights': w.astype('f'),
-            'mu': mu,
-            'sd': sd
-        }
-
-    # Save stacker weights
-    save_dict = {}
-    for ek in stacker_weights:
-        for k2, v in stacker_weights[ek].items():
-            save_dict[f'{ek}_{k2}'] = v
-    np.savez('xcam-elbow-stacker.npz', **save_dict)
-    print(f'Saved elbow stacker weights: xcam-elbow-stacker.npz', flush=True)
-
-    # Print elbow stats using trim1each fallback (for comparison)
+    # Print elbow stats using the full fuse_elbows pipeline
+    # Need rightUpper predictions for the overhead elbow correction
     for ek in ['leftElbow', 'rightElbow']:
         errors = []
         for fid in common:
@@ -393,30 +252,11 @@ def do_train():
         errors.sort()
         mae = np.mean(errors)
         p90 = errors[math.ceil(0.9 * len(errors)) - 1]
-        print(f'{ek} trim1each: LOO MAE={mae:.3f} P90={p90:.3f}', flush=True)
-
-    # Also print stacker-based stats
-    for ek in ['leftElbow', 'rightElbow']:
-        errors = []
-        for fid in common:
-            if fid not in ref_angles or ek not in ref_angles[fid]:
-                continue
-            ref = ref_angles[fid][ek]
-            ru = fuse_right_upper(fid, seq, limb, compact) if ek == 'rightElbow' else None
-            row = fuse_elbows(fid, seq, limb, compact, right_upper_pred=ru,
-                              celbow=celbow, delbow=delbow,
-                              stacker_weights=stacker_weights)
-            pred = row[ek]
-            err = abs(((pred - ref) + 180) % 360 - 180)
-            errors.append(err)
-        errors.sort()
-        mae = np.mean(errors)
-        p90 = errors[math.ceil(0.9 * len(errors)) - 1]
-        print(f'{ek} stacker: LOO MAE={mae:.3f} P90={p90:.3f}', flush=True)
+        print(f'{ek}: LOO MAE={mae:.3f} P90={p90:.3f}', flush=True)
 
 
 def do_predict(mode):
-    """Generate fused predictions using learned stacker or trim fallback."""
+    """Generate fused predictions using adaptive xcam fusion."""
     seq = json.loads(Path(f'seqarm-{mode}.json').read_text())
     limb = json.loads(Path(f'limb-{mode}.json').read_text())
     compact = json.loads(Path(f'compact-{mode}.json').read_text())
@@ -428,24 +268,6 @@ def do_predict(mode):
         print(f'celbow loaded: {len(celbow)} frames', flush=True)
     if delbow is not None:
         print(f'delbow loaded: {len(delbow)} frames', flush=True)
-
-    # Load stacker weights if available
-    stacker_weights = None
-    stacker_path = Path('xcam-elbow-stacker.npz')
-    if stacker_path.exists():
-        sw = dict(np.load(stacker_path))
-        stacker_weights = {}
-        for ek in ['leftElbow', 'rightElbow']:
-            if f'{ek}_weights' in sw:
-                stacker_weights[ek] = {
-                    'weights': sw[f'{ek}_weights'],
-                    'mu': sw[f'{ek}_mu'],
-                    'sd': sw[f'{ek}_sd']
-                }
-        print(f'Loaded elbow stacker: {list(stacker_weights.keys())}', flush=True)
-    else:
-        print('No stacker weights found, using trim fallback', flush=True)
-
     common = sorted(set(seq) & set(limb) & set(compact))
 
     # Fuse all frames: rightUpper first (needed for elbow overhead correction)
@@ -453,8 +275,7 @@ def do_predict(mode):
     for fid in common:
         ru = fuse_right_upper(fid, seq, limb, compact)
         row = fuse_elbows(fid, seq, limb, compact, right_upper_pred=ru,
-                          celbow=celbow, delbow=delbow,
-                          stacker_weights=stacker_weights)
+                          celbow=celbow, delbow=delbow)
         row['rightUpper'] = ru
         result[fid] = row
 
