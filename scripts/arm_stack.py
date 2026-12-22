@@ -160,18 +160,15 @@ def do_train():
         bin_refs.append(float(np.mean(refs_arr[lo:hi])))
     # PAVA for isotonic regression on binned data
     blocks = [[bin_preds[i], bin_refs[i], 1] for i in range(n_bins)]
-    i = 1
-    while i < len(blocks):
-        if blocks[i][1] < blocks[i-1][1]:
+    for i in range(1, len(blocks)):
+        while i > 0 and blocks[i][1] < blocks[i-1][1]:
             # Merge blocks
             w0, w1 = blocks[i-1][2], blocks[i][2]
             blocks[i-1][0] = (blocks[i-1][0]*w0 + blocks[i][0]*w1) / (w0+w1)
             blocks[i-1][1] = (blocks[i-1][1]*w0 + blocks[i][1]*w1) / (w0+w1)
             blocks[i-1][2] = w0 + w1
             blocks.pop(i)
-            if i > 1: i -= 1
-        else:
-            i += 1
+            i -= 1
     cal_x = [b[0] for b in blocks]
     cal_y = [b[1] for b in blocks]
     print(f'rightUpper calibration: {len(blocks)} isotonic segments '
