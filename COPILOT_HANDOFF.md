@@ -576,6 +576,20 @@ print(f"\nTotal time: {time.time() - t0:.0f}s")
 
 ---
 
+## Experiment Ledger
+
+| Date | Experiment | Result | Conclusion |
+|--------|--------|--------|--------|
+| ... | Fusion subsets | Failed | Fusion closed |
+| ... | Full spatial (920-dim) + 192→96→1 | Worse | Features alone insufficient |
+| ... | Angle-balanced weighting | Minimal gain | Not primary factor |
+| ... | Symmetric loss (remove 1.25x penalty) | Strong gain | Loss asymmetry implicated |
+| ... | 384→192→1 + asymmetric loss (Exp2) | Modest gain on tail, mid-range degraded | Capacity contributes but loss matters more |
+| ... | Weighted + symmetric combined | Worse than symmetric alone | Does not stack cleanly |
+| ... | Symmetric loss CI run | IN PROGRESS | Run 51411482503 |
+
+---
+
 ## Summary for Any AI Assistant
 
 1. The only failing metric is **4827-SideOverhead rightElbow P90** (currently ~11.2, target ≤10.0)
