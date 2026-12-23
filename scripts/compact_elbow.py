@@ -1,7 +1,6 @@
 """Dedicated elbow regressor. Single output per side — no multi-task conflict
 with upper-arm pitch. Full spatial features (920 dims including temporal context
-at 3-frame and 10-frame horizons), wider network (384→192→1) to maintain
-compression ratio with expanded input, asymmetric loss penalising overprediction
+at 3-frame and 10-frame horizons), asymmetric loss penalising overprediction
 (1.25x), and 12-seed ensemble.  Outputs only the same-side elbow angle."""
 from segment import *
 from spatial import features as spatial_features
@@ -33,8 +32,7 @@ def dataset(root='.', train=True):
 
 def fit(x, y, seed):
     rng = np.random.default_rng(seed)
-    # Wider: 384→192→1 to maintain ~2.8:1 compression with full spatial features
-    size = [x.shape[1], 384, 192, 1]
+    size = [x.shape[1], 192, 96, 1]
     nlayers = len(size) - 1
     p = []
     for a, b in zip(size, size[1:]):
