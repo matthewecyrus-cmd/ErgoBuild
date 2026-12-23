@@ -32,7 +32,8 @@ def dataset(root='.', train=True):
 
 def fit(x, y, seed):
     rng = np.random.default_rng(seed)
-    size = [x.shape[1], 192, 96, 1]
+    # 384→192→1: ~2.4:1 first-layer compression for 920-dim spatial input
+    size = [x.shape[1], 384, 192, 1]
     nlayers = len(size) - 1
     p = []
     for a, b in zip(size, size[1:]):
