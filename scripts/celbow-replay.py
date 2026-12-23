@@ -12,7 +12,7 @@ def replay_independent(root='.', mode='all'):
             tag = sub
         if tag not in nets:
             nets[tag] = [dict(np.load(f'celbow-{tag}-{s}.npz'))
-                         for s in [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111]]
+                         for s in [100, 101, 102, 103, 104, 105, 106, 107]]
         preds = []
         for p in nets[tag]:
             z = np.clip(np.nan_to_num((x - p['mu']) / p['sd']), -4, 4)
