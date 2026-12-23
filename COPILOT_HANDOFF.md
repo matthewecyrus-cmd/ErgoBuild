@@ -586,7 +586,7 @@ print(f"\nTotal time: {time.time() - t0:.0f}s")
 | ... | Symmetric loss (remove 1.25x penalty) | Strong gain | Loss asymmetry implicated |
 | ... | 384→192→1 + asymmetric loss (Exp2) | Modest gain on tail, mid-range degraded | Capacity contributes but loss matters more |
 | ... | Weighted + symmetric combined | Worse than symmetric alone | Does not stack cleanly |
-| ... | Symmetric loss CI run | IN PROGRESS | Run 51411482503 |
+| ... | Symmetric loss CI run (8s/36e) | Pooled PASS (P90=9.20), 4827-SO FAIL (P90=11.58). 60-80 bucket P90=14.88 is bottleneck. | Run 51411482503 |
 
 ---
 
@@ -598,5 +598,6 @@ print(f"\nTotal time: {time.time() - t0:.0f}s")
 4. **Symmetric loss** is the best lever found so far (removes 1.25x overprediction penalty)
 5. Architecture changes alone made things worse (Exp2)
 6. Sample weighting alone barely helped
-7. A symmetric-loss CI run is in progress
-8. If it doesn't hit ≤10.0, try piecewise loss, quantile regression, or post-hoc calibration — NOT fusion changes or architecture-only changes
+7. Symmetric loss CI completed: **pooled rightElbow passes** (P90=9.20) but **4827-SO still fails** (P90=11.58). The 60-80° bucket (354 frames, P90=14.88) is the bottleneck.
+8. Next directions: piecewise loss, quantile regression, post-hoc calibration, or bucket-aware training — NOT fusion changes or architecture-only changes
+9. A self-contained experiment harness is at `tools/fastloop/` — no project imports, runs in ~5 min per experiment
