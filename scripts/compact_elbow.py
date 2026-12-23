@@ -1,7 +1,7 @@
 """Dedicated elbow regressor. Single output per side — no multi-task conflict
 with upper-arm pitch. Full spatial features (920 dims including temporal context
 at 3-frame and 10-frame horizons), asymmetric loss penalising overprediction
-(1.25x), and 12-seed ensemble.  Outputs only the same-side elbow angle."""
+(1.25x), and 8-seed ensemble.  Outputs only the same-side elbow angle."""
 from segment import *
 from spatial import features as spatial_features
 
@@ -98,9 +98,9 @@ def train(tag, data):
                  **{f'w{i}': q for i, q in enumerate(w)})
         print(tag, seed, len(x), flush=True)
 
-    # 12-seed ensemble for better variance reduction
+    # 8-seed ensemble to fit CI budget with wider network
     with ThreadPoolExecutor(4) as pool:
-        list(pool.map(run, [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111]))
+        list(pool.map(run, [100, 101, 102, 103, 104, 105, 106, 107]))
 
 
 def replay(root='.', mode='loo'):
@@ -114,7 +114,7 @@ def replay(root='.', mode='loo'):
             tag = sub
         if tag not in nets:
             nets[tag] = [dict(np.load(f'celbow-{tag}-{s}.npz'))
-                         for s in [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111]]
+                         for s in [100, 101, 102, 103, 104, 105, 106, 107]]
         preds = []
         for p in nets[tag]:
             z = np.clip(np.nan_to_num((x - p['mu']) / p['sd']), -4, 4)
