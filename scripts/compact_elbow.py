@@ -63,7 +63,7 @@ def fit(x, y, sample_weights, seed):
                 activations.append(h)
             # Loss gradient (symmetric Huber)
             e = np.nan_to_num(activations[-1] - y[ids])
-            sign_weight = 1.0
+            sign_weight = np.where(e > 0, 1.10, 1.0)
             sw = sample_weights[ids]
             grad = sw * sign_weight * e / np.sqrt(.012 + e * e) / len(ids)
             # Backward pass
