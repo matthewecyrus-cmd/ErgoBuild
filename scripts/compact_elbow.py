@@ -1,9 +1,8 @@
 """Dedicated elbow regressor. Single output per side — no multi-task conflict
 with upper-arm pitch. Full spatial features (920 dims including temporal context
-at 3-frame and 10-frame horizons), deeper/wider network (512→256→128→1) to
-resolve regression-to-mean at angle extremes, asymmetric loss penalising
-overprediction (1.25x), 48 epochs, and 12-seed ensemble.
-Outputs only the same-side elbow angle."""
+at 3-frame and 10-frame horizons), wider network (384→192→1) to maintain
+compression ratio with expanded input, asymmetric loss penalising overprediction
+(1.25x), and 12-seed ensemble.  Outputs only the same-side elbow angle."""
 from segment import *
 from spatial import features as spatial_features
 
@@ -34,9 +33,9 @@ def dataset(root='.', train=True):
 
 def fit(x, y, seed):
     rng = np.random.default_rng(seed)
-    # Deeper/wider: 512→256→128→1 to resolve regression-to-mean
-    size = [x.shape[1], 512, 256, 128, 1]
-    nlayers = len(size) - 1  # 4 layers
+    # Wider: 384→192→1 to maintain ~2.8:1 compression with full spatial features
+    size = [x.shape[1], 384, 192, 1]
+    nlayers = len(size) - 1
     p = []
     for a, b in zip(size, size[1:]):
         p.extend([(rng.normal(size=(a, b)) * (1.5 / a) ** .5).astype('f'),
@@ -44,8 +43,8 @@ def fit(x, y, seed):
     m = [np.zeros_like(q) for q in p]
     v = [q.copy() for q in m]
     t = 0
-    for epoch in range(48):
-        lr = .0015 * (1 + np.cos(epoch * np.pi / 48)) / 2 + .00008
+    for epoch in range(36):
+        lr = .0015 * (1 + np.cos(epoch * np.pi / 36)) / 2 + .00008
         for ids in np.array_split(rng.permutation(len(x)), 120):
             t += 1
             # Forward pass: input → hidden layers (ReLU + dropout) → output
