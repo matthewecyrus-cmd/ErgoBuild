@@ -1,7 +1,7 @@
 """Dedicated elbow regressor. Single output per side — no multi-task conflict
 with upper-arm pitch. Full spatial features (920 dims including temporal context
-at 3-frame and 10-frame horizons), asymmetric loss penalising overprediction
-(1.25x), and 8-seed ensemble.  Outputs only the same-side elbow angle."""
+at 3-frame and 10-frame horizons), symmetric Huber loss, and 8-seed ensemble.
+Outputs only the same-side elbow angle."""
 from segment import *
 from spatial import features as spatial_features
 
@@ -30,7 +30,7 @@ def dataset(root='.', train=True):
             yield name.split('-')[0], x, y, side, [name + '-' + str(i) for i in a['frames']]
 
 
-def fit(x, y, seed):
+def fit(x, y, sample_weights, seed):
     rng = np.random.default_rng(seed)
     # 384→192→1: ~2.4:1 first-layer compression for 920-dim spatial input
     size = [x.shape[1], 384, 192, 1]
@@ -61,10 +61,11 @@ def fit(x, y, seed):
                     else:
                         masks.append(None)
                 activations.append(h)
-            # Loss gradient (asymmetric Huber)
+            # Loss gradient (symmetric Huber)
             e = np.nan_to_num(activations[-1] - y[ids])
-            sign_weight = np.where(e > 0, 1.25, 1.0)
-            grad = sign_weight * e / np.sqrt(.012 + e * e) / len(ids)
+            sign_weight = 1.0
+            sw = sample_weights[ids]
+            grad = sw * sign_weight * e / np.sqrt(.012 + e * e) / len(ids)
             # Backward pass
             grads = []
             for layer in range(nlayers - 1, -1, -1):
@@ -92,8 +93,12 @@ def train(tag, data):
     x = np.clip(np.nan_to_num((a - mu) / sd), -4, 4)
     center = np.nanmean(y, 0); scale = np.nanstd(y, 0)
 
+    # Uniform sample weights (angle-balanced weighting tested in fast harness,
+    # showed no improvement on its own and degraded when combined with symmetric loss)
+    sample_weights = np.ones((len(y), 1), dtype='f')
+
     def run(seed):
-        w = fit(x, (y - center) / scale, seed)
+        w = fit(x, (y - center) / scale, sample_weights, seed)
         np.savez(f'celbow-{tag}-{seed}.npz', mu=mu, sd=sd, center=center, scale=scale,
                  **{f'w{i}': q for i, q in enumerate(w)})
         print(tag, seed, len(x), flush=True)
