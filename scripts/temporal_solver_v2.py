@@ -192,8 +192,12 @@ def solve_single_hypothesis(
     max_nfev: int = 200,
 ):
     N = S_xy.shape[0]
-    L_u_init = float(np.percentile(d2d_u, 98)) * 1.02
-    L_f_init = float(np.percentile(d2d_f, 98)) * 1.02
+    # Lower bounds: 3D bone length must >= longest 2D projection
+    lb_u = float(np.max(d2d_u))
+    lb_f = float(np.max(d2d_f))
+    # Init at 98th percentile × 1.02, but never below lower bound
+    L_u_init = max(lb_u * 1.001, float(np.percentile(d2d_u, 98)) * 1.02)
+    L_f_init = max(lb_f * 1.001, float(np.percentile(d2d_f, 98)) * 1.02)
 
     dz_E_init = sign_E * np.sqrt(np.maximum(0.0, L_u_init**2 - d2d_u**2))
     dz_W_init = sign_W * np.sqrt(np.maximum(0.0, L_f_init**2 - d2d_f**2))
@@ -201,8 +205,8 @@ def solve_single_hypothesis(
     x0 = np.concatenate(([L_u_init, L_f_init], dz_E_init, dz_W_init))
     lb = np.full_like(x0, -np.inf)
     ub = np.full_like(x0, np.inf)
-    lb[0] = float(np.max(d2d_u))
-    lb[1] = float(np.max(d2d_f))
+    lb[0] = lb_u
+    lb[1] = lb_f
 
     max_cos = np.cos(np.radians(max_flex_deg))
     u_xy = E_xy - S_xy
