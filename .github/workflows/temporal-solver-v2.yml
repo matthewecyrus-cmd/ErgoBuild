@@ -1,0 +1,62 @@
+name: Temporal solver v2 – joint optimization benchmark
+on:
+  push:
+    branches: ['validation/rtmw3d-accuracy']
+    paths: ['.github/workflows/temporal-solver-v2.yml', 'scripts/temporal_solver_v2.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  solve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install numpy==1.26.4 scipy==1.14.1 mediapipe==0.10.21 opencv-contrib-python==4.10.0.84 remotezip==0.12.3
+
+      - name: Download MediaPipe model
+        run: curl -fsSL --retry 3 -o pose.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
+
+      - name: Extract Crouching tracks (subjects 1012, 1118)
+        run: python -I -u scripts/track-pixels.py
+        env:
+          SUBJECTS: '1012,1118'
+
+      - name: Run temporal solver v2 on Crouching cam 0
+        run: |
+          # Subject 1012
+          python -I -u scripts/temporal_solver_v2.py \
+            tracks/1012-Crouching-0.npz 1012 Crouching 0
+
+          # Subject 1118
+          python -I -u scripts/temporal_solver_v2.py \
+            tracks/1118-Crouching-0.npz 1118 Crouching 0
+
+      - name: Run temporal solver v2 on Crouching cam 2
+        run: |
+          # Subject 1012
+          python -I -u scripts/temporal_solver_v2.py \
+            tracks/1012-Crouching-2.npz 1012 Crouching 2
+
+          # Subject 1118
+          python -I -u scripts/temporal_solver_v2.py \
+            tracks/1118-Crouching-2.npz 1118 Crouching 2
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: solver-v2-results-${{ github.run_attempt }}
+          path: solver-results/
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: solver-v2-tracks-${{ github.run_attempt }}
+          path: tracks/
+          if-no-files-found: warn
