@@ -80,7 +80,7 @@ def fit(x, y, sample_weights, seed):
             for i, g in enumerate(grads):
                 m[i] *= .9; m[i] += .1 * g
                 v[i] *= .999; v[i] += .001 * g * g
-                p[i] -= lr * (m[i] / (1 - .9 ** t) / (np.sqrt(v[i] / (1 - .999 ** t)) + 1e-7) + 0.0 * p[i])
+                p[i] -= lr * (m[i] / (1 - .9 ** t) / (np.sqrt(v[i] / (1 - .999 ** t)) + 1e-7) + .003 * p[i])
     return p
 
 
