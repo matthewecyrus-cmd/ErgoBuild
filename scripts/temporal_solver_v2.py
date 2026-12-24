@@ -325,7 +325,7 @@ def solve_arm_trajectory(track_data, side='right', verbose=True):
         bounds=bounds,
         options={
             'maxiter': 2000,
-            'maxfun': 50000,
+            'maxfun': 500000,
             'ftol': 1e-10,
             'gtol': 1e-7,
             'disp': verbose,
@@ -552,48 +552,46 @@ def main():
     print(f"  Mean: {result['angles'].mean():.1f}°")
     print(f"  Std: {result['angles'].std():.1f}°")
 
-    # Compare to reference
-    if Path(results_path).exists():
-        print()
-        print("--- Comparison to COMFI Reference ---")
-        comparison = compare_to_reference(result, results_path, subject, task, camera, side)
-        if comparison:
-            print(f"  Matched frames: {comparison['n_matched']}")
-            print(f"  MAE: {comparison['mae']:.2f}°")
-            print(f"  P90: {comparison['p90']:.2f}°")
-            print(f"  Bias: {comparison['bias']:.2f}°")
-            print(f"  Correlation: {comparison['correlation']:.3f}")
-            if 'frame_344' in comparison:
-                f = comparison['frame_344']
-                print(f"  Frame 344: predicted={f['predicted']:.2f}°, "
-                      f"reference={f['reference']:.2f}°, error={f['abs_error']:.2f}°")
+    # Compare to reference (uses embedded constants as fallback when file missing)
+    print()
+    print("--- Comparison to COMFI Reference ---")
+    comparison = compare_to_reference(result, results_path, subject, task, camera, side)
+    if comparison:
+        print(f"  Matched frames: {comparison['n_matched']}")
+        print(f"  MAE: {comparison['mae']:.2f}°")
+        print(f"  P90: {comparison['p90']:.2f}°")
+        print(f"  Bias: {comparison['bias']:.2f}°")
+        print(f"  Correlation: {comparison['correlation']:.3f}")
+        if 'frame_344' in comparison:
+            f = comparison['frame_344']
+            print(f"  Frame 344: predicted={f['predicted']:.2f}°, "
+                  f"reference={f['reference']:.2f}°, error={f['abs_error']:.2f}°")
 
-            # Save results
-            out_dir = Path('solver-results')
-            out_dir.mkdir(exist_ok=True)
-            out_file = out_dir / f'{subject}-{task}-{camera}-{side}-v2.json'
-            output = {
-                'solver': 'temporal_solver_v2',
-                'subject': subject,
-                'task': task,
-                'camera': camera,
-                'side': side,
-                'optimization': result['optimization'],
-                'camera_params': {
-                    'focal': result['focal'],
-                    'cx': result['cx'],
-                    'cy': result['cy'],
-                },
-                'bone_lengths': {
-                    'upper': result['L_upper'],
-                    'forearm': result['L_fore'],
-                },
-                'comparison': comparison,
-            }
-            out_file.write_text(json.dumps(output, indent=2))
-            print(f"\n  Results saved to {out_file}")
-    else:
-        print(f"\n  Reference not found at {results_path}, skipping comparison")
+    # Always save results
+    out_dir = Path('solver-results')
+    out_dir.mkdir(exist_ok=True)
+    out_file = out_dir / f'{subject}-{task}-{camera}-{side}-v2.json'
+    output = {
+        'solver': 'temporal_solver_v2',
+        'subject': subject,
+        'task': task,
+        'camera': camera,
+        'side': side,
+        'optimization': result['optimization'],
+        'camera_params': {
+            'focal': result['focal'],
+            'cx': result['cx'],
+            'cy': result['cy'],
+        },
+        'bone_lengths': {
+            'upper': result['L_upper'],
+            'forearm': result['L_fore'],
+        },
+        'comparison': comparison,
+        'angles_deg': [round(float(a), 3) for a in result['angles']],
+    }
+    out_file.write_text(json.dumps(output, indent=2))
+    print(f"\n  Results saved to {out_file}")
 
     return result
 
