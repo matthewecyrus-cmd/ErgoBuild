@@ -136,15 +136,17 @@ def build_jac_sparsity(N: int) -> lil_matrix:
       x[2 : 2+N]     = dz_E  (z_elbow - z_shoulder)
       x[2+N : 2+2*N] = dz_W  (z_wrist - z_elbow)
 
-    Residual layout (length 5*N - 2):
+    Residual layout (length 7*N - 2):
       [0     : N]      r_len_u   -> depends on L_u, dz_E[t]
       [N     : 2*N]    r_len_f   -> depends on L_f, dz_W[t]
       [2*N   : 3*N-1]  r_sm_E    -> depends on L_u, dz_E[t], dz_E[t+1]
       [3*N-1 : 4*N-2]  r_sm_W    -> depends on L_f, dz_W[t], dz_W[t+1]
       [4*N-2 : 5*N-2]  r_hinge   -> depends on dz_E[t], dz_W[t]
+      [5*N-2 : 6*N-2]  r_reg_E   -> depends on dz_E[t]  (L2 depth regularization)
+      [6*N-2 : 7*N-2]  r_reg_W   -> depends on dz_W[t]  (L2 depth regularization)
     """
     n_vars = 2 + 2 * N
-    n_res = 5 * N - 2
+    n_res = 7 * N - 2
     S = lil_matrix((n_res, n_vars), dtype=int)
 
     for t in range(N):
@@ -158,6 +160,10 @@ def build_jac_sparsity(N: int) -> lil_matrix:
         hr = 4 * N - 2 + t
         S[hr, 2 + t] = 1
         S[hr, 2 + N + t] = 1
+        # r_reg_E[t] — L2 depth regularization
+        S[5 * N - 2 + t, 2 + t] = 1
+        # r_reg_W[t] — L2 depth regularization
+        S[6 * N - 2 + t, 2 + N + t] = 1
 
     for t in range(N - 1):
         # r_sm_E[t]
@@ -188,6 +194,7 @@ def solve_single_hypothesis(
     w_len: float = 10.0,
     w_smooth: float = 2.5,
     w_hinge: float = 6.0,
+    w_reg: float = 0.5,
     max_flex_deg: float = 150.0,
     max_nfev: int = 200,
 ):
@@ -232,7 +239,12 @@ def solve_single_hypothesis(
         viol_low = np.maximum(0.0, cos_theta - 1.0)
         r_hinge = w_hinge * (viol_high + viol_low)
 
-        return np.concatenate((r_len_u, r_len_f, r_sm_E, r_sm_W, r_hinge))
+        # L2 depth regularization: prefer smaller depth offsets (closer to 2D observation)
+        # This prevents the solver from pushing all angles to the hinge ceiling
+        r_reg_E = w_reg * dz_E / max(L_u, 1.0)
+        r_reg_W = w_reg * dz_W / max(L_f, 1.0)
+
+        return np.concatenate((r_len_u, r_len_f, r_sm_E, r_sm_W, r_hinge, r_reg_E, r_reg_W))
 
     res = least_squares(
         residuals,
@@ -255,6 +267,7 @@ def solve_temporal_arm_v2(
     w_len: float = 10.0,
     w_smooth: float = 2.5,
     w_hinge: float = 6.0,
+    w_reg: float = 0.5,
     max_flex_deg: float = 150.0,
     max_nfev: int = 200,
 ):
@@ -282,7 +295,7 @@ def solve_temporal_arm_v2(
         res = solve_single_hypothesis(
             S_xy, E_xy, W_xy, vis_u, vis_f, d2d_u, d2d_f,
             sign_E=sE, sign_W=sW, sparsity=sparsity,
-            w_len=w_len, w_smooth=w_smooth, w_hinge=w_hinge,
+            w_len=w_len, w_smooth=w_smooth, w_hinge=w_hinge, w_reg=w_reg,
             max_flex_deg=max_flex_deg, max_nfev=max_nfev,
         )
         branch_costs[label] = round(float(res.cost), 6)
