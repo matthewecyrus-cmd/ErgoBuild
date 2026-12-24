@@ -142,8 +142,8 @@ def build_jac_sparsity(N: int) -> lil_matrix:
       [2*N   : 3*N-1]  r_sm_E    -> depends on L_u, dz_E[t], dz_E[t+1]
       [3*N-1 : 4*N-2]  r_sm_W    -> depends on L_f, dz_W[t], dz_W[t+1]
       [4*N-2 : 5*N-2]  r_hinge   -> depends on dz_E[t], dz_W[t]
-      [5*N-2 : 6*N-2]  r_reg_E   -> depends on dz_E[t]  (L2 depth regularization)
-      [6*N-2 : 7*N-2]  r_reg_W   -> depends on dz_W[t]  (L2 depth regularization)
+      [5*N-2 : 6*N-2]  r_reg_E   -> depends on L_u, dz_E[t]  (L2 depth regularization)
+      [6*N-2 : 7*N-2]  r_reg_W   -> depends on L_f, dz_W[t]  (L2 depth regularization)
     """
     n_vars = 2 + 2 * N
     n_res = 7 * N - 2
@@ -160,10 +160,10 @@ def build_jac_sparsity(N: int) -> lil_matrix:
         hr = 4 * N - 2 + t
         S[hr, 2 + t] = 1
         S[hr, 2 + N + t] = 1
-        # r_reg_E[t] — L2 depth regularization
-        S[5 * N - 2 + t, 2 + t] = 1
-        # r_reg_W[t] — L2 depth regularization
-        S[6 * N - 2 + t, 2 + N + t] = 1
+        # r_reg_E[t] — L2 depth regularization (depends on L_u and dz_E[t])
+        S[5 * N - 2 + t, [0, 2 + t]] = 1
+        # r_reg_W[t] — L2 depth regularization (depends on L_f and dz_W[t])
+        S[6 * N - 2 + t, [1, 2 + N + t]] = 1
 
     for t in range(N - 1):
         # r_sm_E[t]
