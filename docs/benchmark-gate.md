@@ -1,0 +1,9 @@
+# Mandatory future ErgoBuild benchmark gate
+
+Before any new benchmark: document the exact model/checkpoint source, SHA-256, model-level license (not just library license), training-data provenance and unresolved restrictions, and permitted intended use. A new entry in `scripts/benchmark-model-gate.json` requires explicit review; unresolved or non-commercial-only candidates are not approved under the current CPU/clean-license requirement. No production changes or hardware purchases are authorized by this gate.
+
+`benchmark_model_gate.approve` rejects unlisted, altered, or incompletely reviewed artifacts and verifies the exact accompanying license evidence. For each benchmark, perform a real positive-pose inference smoke test with an explicitly CPU-only runtime before opening any COMFI video or accessing the reference. Retain the gate result and actual throughput; do not claim a GPU-only success is deployable. No paid services or models, credential-gated body models, or cross-camera fusion.
+
+The first approved candidate is Google's Heavy Pose Landmarker FP16 bundle as linked in the official Pose Landmarker documentation. The official-linked model card declares Apache-2.0 and publishes the exact bundle hash and companion Google license/model-card PDF hash. Review the stated model limitations: not intended for human life-critical decisions, surveillance, or metric-accurate depth. This is a diagnostic angle benchmark, not safety certification or legal advice. COMFI v5 is CC-BY-4.0; use source-specified attribution.
+
+Freeze previous benchmark artifacts and source branches. Existing experimental workflows are not altered retroactively. New benchmark workflows must invoke the gate and run a successful CPU smoke test before extraction/inference. The Heavy job demonstrates the pattern and fails closed.

@@ -1,0 +1,21 @@
+{
+  "policyVersion": 1,
+  "approvedModels": {
+    "blazepose-ghum-heavy-fp16-v1": {
+      "weightsSha256": "64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b",
+      "weightsBytes": 30664242,
+      "license": "Apache-2.0",
+      "licenseEvidenceSha256": "e982460cedece5ad9a46aa8f13523328e9ab95d7d5b2b8c99b33f13f6a79ca86",
+      "modelCard": "https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Heavy",
+      "licenseEvidence": "https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Heavy/resolve/main/Model%20Card%20BlazePose%20GHUM%203D.pdf",
+      "officialDocumentation": "https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker",
+      "reviewedUse": "Offline single-person pose angle measurement research/validation; no surveillance, identity or human life-critical use; no commercial deployment claim until application validation.",
+      "checkpointLicenseReviewed": true,
+      "trainingDataReviewed": true,
+      "trainingDataEvidence": "Model card describes consented Google AR and fitness images plus GHUM-derived synthetic supervision. No unresolved third-party dataset restriction identified in this published model card.",
+      "cpuRequired": true,
+      "cpuRuntime": "mediapipe==0.10.21; BaseOptions.Delegate.CPU; VIDEO mode",
+      "benchmarkDataset": "COMFI v5, CC-BY-4.0, https://zenodo.org/records/18163808"
+    }
+  }
+}

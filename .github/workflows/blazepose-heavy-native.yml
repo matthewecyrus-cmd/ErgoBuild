@@ -1,0 +1,87 @@
+name: BlazePose Heavy CPU native-rate COMFI baseline
+on:
+  push:
+    branches: ['validation/blazepose-heavy-native']
+    paths:
+      - '.github/workflows/blazepose-heavy-native.yml'
+      - 'scripts/blazepose_heavy_comfi.py'
+      - 'scripts/benchmark_model_gate.py'
+      - 'scripts/benchmark-model-gate.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  independent:
+    name: Heavy native ${{ matrix.task }} camera ${{ matrix.camera }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [Crouching, SideOverhead]
+        camera: [0, 2]
+    env:
+      CUDA_VISIBLE_DEVICES: '-1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned CPU runtime
+        run: pip install numpy==1.26.4 mediapipe==0.10.21 opencv-contrib-python==4.10.0.84 remotezip==0.12.3 requests==2.32.5
+      - name: Verify official-linked Heavy bundle and model-license evidence
+        run: |
+          curl -fsSL --retry 3 --max-time 240 -o heavy.task 'https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Heavy/resolve/main/pose_landmarker_heavy.task' || curl -fsSL --retry 3 --max-time 240 -o heavy.task 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task'
+          curl -fsSL --retry 3 --max-time 120 -o license.pdf 'https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Heavy/resolve/main/Model%20Card%20BlazePose%20GHUM%203D.pdf' || curl -fsSL --retry 3 --max-time 120 -o license.pdf 'https://storage.googleapis.com/mediapipe-assets/Model%20Card%20BlazePose%20GHUM%203D.pdf'
+          curl -fsSL --retry 3 --max-time 120 -o pose.jpg 'https://storage.googleapis.com/mediapipe-assets/pose.jpg'
+          python - <<'PY'
+          import sys
+          sys.path.insert(0,'scripts')
+          from benchmark_model_gate import approve
+          print(approve('blazepose-ghum-heavy-fp16-v1','heavy.task','license.pdf'))
+          PY
+      - name: Positive CPU smoke test before targeted extraction; full-rate single-view inference
+        run: python -u scripts/blazepose_heavy_comfi.py trial --task '${{ matrix.task }}' --camera '${{ matrix.camera }}' --weights heavy.task --license license.pdf --sample pose.jpg
+      - name: Save predictions and approval evidence - no video or weights
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blazepose-heavy-${{ matrix.task }}-${{ matrix.camera }}
+          path: trial-work/
+          if-no-files-found: warn
+          retention-days: 30
+  report:
+    needs: independent
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 remotezip==0.12.3 requests==2.32.5
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: blazepose-heavy-*
+          path: predictions
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: independent-reference
+          run-id: '50400343854'
+          github-token: ${{ github.token }}
+          path: blindref
+      - name: Retrieve just two native marker-reference CSV members, validate against frozen reference, and run original report
+        run: python -u scripts/blazepose_heavy_comfi.py report
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blazepose-heavy-native-evidence
+          path: |
+            benchmark-work/
+            predictions/*-gate.json
+            predictions/*-runtime.json
+          if-no-files-found: warn
+          retention-days: 30
