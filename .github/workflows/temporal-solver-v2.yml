@@ -23,9 +23,10 @@ jobs:
         run: curl -fsSL --retry 3 -o pose.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
 
       - name: Extract Crouching tracks (subjects 1012, 1118)
-        run: python -I -u scripts/track-pixels.py
+        run: python -u scripts/track-pixels.py
         env:
           SUBJECTS: '1012,1118'
+          PYTHONPATH: scripts
 
       - name: Run temporal solver v2 on Crouching cam 0
         run: |
