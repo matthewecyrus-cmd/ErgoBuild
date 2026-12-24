@@ -1,13 +1,14 @@
 """Download required GitHub Actions artifacts and reconstruct local directory layout.
 
 Usage:
-    python fetch_artifacts.py [--output-dir DIR]
+    python fetch_artifacts.py <output_dir>
+    python fetch_artifacts.py --output-dir <output_dir>
 
 Default output: ./harness_data/
 
-Requires: gh CLI authenticated with repo access.
+Requires: gh CLI authenticated with repo access (or GH_TOKEN env var).
 """
-import subprocess, sys, shutil, os
+import subprocess, sys, shutil, os, tempfile, glob
 from pathlib import Path
 
 
@@ -20,11 +21,34 @@ def run(cmd, **kwargs):
     return True
 
 
-def download_artifact(name, run_id, dest, repo="matthewecyrus-cmd/ErgoBuild"):
-    """Download a single artifact from a GitHub Actions run."""
+def download_artifact(name, run_id, dest, patterns=('*.npz', '*.json'),
+                      repo="matthewecyrus-cmd/ErgoBuild"):
+    """Download artifact to temp dir, then move matching files to dest.
+
+    This avoids collisions from shared metadata files (model.sha256 etc.)
+    when multiple artifacts are extracted into the same directory.
+    """
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
-    return run(f'gh run download {run_id} --name "{name}" --dir "{dest}" --repo {repo}')
+
+    with tempfile.TemporaryDirectory() as tmp:
+        ok = run(f'gh run download {run_id} --name "{name}" --dir "{tmp}" --repo {repo}')
+        if not ok:
+            return False
+
+        # Move data files (npz, json) from temp to dest, preserving subdirs
+        moved = 0
+        tmp_path = Path(tmp)
+        for pattern in patterns:
+            for f in tmp_path.rglob(pattern):
+                rel = f.relative_to(tmp_path)
+                target = dest / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(f), str(target))
+                moved += 1
+
+        print(f"  Moved {moved} files to {dest}")
+        return moved > 0
 
 
 def main():
