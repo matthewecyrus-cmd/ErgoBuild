@@ -13,6 +13,10 @@ Predefined experiments:
 Custom:
     python run_experiment.py <data_dir> custom --asym 1.15 --weighted --seeds 4
 
+Architecture override (passed through to fast_celbow.py):
+    python run_experiment.py <data_dir> baseline --hidden 512 256
+    python run_experiment.py <data_dir> baseline --hidden 512 256 128
+
 Output (always printed, machine-parseable):
     RESULT P90=X.XXX 120+_BIAS=X.XXX 0-40_BIAS=X.XXX CLUSTER_PEAK=X.XXX
 
@@ -94,10 +98,13 @@ def main():
     data_dir = sys.argv[1]
     experiment = sys.argv[2]
 
+    # Extra CLI args after the experiment name (--seeds, --epochs, --hidden, etc.)
+    passthrough_args = sys.argv[3:]
+
     if experiment in EXPERIMENTS:
-        extra_args = EXPERIMENTS[experiment]
+        extra_args = EXPERIMENTS[experiment] + passthrough_args
     elif experiment == 'custom':
-        extra_args = sys.argv[3:]
+        extra_args = passthrough_args
     else:
         print(f"Unknown experiment: {experiment}")
         print(f"Available: {', '.join(EXPERIMENTS.keys())}, custom")

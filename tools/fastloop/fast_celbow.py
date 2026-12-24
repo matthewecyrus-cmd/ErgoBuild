@@ -12,9 +12,11 @@ Options:
     --asym N         Custom asymmetry weight (default 1.25, or 1.0 if --symmetric)
     --seeds N        Number of ensemble seeds (default 2)
     --epochs N       Training epochs (default 12)
+    --hidden H1 H2 [H3]  Hidden layer sizes (default: 384 192)
 
 Example:
     python fast_celbow.py ./harness_data --symmetric --seeds 2 --epochs 12
+    python fast_celbow.py ./harness_data --hidden 512 256 128
 """
 import sys, json, time, os
 import numpy as np
@@ -200,9 +202,9 @@ def representation(a, b, side):
 # CELBOW FIT (from compact_elbow.py fit())
 # ============================================================
 
-def fit(x, y, sample_weights, seed, n_epochs, asym_weight):
+def fit(x, y, sample_weights, seed, n_epochs, asym_weight, hidden=None):
     rng = np.random.default_rng(seed)
-    size = [x.shape[1], 384, 192, 1]
+    size = [x.shape[1]] + (hidden or [384, 192]) + [1]
     nlayers = len(size) - 1
     p = []
     for a, b in zip(size, size[1:]):
@@ -271,6 +273,13 @@ def main():
     n_seeds = int(sys.argv[sys.argv.index('--seeds') + 1]) if '--seeds' in sys.argv else 2
     n_epochs = int(sys.argv[sys.argv.index('--epochs') + 1]) if '--epochs' in sys.argv else 12
     seeds = list(range(100, 100 + n_seeds))
+    if '--hidden' in sys.argv:
+        hi = sys.argv.index('--hidden') + 1
+        hidden = []
+        while hi < len(sys.argv) and not sys.argv[hi].startswith('-'):
+            hidden.append(int(sys.argv[hi])); hi += 1
+    else:
+        hidden = [384, 192]
 
     arms_dir = data_dir / 'arms'
     tracks_dir = data_dir / 'tracks'
@@ -286,7 +295,7 @@ def main():
             print("Run fetch_artifacts.py first to download required data.")
             sys.exit(1)
 
-    print(f"Config: seeds={seeds}, epochs={n_epochs}, weighted={weighted}, asym={asym_weight}")
+    print(f"Config: seeds={seeds}, epochs={n_epochs}, weighted={weighted}, asym={asym_weight}, hidden={hidden}")
     t0 = time.time()
 
     # ----- Load training data -----
@@ -342,7 +351,7 @@ def main():
     t1 = time.time()
     models = []
     for seed in seeds:
-        w = fit(Xn, (Y - center_y) / scale_y, sample_w, seed, n_epochs, asym_weight)
+        w = fit(Xn, (Y - center_y) / scale_y, sample_w, seed, n_epochs, asym_weight, hidden)
         models.append(w)
         print(f"  seed {seed} done ({time.time() - t1:.0f}s)")
     print(f"Training complete in {time.time() - t1:.0f}s")
