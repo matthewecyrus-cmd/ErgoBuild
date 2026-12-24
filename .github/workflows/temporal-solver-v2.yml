@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   solve:
     runs-on: ubuntu-24.04
@@ -19,10 +20,33 @@ jobs:
       - name: Install dependencies
         run: pip install numpy==1.26.4 scipy==1.14.1 mediapipe==0.10.21 opencv-contrib-python==4.10.0.84 remotezip==0.12.3
 
+      - name: Try to restore cached tracks from previous run
+        id: cache-tracks
+        run: |
+          # Download tracks artifact from the most recent successful run
+          ARTIFACT_ID=$(gh api repos/${{ github.repository }}/actions/artifacts \
+            --jq '[.artifacts[] | select(.name | startswith("solver-v2-tracks-")) | select(.expired == false)] | sort_by(.created_at) | last | .id // empty')
+          if [ -n "$ARTIFACT_ID" ]; then
+            echo "Downloading cached tracks (artifact $ARTIFACT_ID)..."
+            gh api repos/${{ github.repository }}/actions/artifacts/$ARTIFACT_ID/zip > tracks.zip
+            mkdir -p tracks
+            unzip -o tracks.zip -d tracks/
+            echo "cached=true" >> "$GITHUB_OUTPUT"
+            echo "Cached tracks restored:"
+            ls -la tracks/*.npz 2>/dev/null || echo "  (no NPZ files found)"
+          else
+            echo "No cached tracks found"
+            echo "cached=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - name: Download MediaPipe model
+        if: steps.cache-tracks.outputs.cached != 'true'
         run: curl -fsSL --retry 3 -o pose.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
 
       - name: Extract Crouching tracks (subjects 1012, 1118)
+        if: steps.cache-tracks.outputs.cached != 'true'
         run: python -u scripts/track-pixels.py
         env:
           SUBJECTS: '1012,1118'
