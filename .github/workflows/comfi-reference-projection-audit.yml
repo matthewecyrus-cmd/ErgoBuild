@@ -1,0 +1,102 @@
+name: COMFI reference projection audit (cached tracks only)
+on:
+  push:
+    branches: ['validation/comfi-reference-projection-audit']
+    paths: ['.github/workflows/comfi-reference-projection-audit.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 remotezip==0.12.3 requests==2.32.5 opencv-python-headless==4.10.0.84
+      - uses: actions/download-artifact@v4
+        with:
+          name: independent-4827
+          run-id: '50398516335'
+          github-token: ${{ github.token }}
+          path: cached
+      - uses: actions/download-artifact@v4
+        with:
+          name: independent-reference
+          run-id: '50400343854'
+          github-token: ${{ github.token }}
+          path: blindref
+      - name: Project published marker centers using official calibration; compare existing 2D observations
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import csv, io, json, sys, tempfile, numpy as np, cv2
+          sys.path.insert(0,'scripts')
+          from comfi_recovery_archive import get_archive,CHECKSUMS
+          from blazepose_heavy_comfi import reference_angle
+          CHECKSUMS['cam_params.zip']='ad4af29016b28e3cb7a52687cf4ce12e'
+          joints=('Shoulder','Elbow','Wrist','Hip')
+          names=[side+'_'+joint for side in ('Left','Right') for joint in joints]
+          fullids=[0,2,4,6,1,3,5,7]
+          rtmids=[0,2,4,6,1,3,5,7]
+          def soder(raw):
+              ls=raw.decode().splitlines(); r=ls.index('Rotation Matrix (R):')+1; d=ls.index('Translation Vector (d):')+1
+              return np.loadtxt(ls[r:r+3]),np.loadtxt([ls[d]]).reshape(3)
+          def calibration(z,c):
+              pre='cam_params/4827/'
+              ik=pre+f'intrinsics/camera_{c}_intrinsics.yaml'
+              ek=pre+f'extrinsics/cam_to_world/camera_{c}/soder.txt'
+              with tempfile.TemporaryDirectory() as tmp:
+                  p=Path(tmp)/'cam.yaml';p.write_bytes(z.read(ik))
+                  f=cv2.FileStorage(str(p),cv2.FILE_STORAGE_READ); K=f.getNode('K').mat();D=f.getNode('D').mat();f.release()
+              R,d=soder(z.read(ek))
+              assert K.shape==(3,3) and D is not None and np.linalg.det(R)>.99
+              return K,D,R,d
+          def stats(a,b):
+              v=np.isfinite(a).all(-1)&np.isfinite(b).all(-1);err=np.linalg.norm(a-b,axis=-1)[v]
+              return dict(count=int(v.sum()),maePixels=float(err.mean()),medianPixels=float(np.median(err)),p90Pixels=float(np.sort(err)[int(np.ceil(.9*len(err)))-1]))
+          def flex(q):
+              u=q[:,1]-q[:,0];v=q[:,2]-q[:,1]
+              return np.degrees(np.arccos(np.clip(np.sum(u*v,axis=-1)/np.linalg.norm(u,axis=-1)/np.linalg.norm(v,axis=-1),-1,1)))
+          def diagnostic(task,raw,params):
+              ref=np.array([reference_angle(r) for r in raw])
+              old=json.loads(Path(f'blindref/4827-{task}.json').read_text())
+              assert np.allclose(ref[::4],[r['rightElbow'] for r in old['angles']],rtol=0,atol=1e-8)
+              xyz=np.array([[[float(r[f'{name}_{ax}[mm]'])/1000 for ax in 'XYZ'] for name in names] for r in raw])
+              out={}
+              for c,(K,D,R,d) in params.items():
+                  stem=f'4827-{task}-{c}'
+                  # Invert official cam-to-mocap rigid transform; no alignment fitting.
+                  q=(xyz-d)@R
+                  assert (q[...,2]>0).all(), 'Points behind camera'
+                  p=cv2.projectPoints(q.reshape(-1,3),np.zeros(3),np.zeros(3),K,D)[0].reshape(len(q),len(names),2)
+                  f=np.load(f'cached/tracks/{stem}.npz')
+                  a=np.load(f'cached/arms/{stem}.npz')
+                  frames=f['frames'];assert np.array_equal(frames,a['frames']) and np.array_equal(frames,np.arange(0,len(q),4))
+                  pp=p[frames]
+                  mp=f['tracks'][:,0,fullids,:2];rtm=a['tracks'][:,rtmids,:2]
+                  mp_conf=f['tracks'][:,0,fullids,6];rtm_conf=a['tracks'][:,rtmids,2]
+                  out[str(c)]={'referenceFrameCount':len(raw),'matchedFrames':len(frames),'calibration':{'K':K.tolist(),'D':D.tolist(),'cameraToWorldRotation':R.tolist(),'cameraToWorldTranslationM':d.tolist()},'joints':{},'samples':[]}
+                  for i,n in enumerate(names):
+                      out[str(c)]['joints'][n]={'MediaPipeFull':stats(pp[:,i],mp[:,i]),'RTMPoseL':stats(pp[:,i],rtm[:,i]),'MediaPipeVisibilityMean':float(np.nanmean(mp_conf[:,i])),'RTMPoseConfidenceMean':float(np.nanmean(rtm_conf[:,i]))}
+                  for label,obs in [('MediaPipeFull',mp),('RTMPoseL',rtm)]:
+                      aa=flex(obs[:,4:7]); bb=flex(pp[:,4:7]);v=np.isfinite(aa)&np.isfinite(bb)
+                      out[str(c)][label+'ProjectedRightElbow']=dict(maePixelsPlaneDegrees=float(np.mean(abs(aa[v]-bb[v]))),meanRefProjectedAngle=float(bb[v].mean()),meanObservedAngle=float(aa[v].mean()),meanSignedError=float(np.mean(aa[v]-bb[v])),correlation=float(np.corrcoef(aa[v],bb[v])[0,1]))
+                  for frame in ([0,344,688] if task=='Crouching' else [2496,2520,2544]):
+                      i=int(np.flatnonzero(frames==frame)[0])
+                      out[str(c)]['samples'].append(dict(frame=frame,refAngle3D=float(ref[frame]),referenceProjection=pp[i,4:7].tolist(),MediaPipeFullPixels=mp[i,4:7].tolist(),RTMPoseLPixels=rtm[i,4:7].tolist()))
+              return out
+          with get_archive('cam_params.zip') as z:
+              params={c:calibration(z,c) for c in (0,2)}
+          with get_archive('mocap.zip') as z:
+              res={task:diagnostic(task,list(csv.DictReader(io.StringIO(z.read(f'mocap/aligned/4827/{task}/joint_center_positions.csv').decode('utf-8-sig')))),params) for task in ('Crouching','SideOverhead')}
+          Path('projection-audit.json').write_text(json.dumps(res,indent=2,allow_nan=False))
+          print('PROJECTION_AUDIT',json.dumps(res,allow_nan=False),flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: comfi-reference-projection-evidence
+          path: projection-audit.json
+          retention-days: 30
