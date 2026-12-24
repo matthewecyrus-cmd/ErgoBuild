@@ -600,3 +600,4 @@ print(f"\nTotal time: {time.time() - t0:.0f}s")
 6. Sample weighting alone barely helped
 7. A symmetric-loss CI run is in progress
 8. If it doesn't hit ≤10.0, try piecewise loss, quantile regression, or post-hoc calibration — NOT fusion changes or architecture-only changes
+9. **To run experiments from any environment:** push changes to `compact_elbow.py` or `tools/fastloop/` on `celbow-loss-ablation` or `validation/rtmw3d-accuracy` — the `fast-celbow-test.yml` workflow runs automatically. Or trigger manually via `gh workflow run fast-celbow-test.yml -f experiment=symmetric`. Read results with `gh run list --workflow=fast-celbow-test.yml` and `gh run view <run-id> --log`.
