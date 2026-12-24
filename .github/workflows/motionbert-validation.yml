@@ -1,0 +1,132 @@
+name: MotionBERT validation
+on:
+  workflow_dispatch:
+    inputs:
+      subjects:
+        description: 'Comma-separated subject IDs'
+        required: false
+        default: '4827'
+      tasks:
+        description: 'Comma-separated task names'
+        required: false
+        default: 'SideOverhead'
+      cameras:
+        description: 'Comma-separated camera IDs'
+        required: false
+        default: '0,2'
+      mode:
+        description: '3d (MotionBERT lifting) or 2d (projected angles baseline)'
+        required: false
+        default: '2d'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install numpy scipy opencv-python-headless onnxruntime remotezip requests
+
+      - name: Download RTMPose model
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Retrieve model.zip from the existing arm-pixels artifact
+          python tools/fastloop/fetch_artifacts.py ./harness_data
+          # model.zip should be in harness_data or needs separate fetch
+          # If model.zip is stored as a separate artifact:
+          if [ ! -f model.zip ]; then
+            echo "Looking for model.zip in artifacts..."
+            ARTIFACT_ID=$(gh api repos/${{ github.repository }}/actions/artifacts \
+              --jq '.artifacts[] | select(.name=="model") | .id' | head -1)
+            if [ -n "$ARTIFACT_ID" ]; then
+              gh api repos/${{ github.repository }}/actions/artifacts/$ARTIFACT_ID/zip > model_artifact.zip
+              unzip -o model_artifact.zip
+            fi
+          fi
+
+      - name: Prepare COMFI references
+        run: |
+          mkdir -p benchmark-work
+          COMFI_SPLIT=independent-validation \
+            python scripts/comfi-prepare.py 2>&1 | head -20 || true
+
+      - name: Ensure MediaPipe tracks exist
+        run: |
+          # extract_full.py uses existing tracks/ for crop anchoring.
+          # Pull from artifacts if not present.
+          SUBJECTS="${{ github.event.inputs.subjects || '4827' }}"
+          TASKS="${{ github.event.inputs.tasks || 'SideOverhead' }}"
+          CAMERAS="${{ github.event.inputs.cameras || '0,2' }}"
+          mkdir -p tracks
+          for S in ${SUBJECTS//,/ }; do
+            for T in ${TASKS//,/ }; do
+              for C in ${CAMERAS//,/ }; do
+                STEM="${S}-${T}-${C}"
+                if [ ! -f "tracks/${STEM}.npz" ]; then
+                  echo "Need tracks/${STEM}.npz — checking artifacts..."
+                  # Try to retrieve from existing track artifacts
+                  ARTIFACT_ID=$(gh api repos/${{ github.repository }}/actions/artifacts \
+                    --jq ".artifacts[] | select(.name | test(\"track\")) | .id" | head -1)
+                  if [ -n "$ARTIFACT_ID" ]; then
+                    gh api repos/${{ github.repository }}/actions/artifacts/$ARTIFACT_ID/zip > track_artifact.zip
+                    unzip -o track_artifact.zip -d tracks/ || true
+                  fi
+                fi
+              done
+            done
+          done
+
+      - name: Extract 133 keypoints
+        env:
+          SUBJECTS: ${{ github.event.inputs.subjects || '4827' }}
+          TASKS: ${{ github.event.inputs.tasks || 'SideOverhead' }}
+          CAMERAS: ${{ github.event.inputs.cameras || '0,2' }}
+        run: |
+          python tools/motionbert/extract_full.py
+
+      - name: Compute angles and produce results.json
+        run: |
+          MODE="${{ github.event.inputs.mode || '2d' }}"
+          python tools/motionbert/lift_and_score.py \
+            full133/ benchmark-work/ \
+            --mode "$MODE"
+
+      - name: Run comfi-report.py
+        run: |
+          cd benchmark-work
+          python ../scripts/comfi-report.py 2>&1 || true
+          cat report.json || true
+
+      - name: Upload results
+        uses: actions/upload-artifact@v4
+        with:
+          name: motionbert-validation-${{ github.event.inputs.subjects || '4827' }}-${{ github.event.inputs.mode || '2d' }}
+          path: |
+            benchmark-work/results.json
+            benchmark-work/report.json
+            full133/*.npz
+
+      - name: Print summary
+        run: |
+          echo "=== MotionBERT Validation Results ==="
+          echo "Mode: ${{ github.event.inputs.mode || '2d' }}"
+          echo "Subjects: ${{ github.event.inputs.subjects || '4827' }}"
+          echo ""
+          if [ -f benchmark-work/report.json ]; then
+            python -c "
+          import json
+          r = json.load(open('benchmark-work/report.json'))
+          print('Samples:', r['sampleCount'])
+          for k, v in r['overall'].items():
+              status = 'PASS' if v.get('passesPilotTarget') else 'FAIL'
+              print(f'{k}: MAE={v[\"mae\"]}  P90={v[\"p90\"]}  band={v[\"bandAgreement\"]}  [{status}]')
+          "
+          fi
