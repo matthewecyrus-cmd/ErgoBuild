@@ -30,4 +30,17 @@ Symmetric loss: "Improves tail bias but worsens overall P90 in synchronized work
 
 ## Next prioritized experiment
 
-Change weight decay from `.003` to `0.0`, represented by commit `c7c8036240297b234a4f199f38d17447b10ad30f`, and test against the synchronized baseline.
+## Weight-decay `0.0` run
+
+Workflow run `51626722040` reported:
+
+| Experiment | P90 | 120+ bias | 0-40 bias | Cluster peak |
+|---|---:|---:|---:|---:|
+| BASELINE | 10.656 | -11.520 | +8.230 | 23.800 |
+| SYMMETRIC | 10.953 | -10.930 | +8.650 | 24.500 |
+
+Neither experiment beat the synchronized baseline.
+
+## Queue status
+
+No untested committed queue configuration remains. Manual decision required before selecting a new non-queue experiment.
