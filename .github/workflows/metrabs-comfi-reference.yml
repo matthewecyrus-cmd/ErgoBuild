@@ -1,0 +1,125 @@
+name: MeTRAbs offline COMFI accuracy reference
+on:
+  push:
+    branches: ['validation/metrabs-offline-reference']
+    paths:
+      - '.github/workflows/metrabs-comfi-reference.yml'
+      - 'scripts/metrabs_comfi.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  independent:
+    name: MeTRAbs ${{ matrix.task }} camera ${{ matrix.camera }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [Crouching, SideOverhead]
+        camera: [0, 2]
+    env:
+      CUDA_VISIBLE_DEVICES: '-1'
+      TF_CPP_MIN_LOG_LEVEL: '2'
+      OMP_NUM_THREADS: '4'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU inference runtime
+        run: python -m pip install tensorflow-cpu==2.16.1 numpy==1.26.4 opencv-python-headless==4.10.0.84 onnxruntime==1.22.0 remotezip==0.12.3 requests==2.32.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: independent-4827
+          run-id: '50398516335'
+          github-token: ${{ github.token }}
+          path: cached
+      - name: Fetch official non-commercial research model and test image
+        run: |
+          mkdir -p /tmp/metrabs-model
+          curl --fail --location --retry 3 --max-time 900 -o /tmp/metrabs.tar.gz 'https://omnomnom.vision.rwth-aachen.de/data/metrabs/metrabs_eff2l_y4_384px_800k_28ds.tar.gz'
+          sha256sum /tmp/metrabs.tar.gz
+          echo "METRABS_SHA=$(sha256sum /tmp/metrabs.tar.gz | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          tar -xzf /tmp/metrabs.tar.gz -C /tmp/metrabs-model
+          mapfile -t dirs < <(find /tmp/metrabs-model -name saved_model.pb -printf '%h\n' | sort)
+          test "${#dirs[@]}" -eq 1
+          echo "METRABS_DIR=${dirs[0]}" >> "$GITHUB_ENV"
+          curl --fail --location --retry 3 -o /tmp/metrabs-sample.jpg 'https://raw.githubusercontent.com/isarandi/metrabs/8b2b116dd27372e7dbd8207809f868df4e3f852e/test_image_3dpw.jpg'
+      - name: Fetch unchanged RTMPose-L only for Crouching MotionBERT control
+        if: matrix.task == 'Crouching'
+        run: curl --fail --location --retry 3 --max-time 300 -o model.zip 'https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-l_simcc-ucoco_dw-ucoco_270e-384x288-2438fd99_20230728.zip'
+      - name: CPU smoke check then extract only one requested source clip and infer
+        run: |
+          python -u scripts/metrabs_comfi.py trial --task '${{ matrix.task }}' --camera '${{ matrix.camera }}' --model-dir "$METRABS_DIR" --model-sha "$METRABS_SHA" --sample /tmp/metrabs-sample.jpg
+      - name: Publish trial predictions, never video or checkpoint
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metrabs-${{ matrix.task }}-${{ matrix.camera }}
+          path: trial-work/
+          if-no-files-found: warn
+          retention-days: 30
+  report:
+    needs: independent
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install numpy==1.26.4 easydict==1.13 PyYAML==6.0.2
+          python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m unittest discover -s scripts -p test_motionbert_comfi.py -v
+      - uses: actions/download-artifact@v4
+        with:
+          name: independent-4827
+          run-id: '50398516335'
+          github-token: ${{ github.token }}
+          path: cached
+      - uses: actions/download-artifact@v4
+        with:
+          name: independent-reference
+          run-id: '50400343854'
+          github-token: ${{ github.token }}
+          path: blindref
+      - uses: actions/download-artifact@v4
+        with:
+          name: motionbert-sideoverhead-evidence
+          run-id: '51657561835'
+          github-token: ${{ github.token }}
+          path: frozen
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: metrabs-*
+          path: predictions
+          merge-multiple: true
+      - name: Verify identical MeTRAbs model and fetch unchanged Lite checkpoint
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=list(Path('predictions').glob('*-runtime.json'))
+          assert len(p)==4 and len({json.loads(f.read_text())['modelArchiveSha256'] for f in p})==1
+          PY
+          git init /tmp/motionbert
+          git -C /tmp/motionbert remote add origin https://github.com/Walter0807/MotionBERT.git
+          git -C /tmp/motionbert fetch --depth=1 origin 705d3a95354db8bdb696b3492e47a3b5537174ff
+          git -C /tmp/motionbert checkout --detach FETCH_HEAD
+          curl --fail --location --retry 3 --max-time 300 -o /tmp/motionbert-lite.bin 'https://huggingface.co/walterzhu/MotionBERT/resolve/main/checkpoint/pose3d/FT_MB_lite_MB_ft_h36m_global_lite/best_epoch.bin'
+          echo '9811155371db4ca5d20f31a36a232d41012e12e1333882888a564d741861148f  /tmp/motionbert-lite.bin' | sha256sum -c -
+      - name: Compare frame-aligned raw angles with unmodified comfi-report.py
+        run: python -u scripts/metrabs_comfi.py report --motionbert-root /tmp/motionbert --checkpoint /tmp/motionbert-lite.bin
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metrabs-comfi-comparison
+          path: |
+            benchmark-work/
+            predictions/*-runtime.json
+            predictions/*-rtm-parity.json
+          if-no-files-found: warn
+          retention-days: 30
