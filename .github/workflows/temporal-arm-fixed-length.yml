@@ -1,0 +1,78 @@
+name: Temporal arm fixed-length CPU development test
+on:
+  push:
+    branches: ['validation/temporal-arm-fixed-length']
+    paths:
+      - '.github/workflows/temporal-arm-fixed-length.yml'
+      - 'scripts/temporal_arm_solver.py'
+      - 'scripts/temporal_arm_report.py'
+      - 'scripts/test_temporal_arm_solver.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  predict:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CUDA_VISIBLE_DEVICES: '-1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 scipy==1.14.1
+      - run: python scripts/test_temporal_arm_solver.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: blazepose-heavy-Crouching-0
+          run-id: '51662865819'
+          github-token: ${{ github.token }}
+          path: cached
+      - name: Verify existing model gate and predict without reference access
+        run: |
+          python - <<'PY'
+          import json
+          a=json.load(open('cached/4827-Crouching-0-gate.json'))
+          assert a['weightsSha256']=='64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b'
+          assert a['license']=='Apache-2.0' and a['cpuSmokePassed']
+          PY
+          mkdir -p predictions
+          python scripts/temporal_arm_solver.py cached/4827-Crouching-0-heavy.npz predictions/4827-Crouching-0.npz --width 1280 --height 720
+      - uses: actions/upload-artifact@v4
+        with:
+          name: temporal-arm-fixed-length-v0-predictions
+          path: predictions
+          if-no-files-found: error
+  report:
+    needs: predict
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4
+      - uses: actions/download-artifact@v4
+        with:
+          name: temporal-arm-fixed-length-v0-predictions
+          path: predictions
+      - uses: actions/download-artifact@v4
+        with:
+          name: blazepose-heavy-native-evidence
+          run-id: '51662865819'
+          github-token: ${{ github.token }}
+          path: baseline
+      - name: Match native frames and score with original COMFI reporting
+        run: |
+          python scripts/temporal_arm_report.py predictions/4827-Crouching-0.npz baseline/benchmark-work/Crouching-0-native-results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: temporal-arm-fixed-length-v0-evidence
+          path: |
+            temporal-work/benchmark-work/
+            predictions/
+          if-no-files-found: error
