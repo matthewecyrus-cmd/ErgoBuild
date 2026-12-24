@@ -1,0 +1,70 @@
+name: BlazePose Heavy angle diagnostic (cached Crouching cam 0)
+on:
+  push:
+    branches: ['validation/blazepose-heavy-angle-diagnostic']
+    paths: ['.github/workflows/blazepose-heavy-angle-diagnostic.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 remotezip==0.12.3 requests==2.32.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: blazepose-heavy-Crouching-0
+          run-id: '51662865819'
+          github-token: ${{ github.token }}
+          path: predictions
+      - uses: actions/download-artifact@v4
+        with:
+          name: blazepose-heavy-native-evidence
+          run-id: '51662865819'
+          github-token: ${{ github.token }}
+          path: evidence
+      - name: Retrieve only one marker CSV member and verify raw joint geometry
+        run: |
+          python - <<'PY'
+          import csv, io, json, math, sys
+          from pathlib import Path
+          import numpy as np
+          sys.path.insert(0,'scripts')
+          from comfi_recovery_archive import get_archive
+          from blazepose_heavy_comfi import reference_angle,angles
+          member='mocap/aligned/4827/Crouching/joint_center_positions.csv'
+          with get_archive('mocap.zip') as z:
+              raw=list(csv.DictReader(io.StringIO(z.read(member).decode('utf-8-sig'))))
+          assert len(raw)==689
+          p=np.load('predictions/4827-Crouching-0-heavy.npz')
+          assert np.array_equal(p['frames'],np.arange(len(raw)))
+          rows=json.loads(Path('evidence/benchmark-work/Crouching-0-native-results.json').read_text())['rows']
+          ref=np.array([reference_angle(r) for r in raw])
+          pred=angles(p['world'])
+          assert np.allclose(ref,[r['expected']['rightElbow'] for r in rows],rtol=0,atol=1e-8)
+          assert np.allclose(pred,[r['actual']['rightElbow'] for r in rows],rtol=0,atol=1e-6)
+          j=(12,14,16)
+          def describe(q):
+              u=q[1]-q[0]; v=q[2]-q[1]
+              dot=float(u@v); norms=float(np.linalg.norm(u)*np.linalg.norm(v)); cos=dot/norms
+              return {'shoulder':q[0].tolist(),'elbow':q[1].tolist(),'wrist':q[2].tolist(),'upperVector':u.tolist(),'forearmVector':v.tolist(),'dot':dot,'normProduct':norms,'cosine':cos,'flexionDegrees':math.degrees(math.acos(np.clip(cos,-1,1)))}
+          samples=[]
+          for i in (0,344,688):
+              r=raw[i]
+              q=np.array([[float(r[f'Right_{k}_{ax}[mm]'])/1000 for ax in 'XZY'] for k in ('Shoulder','Elbow','Wrist')])
+              samples.append({'frame':i,'reference':describe(q),'worldPrediction':describe(p['world'][i,list(j)].astype(float)),'normalizedPrediction':describe(p['image'][i,list(j)].astype(float))})
+          err=pred.astype(float)-ref
+          report={'recording':'4827 Crouching camera 0','frames':len(raw),'source':'COMFI aligned joint_center_positions.csv, axis XZY in metres; BlazePose pose_world_landmarks native xyz in metres, indices 12,14,16','referenceParityMaxDegrees':float(max(abs(ref-[r['expected']['rightElbow'] for r in rows]))),'predictionParityMaxDegrees':float(max(abs(pred-[r['actual']['rightElbow'] for r in rows]))),'meanSignedError':float(err.mean()),'populationStdDev':float(err.std()),'sampleStdDev':float(err.std(ddof=1)),'samples':samples}
+          Path('angle-diagnostic.json').write_text(json.dumps(report,indent=2))
+          print('ANGLE_DIAGNOSTIC',json.dumps(report),flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blazepose-heavy-angle-diagnostic-evidence
+          path: angle-diagnostic.json
+          retention-days: 30
