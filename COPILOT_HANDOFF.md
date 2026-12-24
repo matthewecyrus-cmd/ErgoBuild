@@ -601,3 +601,4 @@ print(f"\nTotal time: {time.time() - t0:.0f}s")
 7. Symmetric loss CI completed: **pooled rightElbow passes** (P90=9.20) but **4827-SO still fails** (P90=11.58). The 60-80° bucket (354 frames, P90=14.88) is the bottleneck.
 8. Next directions: piecewise loss, quantile regression, post-hoc calibration, or bucket-aware training — NOT fusion changes or architecture-only changes
 9. A self-contained experiment harness is at `tools/fastloop/` — no project imports, runs in ~5 min per experiment
+10. **To run experiments from any environment:** push changes to `compact_elbow.py` or `tools/fastloop/` on `celbow-loss-ablation` or `validation/rtmw3d-accuracy` — the `fast-celbow-test.yml` workflow runs automatically. Or trigger manually via `gh workflow run fast-celbow-test.yml -f experiment=symmetric`. Read results with `gh run list --workflow=fast-celbow-test.yml` and `gh run view <run-id> --log`.

@@ -1,0 +1,59 @@
+name: Fast celbow experiment
+on:
+  push:
+    branches: [celbow-loss-ablation, validation/rtmw3d-accuracy]
+    paths:
+      - 'scripts/compact_elbow.py'
+      - 'scripts/spatial.py'
+      - 'scripts/palm.py'
+      - 'scripts/segment.py'
+      - 'tools/fastloop/**'
+  workflow_dispatch:
+    inputs:
+      experiment:
+        description: 'Experiment name (baseline, symmetric, weighted, weighted_sym, mild_asym, custom)'
+        required: false
+        default: 'baseline'
+      custom_args:
+        description: 'Extra args for custom experiment (e.g. --asym 1.10 --seeds 4)'
+        required: false
+        default: ''
+
+jobs:
+  fast-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install numpy scipy
+
+      - name: Download training artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python tools/fastloop/fetch_artifacts.py ./harness_data
+
+      - name: Run experiment
+        run: |
+          EXPERIMENT="${{ github.event.inputs.experiment || 'baseline' }}"
+          CUSTOM_ARGS="${{ github.event.inputs.custom_args || '' }}"
+
+          if [ "$EXPERIMENT" = "custom" ] && [ -n "$CUSTOM_ARGS" ]; then
+            python tools/fastloop/run_experiment.py ./harness_data custom $CUSTOM_ARGS
+          else
+            # On push: run baseline and symmetric side by side
+            if [ "${{ github.event_name }}" = "push" ]; then
+              echo "========== BASELINE =========="
+              python tools/fastloop/run_experiment.py ./harness_data baseline
+              echo ""
+              echo "========== SYMMETRIC =========="
+              python tools/fastloop/run_experiment.py ./harness_data symmetric
+            else
+              python tools/fastloop/run_experiment.py ./harness_data "$EXPERIMENT"
+            fi
+          fi

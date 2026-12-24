@@ -28,19 +28,26 @@ def download_artifact(name, run_id, dest, repo="matthewecyrus-cmd/ErgoBuild"):
 
 
 def main():
-    output_dir = Path(sys.argv[sys.argv.index('--output-dir') + 1]
-                      if '--output-dir' in sys.argv else './harness_data')
+    # Accept positional or --output-dir
+    if len(sys.argv) > 1 and not sys.argv[1].startswith('-'):
+        output_dir = Path(sys.argv[1])
+    elif '--output-dir' in sys.argv:
+        output_dir = Path(sys.argv[sys.argv.index('--output-dir') + 1])
+    else:
+        output_dir = Path('./harness_data')
 
     # Check gh is available
     if shutil.which('gh') is None:
         print("ERROR: gh CLI not found. Install from https://cli.github.com/")
         sys.exit(1)
 
-    # Check authentication
-    result = subprocess.run('gh auth status', shell=True, capture_output=True, text=True)
-    if result.returncode != 0:
-        print("ERROR: gh not authenticated. Run: gh auth login")
-        sys.exit(1)
+    # Check authentication (GH_TOKEN env var or gh auth login)
+    if not os.environ.get('GH_TOKEN') and not os.environ.get('GITHUB_TOKEN'):
+        result = subprocess.run('gh auth status', shell=True, capture_output=True, text=True)
+        if result.returncode != 0:
+            print("ERROR: gh not authenticated. Run: gh auth login")
+            print("  Or set GH_TOKEN environment variable.")
+            sys.exit(1)
 
     print(f"Output directory: {output_dir}")
     print()
