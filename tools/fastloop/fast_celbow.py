@@ -9,6 +9,7 @@ Usage:
 Options:
     --weighted       Enable angle-balanced sample weighting
     --symmetric      Use symmetric loss (sign_weight=1.0)
+    --calibrate      Fit pred_calibrated=a*pred+b on development predictions
     --asym N         Custom asymmetry weight (default 1.25, or 1.0 if --symmetric)
     --seeds N        Number of ensemble seeds (default 2)
     --epochs N       Training epochs (default 12)
@@ -251,6 +252,35 @@ def fit(x, y, sample_weights, seed, n_epochs, asym_weight):
     return p
 
 
+def fit_output_calibration(models, x, references, scale_y, center_y):
+    """Fit pred_calibrated = a * pred + b on development predictions."""
+    dev_predictions = np.zeros(len(x), dtype='f')
+    batch_size = 8192
+    for w in models:
+        nlayers = len(w) // 2
+        for start in range(0, len(x), batch_size):
+            h = x[start:start + batch_size]
+            for layer in range(nlayers):
+                wi = layer * 2
+                h = h @ w[wi] + w[wi + 1]
+                if layer < nlayers - 1:
+                    h = np.maximum(h, 0)
+            dev_predictions[start:start + len(h)] += (
+                h[:, 0] * scale_y + center_y
+            )
+    dev_predictions /= len(models)
+
+    finite = np.isfinite(dev_predictions) & np.isfinite(references[:, 0])
+    design = np.column_stack([
+        dev_predictions[finite],
+        np.ones(finite.sum(), dtype='f')
+    ])
+    coefficients, _, _, _ = np.linalg.lstsq(
+        design, references[finite, 0], rcond=None
+    )
+    return float(coefficients[0]), float(coefficients[1])
+
+
 # ============================================================
 # MAIN: LOAD, TRAIN, EVALUATE, REPORT
 # ============================================================
@@ -270,6 +300,7 @@ def main():
     )
     n_seeds = int(sys.argv[sys.argv.index('--seeds') + 1]) if '--seeds' in sys.argv else 2
     n_epochs = int(sys.argv[sys.argv.index('--epochs') + 1]) if '--epochs' in sys.argv else 12
+    calibrate = '--calibrate' in sys.argv
     seeds = list(range(100, 100 + n_seeds))
 
     arms_dir = data_dir / 'arms'
@@ -347,6 +378,17 @@ def main():
         print(f"  seed {seed} done ({time.time() - t1:.0f}s)")
     print(f"Training complete in {time.time() - t1:.0f}s")
 
+    calibration_a = 1.0
+    calibration_b = 0.0
+    if calibrate:
+        calibration_a, calibration_b = fit_output_calibration(
+            models, Xn, Y, scale_y[0], center_y[0]
+        )
+        print(
+            f"\nDevelopment output calibration: "
+            f"pred_calibrated={calibration_a:.6f}*pred+{calibration_b:+.6f}"
+        )
+
     # ----- Predict on 4827-SO (both cameras, then xcam average) -----
     print("\nEvaluating on 4827-SideOverhead...")
     preds_by_frame = {}
@@ -392,6 +434,8 @@ def main():
 
     truths = np.array(truths)
     predictions = np.array(predictions)
+    if calibrate:
+        predictions = calibration_a * predictions + calibration_b
     errors = np.abs(predictions - truths)
 
     # ----- Report -----

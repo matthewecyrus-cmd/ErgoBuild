@@ -6,6 +6,7 @@ Usage:
 Predefined experiments:
     baseline         asym=1.25, no weighting
     symmetric        asym=1.0, no weighting
+    calibration      asym=1.25, output calibration
     weighted          asym=1.25, angle-balanced weighting
     weighted_sym     asym=1.0, angle-balanced weighting
     mild_asym        asym=1.10, no weighting
@@ -27,6 +28,7 @@ from pathlib import Path
 EXPERIMENTS = {
     'baseline':     [],
     'symmetric':    ['--symmetric'],
+    'calibration':  ['--calibrate'],
     'weighted':     ['--weighted'],
     'weighted_sym': ['--weighted', '--symmetric'],
     'mild_asym':    ['--asym', '1.10'],
