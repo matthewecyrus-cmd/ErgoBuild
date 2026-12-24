@@ -10,6 +10,7 @@ Options:
     --weighted       Enable angle-balanced sample weighting
     --symmetric      Use symmetric loss (sign_weight=1.0)
     --calibrate      Fit pred_calibrated=a*pred+b on development predictions
+    --piecewise      Apply 2.0x weight when abs(residual)>1.0
     --asym N         Custom asymmetry weight (default 1.25, or 1.0 if --symmetric)
     --seeds N        Number of ensemble seeds (default 2)
     --epochs N       Training epochs (default 12)
@@ -201,7 +202,7 @@ def representation(a, b, side):
 # CELBOW FIT (from compact_elbow.py fit())
 # ============================================================
 
-def fit(x, y, sample_weights, seed, n_epochs, asym_weight):
+def fit(x, y, sample_weights, seed, n_epochs, asym_weight, piecewise):
     rng = np.random.default_rng(seed)
     size = [x.shape[1], 384, 192, 1]
     nlayers = len(size) - 1
@@ -235,7 +236,8 @@ def fit(x, y, sample_weights, seed, n_epochs, asym_weight):
             e = np.nan_to_num(activations[-1] - y[ids])
             sign_weight = 1.0 if asym_weight == 1.0 else np.where(e > 0, asym_weight, 1.0)
             sw = sample_weights[ids]
-            grad = sw * sign_weight * e / np.sqrt(.012 + e * e) / len(ids)
+            tail_weight = np.where(np.abs(e) > 1.0, 2.0, 1.0) if piecewise else 1.0
+            grad = tail_weight * sw * sign_weight * e / np.sqrt(.012 + e * e) / len(ids)
             grads = []
             for layer in range(nlayers - 1, -1, -1):
                 wi = layer * 2
@@ -301,6 +303,7 @@ def main():
     n_seeds = int(sys.argv[sys.argv.index('--seeds') + 1]) if '--seeds' in sys.argv else 2
     n_epochs = int(sys.argv[sys.argv.index('--epochs') + 1]) if '--epochs' in sys.argv else 12
     calibrate = '--calibrate' in sys.argv
+    piecewise = '--piecewise' in sys.argv
     seeds = list(range(100, 100 + n_seeds))
 
     arms_dir = data_dir / 'arms'
@@ -373,7 +376,7 @@ def main():
     t1 = time.time()
     models = []
     for seed in seeds:
-        w = fit(Xn, (Y - center_y) / scale_y, sample_w, seed, n_epochs, asym_weight)
+        w = fit(Xn, (Y - center_y) / scale_y, sample_w, seed, n_epochs, asym_weight, piecewise)
         models.append(w)
         print(f"  seed {seed} done ({time.time() - t1:.0f}s)")
     print(f"Training complete in {time.time() - t1:.0f}s")

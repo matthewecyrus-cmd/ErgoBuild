@@ -7,6 +7,7 @@ Predefined experiments:
     baseline         asym=1.25, no weighting
     symmetric        asym=1.0, no weighting
     calibration      asym=1.25, output calibration
+    piecewise        asym=1.25, 2.0x weight when abs(residual)>1.0
     weighted          asym=1.25, angle-balanced weighting
     weighted_sym     asym=1.0, angle-balanced weighting
     mild_asym        asym=1.10, no weighting
@@ -29,6 +30,7 @@ EXPERIMENTS = {
     'baseline':     [],
     'symmetric':    ['--symmetric'],
     'calibration':  ['--calibrate'],
+    'piecewise':    ['--piecewise'],
     'weighted':     ['--weighted'],
     'weighted_sym': ['--weighted', '--symmetric'],
     'mild_asym':    ['--asym', '1.10'],
