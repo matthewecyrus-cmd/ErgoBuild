@@ -1,385 +1,45 @@
+#!/usr/bin/env python3
 """
-Temporal 3D reconstruction via joint optimization.
+temporal_solver_v2.py
+CPU-only, Apache/MIT-clean sparse-Jacobian temporal 3D arm solver.
 
-Jointly optimizes:
-  1. Constant upper-arm and forearm lengths across the full sequence
-  2. Shared camera perspective/scale parameter (effective focal length)
-  3. Per-frame 3D shoulder/elbow/wrist positions with:
-     - 2D reprojection error minimization
-     - Elbow hinge limits (0-150 degrees)
-     - Temporal smoothness penalty
+Upgrades over v1:
+  1. Sparse Jacobian (`jac_sparsity`) for scipy.optimize.least_squares(method="trf"):
+     Each residual depends only on (L_u, L_f) and frame t (plus t+1 for smoothness),
+     cutting CPU solve time dramatically vs. dense finite-difference L-BFGS-B.
+  2. Two-hypothesis depth initialization ("toward camera" vs "away from camera")
+     to break foreshortening mirror ambiguity on clips like Frame 344.
+  3. Hard box bounds on bone lengths (L_u >= max 2D upper-arm projection,
+     L_f >= max 2D forearm projection) so 3D lengths never fall below 2D projections.
+  4. Decoupled JSON saving + built-in audit metrics (contradictions, wall-clock
+     time, convergence flag, winning depth branch).
 
-Reads MediaPipe tracks from NPZ (shape (N,2,16,7)) produced by track-pixels.py.
-Outputs per-frame right elbow flexion angles and comparison against COMFI reference.
+Zero neural-network dependencies: pure NumPy + SciPy.
+Input tracks NPZ shape: (N, 2, 16, 7)
+  - Columns 0, 1: pixel (x, y)
+  - Column 6: visibility score
+  - Slots: 1=right_shoulder, 3=right_elbow, 5=right_wrist
 
 Usage:
   python temporal_solver_v2.py <tracks_npz> <subject> <task> <camera>
-
-Expects comfi-results-heavy/results.json to exist for reference comparison.
+  python temporal_solver_v2.py tracks.npz --out-json results.json --compare-frames 0 344 688
 """
 
-import sys, json, time
+import argparse
+import json
+import time
 from pathlib import Path
+
 import numpy as np
-from scipy.optimize import minimize
-
-# -- Track slot indices (from track-pixels.py) --
-# Direct view (index 0 of axis 1): no flip
-SLOT_R_SHOULDER = 1   # MP 12
-SLOT_R_ELBOW    = 3   # MP 14
-SLOT_R_WRIST    = 5   # MP 16
-SLOT_L_SHOULDER = 0   # MP 11
-SLOT_L_ELBOW    = 2   # MP 13
-SLOT_L_WRIST    = 4   # MP 15
-
-# Columns in the 7-wide track: px_x, px_y, px_z, world_x, world_y, world_z, visibility
-COL_PX_X = 0
-COL_PX_Y = 1
-COL_VIS  = 6
-COL_WX   = 3
-COL_WY   = 4
-COL_WZ   = 5
-
-
-def elbow_flexion_3d(shoulder, elbow, wrist):
-    """Compute elbow flexion angle in degrees from 3D joint positions.
-
-    angle = acos( dot(upper, forearm) / (|upper| * |forearm|) )
-    where upper = shoulder - elbow, forearm = wrist - elbow
-    Returns the supplement: 0 = fully extended, 150 = fully flexed.
-    """
-    upper = shoulder - elbow
-    forearm = wrist - elbow
-    nu = np.linalg.norm(upper)
-    nf = np.linalg.norm(forearm)
-    if nu < 1e-8 or nf < 1e-8:
-        return 0.0
-    cos_angle = np.clip(np.dot(upper, forearm) / (nu * nf), -1.0, 1.0)
-    # The dot product gives the angle between vectors from elbow.
-    # Flexion = 180 - angle (0 when straight, 180 when fully folded)
-    return 180.0 - np.degrees(np.arccos(cos_angle))
-
-
-def load_tracks(npz_path, side='right'):
-    """Load 2D pixel coords and initial 3D world coords for one arm."""
-    data = np.load(npz_path, allow_pickle=False)
-    tracks = data['tracks']   # (N, 2, 16, 7)
-    frames = data['frames']   # (N,)
-
-    # Use direct view (index 0)
-    direct = tracks[:, 0]     # (N, 16, 7)
-
-    if side == 'right':
-        s_slot, e_slot, w_slot = SLOT_R_SHOULDER, SLOT_R_ELBOW, SLOT_R_WRIST
-    else:
-        s_slot, e_slot, w_slot = SLOT_L_SHOULDER, SLOT_L_ELBOW, SLOT_L_WRIST
-
-    # 2D pixel coordinates
-    px_shoulder = direct[:, s_slot, [COL_PX_X, COL_PX_Y]]  # (N, 2)
-    px_elbow    = direct[:, e_slot, [COL_PX_X, COL_PX_Y]]
-    px_wrist    = direct[:, w_slot, [COL_PX_X, COL_PX_Y]]
-
-    # Visibility scores
-    vis_shoulder = direct[:, s_slot, COL_VIS]
-    vis_elbow    = direct[:, e_slot, COL_VIS]
-    vis_wrist    = direct[:, w_slot, COL_VIS]
-
-    # Initial 3D world coordinates from MediaPipe
-    w_shoulder = direct[:, s_slot, COL_WX:COL_WZ+1]  # (N, 3)
-    w_elbow    = direct[:, e_slot, COL_WX:COL_WZ+1]
-    w_wrist    = direct[:, w_slot, COL_WX:COL_WZ+1]
-
-    return {
-        'frames': frames,
-        'px': np.stack([px_shoulder, px_elbow, px_wrist], axis=1),  # (N, 3, 2)
-        'vis': np.stack([vis_shoulder, vis_elbow, vis_wrist], axis=1),  # (N, 3)
-        'world_init': np.stack([w_shoulder, w_elbow, w_wrist], axis=1),  # (N, 3, 3)
-    }
-
-
-def project_3d_to_2d(pts_3d, focal, cx, cy):
-    """Weak perspective projection: project 3D (x,y,z) to 2D pixels.
-
-    Uses a simple pinhole model:
-        u = focal * X / Z + cx
-        v = focal * Y / Z + cy
-
-    pts_3d: (..., 3)  in camera coordinates
-    Returns: (..., 2)  pixel coordinates
-    """
-    z = pts_3d[..., 2:3]
-    z = np.where(np.abs(z) < 1e-6, 1e-6, z)
-    uv = focal * pts_3d[..., :2] / z
-    uv[..., 0] += cx
-    uv[..., 1] += cy
-    return uv
-
-
-def solve_arm_trajectory(track_data, side='right', verbose=True):
-    """
-    Joint optimization of camera params, bone lengths, and 3D positions.
-
-    Decision variables:
-      - focal: effective focal length (1 scalar)
-      - cx, cy: principal point (2 scalars)
-      - L_upper, L_fore: bone lengths (2 scalars)
-      - Per-frame: 3D shoulder(x,y,z), elbow depth offset, wrist depth offset
-        The shoulder XY is anchored to the 2D observation; only Z is free.
-        The elbow and wrist XY are computed from bone-length + depth constraints,
-        but for generality we optimize full 3D per joint.
-
-    Simplified approach: optimize per-frame 3D positions for shoulder, elbow, wrist
-    (3 joints * 3 coords * N frames) + 5 global params.
-
-    For efficiency on large sequences, we use L-BFGS-B with analytical structure.
-    """
-    N = len(track_data['frames'])
-    px_obs = track_data['px']          # (N, 3, 2) observed pixel coords
-    vis = track_data['vis']            # (N, 3) visibility weights
-    world_init = track_data['world_init']  # (N, 3, 3) initial 3D
-
-    if verbose:
-        print(f"  Frames: {N}")
-        print(f"  Mean visibility: shoulder={vis[:,0].mean():.3f}, "
-              f"elbow={vis[:,1].mean():.3f}, wrist={vis[:,2].mean():.3f}")
-
-    # Estimate image center from observed pixel ranges
-    all_px = px_obs.reshape(-1, 2)
-    valid = np.isfinite(all_px).all(axis=1)
-    cx_init = np.median(all_px[valid, 0])
-    cy_init = np.median(all_px[valid, 1])
-
-    # Estimate initial bone lengths from maximum 2D projection
-    upper_2d = np.linalg.norm(px_obs[:, 0] - px_obs[:, 1], axis=1)  # shoulder-elbow
-    fore_2d = np.linalg.norm(px_obs[:, 1] - px_obs[:, 2], axis=1)   # elbow-wrist
-    L_upper_init = np.nanpercentile(upper_2d, 95)
-    L_fore_init = np.nanpercentile(fore_2d, 95)
-
-    if verbose:
-        print(f"  Initial bone lengths (from 2D): upper={L_upper_init:.1f}px, fore={L_fore_init:.1f}px")
-
-    # Initialize 3D positions from MediaPipe world landmarks
-    # Scale them so they roughly match pixel coordinates
-    world_flat = world_init.copy()  # (N, 3, 3)
-
-    # Estimate a rough scale: map world coords to pixel space
-    # MediaPipe world coords are in meters, centered at hip
-    # We'll initialize with the 2D positions + a depth estimate
-    pts_init = np.zeros((N, 3, 3))
-    for j in range(3):
-        pts_init[:, j, 0] = px_obs[:, j, 0]  # x = pixel x
-        pts_init[:, j, 1] = px_obs[:, j, 1]  # y = pixel y
-        # z = estimated depth; use a reasonable default
-        pts_init[:, j, 2] = 2000.0  # ~2m in "focal-length units"
-
-    # Estimate focal from the assumption that bone lengths in 3D should be
-    # at least as large as 2D projections. At depth z, pixel_len = focal * 3D_len / z
-    # So focal ~ pixel_len * z / 3D_len. With z~2000 and 3D~250mm upper arm:
-    focal_init = 1000.0  # reasonable for a smartphone at ~1-2m
-
-    # Pack variables: [focal, cx, cy, L_upper, L_fore, pts_3d(N*3*3)]
-    n_global = 5
-    n_per_frame = 9  # 3 joints * 3 coords
-    n_vars = n_global + N * n_per_frame
-
-    x0 = np.zeros(n_vars)
-    x0[0] = focal_init
-    x0[1] = cx_init
-    x0[2] = cy_init
-    x0[3] = L_upper_init
-    x0[4] = L_fore_init
-    x0[n_global:] = pts_init.ravel()
-
-    # Weights for cost terms
-    W_REPROJ = 1.0        # 2D reprojection error
-    W_BONE = 50.0         # Bone length consistency
-    W_SMOOTH = 2.0        # Temporal smoothness (acceleration penalty)
-    W_HINGE = 10.0        # Elbow flexion limit penalty
-    W_DEPTH_PRIOR = 0.01  # Weak prior: keep depth positive and reasonable
-
-    vis_weights = np.clip(vis, 0.1, 1.0)  # minimum weight 0.1
-
-    def unpack(x):
-        focal = x[0]
-        cx, cy = x[1], x[2]
-        L_upper, L_fore = x[3], x[4]
-        pts = x[n_global:].reshape(N, 3, 3)
-        return focal, cx, cy, L_upper, L_fore, pts
-
-    def cost(x):
-        focal, cx, cy, L_upper, L_fore, pts = unpack(x)
-
-        if focal < 100 or L_upper < 10 or L_fore < 10:
-            return 1e12
-
-        total = 0.0
-
-        # 1. Reprojection error
-        proj = project_3d_to_2d(pts, focal, cx, cy)  # (N, 3, 2)
-        reproj_err = (proj - px_obs) ** 2  # (N, 3, 2)
-        # Weight by visibility
-        weighted_reproj = reproj_err.sum(axis=2) * vis_weights  # (N, 3)
-        total += W_REPROJ * weighted_reproj.mean()
-
-        # 2. Bone length consistency
-        upper_vec = pts[:, 0] - pts[:, 1]  # shoulder - elbow
-        fore_vec = pts[:, 2] - pts[:, 1]   # wrist - elbow
-        upper_len = np.linalg.norm(upper_vec, axis=1)
-        fore_len = np.linalg.norm(fore_vec, axis=1)
-
-        bone_err = ((upper_len - L_upper) ** 2 + (fore_len - L_fore) ** 2)
-        total += W_BONE * bone_err.mean()
-
-        # 3. Temporal smoothness: penalize acceleration (second derivative)
-        if N >= 3:
-            accel = pts[2:] - 2 * pts[1:-1] + pts[:-2]  # (N-2, 3, 3)
-            total += W_SMOOTH * (accel ** 2).mean()
-
-        # 4. Elbow hinge limit: 0-150 degrees
-        for i in range(N):
-            angle = elbow_flexion_3d(pts[i, 0], pts[i, 1], pts[i, 2])
-            if angle < 0:
-                total += W_HINGE * angle ** 2
-            elif angle > 150:
-                total += W_HINGE * (angle - 150) ** 2
-
-        # 5. Depth prior: keep all joints at positive, reasonable depth
-        depths = pts[:, :, 2]
-        depth_penalty = np.sum(np.maximum(0, 500 - depths) ** 2)  # min depth 500
-        depth_penalty += np.sum(np.maximum(0, depths - 10000) ** 2)  # max depth 10000
-        total += W_DEPTH_PRIOR * depth_penalty / N
-
-        return total
-
-    # For large N, the per-frame hinge check in a loop is slow.
-    # Vectorize the cost function:
-    def cost_vectorized(x):
-        focal, cx, cy, L_upper, L_fore, pts = unpack(x)
-
-        if focal < 100 or L_upper < 10 or L_fore < 10:
-            return 1e12
-
-        total = 0.0
-
-        # 1. Reprojection
-        z = pts[:, :, 2:3]
-        z_safe = np.where(np.abs(z) < 1e-6, 1e-6, z)
-        proj_xy = focal * pts[:, :, :2] / z_safe
-        proj_xy[:, :, 0] += cx
-        proj_xy[:, :, 1] += cy
-        reproj_err = ((proj_xy - px_obs) ** 2).sum(axis=2) * vis_weights
-        total += W_REPROJ * reproj_err.mean()
-
-        # 2. Bone lengths
-        upper_vec = pts[:, 0] - pts[:, 1]
-        fore_vec = pts[:, 2] - pts[:, 1]
-        upper_len = np.linalg.norm(upper_vec, axis=1)
-        fore_len = np.linalg.norm(fore_vec, axis=1)
-        total += W_BONE * ((upper_len - L_upper)**2 + (fore_len - L_fore)**2).mean()
-
-        # 3. Temporal smoothness
-        if N >= 3:
-            accel = pts[2:] - 2*pts[1:-1] + pts[:-2]
-            total += W_SMOOTH * (accel**2).mean()
-
-        # 4. Elbow hinge (vectorized)
-        # flexion = 180 - acos(dot(upper,fore)/(|upper|*|fore|))
-        dot_uf = (upper_vec * fore_vec).sum(axis=1)
-        cos_a = np.clip(dot_uf / (np.maximum(upper_len, 1e-8) * np.maximum(fore_len, 1e-8)), -1, 1)
-        flexion = 180.0 - np.degrees(np.arccos(cos_a))
-        hinge_lo = np.maximum(0, -flexion)**2
-        hinge_hi = np.maximum(0, flexion - 150)**2
-        total += W_HINGE * (hinge_lo + hinge_hi).mean()
-
-        # 5. Depth prior
-        depths = pts[:, :, 2]
-        total += W_DEPTH_PRIOR * (
-            np.sum(np.maximum(0, 500 - depths)**2) +
-            np.sum(np.maximum(0, depths - 10000)**2)
-        ) / N
-
-        return total
-
-    # Bounds
-    bounds = []
-    bounds.append((200, 5000))    # focal
-    bounds.append((cx_init - 500, cx_init + 500))  # cx
-    bounds.append((cy_init - 500, cy_init + 500))  # cy
-    bounds.append((30, 1000))     # L_upper (pixels at depth)
-    bounds.append((30, 1000))     # L_fore
-    for i in range(N):
-        for j in range(3):  # 3 joints
-            bounds.append((None, None))  # x
-            bounds.append((None, None))  # y
-            bounds.append((300, 15000))  # z (depth must be positive)
-
-    if verbose:
-        print(f"  Variables: {n_vars} ({n_global} global + {N}×{n_per_frame} per-frame)")
-        print(f"  Initial cost: {cost_vectorized(x0):.2f}")
-        print("  Optimizing...", flush=True)
-
-    t0 = time.time()
-    result = minimize(
-        cost_vectorized, x0,
-        method='L-BFGS-B',
-        bounds=bounds,
-        options={
-            'maxiter': 2000,
-            'maxfun': 500000,
-            'ftol': 1e-10,
-            'gtol': 1e-7,
-            'disp': verbose,
-        }
-    )
-    elapsed = time.time() - t0
-
-    if verbose:
-        print(f"  Optimization: {result.message}")
-        print(f"  Iterations: {result.nit}, Function evals: {result.nfev}")
-        print(f"  Time: {elapsed:.1f}s")
-        print(f"  Final cost: {result.fun:.4f}")
-
-    focal, cx, cy, L_upper, L_fore, pts = unpack(result.x)
-
-    if verbose:
-        print(f"  Optimized focal: {focal:.1f}")
-        print(f"  Optimized bone lengths: upper={L_upper:.1f}, fore={L_fore:.1f}")
-
-        # Verify bone lengths are >= max 2D projection
-        opt_upper_len = np.linalg.norm(pts[:, 0] - pts[:, 1], axis=1)
-        opt_fore_len = np.linalg.norm(pts[:, 2] - pts[:, 1], axis=1)
-        print(f"  Actual bone lengths: upper mean={opt_upper_len.mean():.1f} "
-              f"(std={opt_upper_len.std():.2f}), "
-              f"fore mean={opt_fore_len.mean():.1f} (std={opt_fore_len.std():.2f})")
-
-        # Check reprojection error
-        proj = project_3d_to_2d(pts, focal, cx, cy)
-        reproj = np.sqrt(((proj - px_obs)**2).sum(axis=2))  # (N, 3) in pixels
-        print(f"  Reprojection error (px): mean={reproj.mean():.2f}, max={reproj.max():.2f}")
-
-    # Compute elbow flexion angles
-    angles = np.zeros(N)
-    for i in range(N):
-        angles[i] = elbow_flexion_3d(pts[i, 0], pts[i, 1], pts[i, 2])
-
-    return {
-        'frames': track_data['frames'],
-        'angles': angles,
-        'focal': focal,
-        'cx': cx, 'cy': cy,
-        'L_upper': L_upper,
-        'L_fore': L_fore,
-        'pts_3d': pts,
-        'optimization': {
-            'success': result.success,
-            'message': result.message,
-            'iterations': result.nit,
-            'function_evals': result.nfev,
-            'time_seconds': elapsed,
-            'final_cost': float(result.fun),
-        }
-    }
-
+from scipy.optimize import least_squares
+from scipy.sparse import lil_matrix
+
+RIGHT_SHOULDER_SLOT = 1
+RIGHT_ELBOW_SLOT = 3
+RIGHT_WRIST_SLOT = 5
+LEFT_SHOULDER_SLOT = 0
+LEFT_ELBOW_SLOT = 2
+LEFT_WRIST_SLOT = 4
 
 
 # COMFI Crouching reference elbow flexion angles (from marker-based mocap).
@@ -436,165 +96,420 @@ COMFI_CROUCHING_REF = {
 }
 
 
-def compare_to_reference(solver_result, results_path, subject, task, camera, side='right'):
+def load_right_arm_tracks(npz_path: str, person_idx: int = 0, side: str = "right"):
+    data = np.load(npz_path)
+    arr = data["tracks"] if "tracks" in data else data[data.files[0]]
+    if arr.ndim != 4 or arr.shape[2] < 6 or arr.shape[3] < 7:
+        raise ValueError(f"Expected shape (N, 2, 16, 7), got {arr.shape}")
+
+    if side == "right":
+        s_slot, e_slot, w_slot = RIGHT_SHOULDER_SLOT, RIGHT_ELBOW_SLOT, RIGHT_WRIST_SLOT
+    else:
+        s_slot, e_slot, w_slot = LEFT_SHOULDER_SLOT, LEFT_ELBOW_SLOT, LEFT_WRIST_SLOT
+
+    S_xy = arr[:, person_idx, s_slot, :2].astype(np.float64)
+    E_xy = arr[:, person_idx, e_slot, :2].astype(np.float64)
+    W_xy = arr[:, person_idx, w_slot, :2].astype(np.float64)
+
+    S_vis = arr[:, person_idx, s_slot, 6].astype(np.float64)
+    E_vis = arr[:, person_idx, e_slot, 6].astype(np.float64)
+    W_vis = arr[:, person_idx, w_slot, 6].astype(np.float64)
+
+    frames = data["frames"] if "frames" in data else np.arange(arr.shape[0])
+    return S_xy, E_xy, W_xy, S_vis, E_vis, W_vis, frames
+
+
+def compute_flexion_deg(S: np.ndarray, E: np.ndarray, W: np.ndarray) -> np.ndarray:
+    u = E - S
+    v = W - E
+    u_norm = np.linalg.norm(u, axis=-1)
+    v_norm = np.linalg.norm(v, axis=-1)
+    cos_t = np.sum(u * v, axis=-1) / np.clip(u_norm * v_norm, 1e-8, None)
+    return np.degrees(np.arccos(np.clip(cos_t, -1.0, 1.0)))
+
+
+def build_jac_sparsity(N: int) -> lil_matrix:
+    """
+    Parameter layout (length 2 + 2*N):
+      x[0]           = L_u
+      x[1]           = L_f
+      x[2 : 2+N]     = dz_E  (z_elbow - z_shoulder)
+      x[2+N : 2+2*N] = dz_W  (z_wrist - z_elbow)
+
+    Residual layout (length 5*N - 2):
+      [0     : N]      r_len_u   -> depends on L_u, dz_E[t]
+      [N     : 2*N]    r_len_f   -> depends on L_f, dz_W[t]
+      [2*N   : 3*N-1]  r_sm_E    -> depends on L_u, dz_E[t], dz_E[t+1]
+      [3*N-1 : 4*N-2]  r_sm_W    -> depends on L_f, dz_W[t], dz_W[t+1]
+      [4*N-2 : 5*N-2]  r_hinge   -> depends on dz_E[t], dz_W[t]
+    """
+    n_vars = 2 + 2 * N
+    n_res = 5 * N - 2
+    S = lil_matrix((n_res, n_vars), dtype=int)
+
+    for t in range(N):
+        # r_len_u[t]
+        S[t, 0] = 1
+        S[t, 2 + t] = 1
+        # r_len_f[t]
+        S[N + t, 1] = 1
+        S[N + t, 2 + N + t] = 1
+        # r_hinge[t]
+        hr = 4 * N - 2 + t
+        S[hr, 2 + t] = 1
+        S[hr, 2 + N + t] = 1
+
+    for t in range(N - 1):
+        # r_sm_E[t]
+        re = 2 * N + t
+        S[re, 0] = 1
+        S[re, 2 + t] = 1
+        S[re, 2 + t + 1] = 1
+        # r_sm_W[t]
+        rw = 3 * N - 1 + t
+        S[rw, 1] = 1
+        S[rw, 2 + N + t] = 1
+        S[rw, 2 + N + t + 1] = 1
+
+    return S
+
+
+def solve_single_hypothesis(
+    S_xy: np.ndarray,
+    E_xy: np.ndarray,
+    W_xy: np.ndarray,
+    vis_u: np.ndarray,
+    vis_f: np.ndarray,
+    d2d_u: np.ndarray,
+    d2d_f: np.ndarray,
+    sign_E: float,
+    sign_W: float,
+    sparsity: lil_matrix,
+    w_len: float = 10.0,
+    w_smooth: float = 2.5,
+    w_hinge: float = 6.0,
+    max_flex_deg: float = 150.0,
+    max_nfev: int = 200,
+):
+    N = S_xy.shape[0]
+    L_u_init = float(np.percentile(d2d_u, 98)) * 1.02
+    L_f_init = float(np.percentile(d2d_f, 98)) * 1.02
+
+    dz_E_init = sign_E * np.sqrt(np.maximum(0.0, L_u_init**2 - d2d_u**2))
+    dz_W_init = sign_W * np.sqrt(np.maximum(0.0, L_f_init**2 - d2d_f**2))
+
+    x0 = np.concatenate(([L_u_init, L_f_init], dz_E_init, dz_W_init))
+    lb = np.full_like(x0, -np.inf)
+    ub = np.full_like(x0, np.inf)
+    lb[0] = float(np.max(d2d_u))
+    lb[1] = float(np.max(d2d_f))
+
+    max_cos = np.cos(np.radians(max_flex_deg))
+    u_xy = E_xy - S_xy
+    v_xy = W_xy - E_xy
+
+    def residuals(x):
+        L_u, L_f = x[0], x[1]
+        dz_E = x[2 : 2 + N]
+        dz_W = x[2 + N : 2 + 2 * N]
+
+        u_len = np.sqrt(d2d_u**2 + dz_E**2 + 1e-8)
+        f_len = np.sqrt(d2d_f**2 + dz_W**2 + 1e-8)
+
+        r_len_u = w_len * vis_u * (u_len - L_u) / max(L_u, 1.0)
+        r_len_f = w_len * vis_f * (f_len - L_f) / max(L_f, 1.0)
+
+        r_sm_E = w_smooth * np.diff(dz_E) / max(L_u, 1.0)
+        r_sm_W = w_smooth * np.diff(dz_W) / max(L_f, 1.0)
+
+        dot_uv = u_xy[:, 0] * v_xy[:, 0] + u_xy[:, 1] * v_xy[:, 1] + dz_E * dz_W
+        cos_theta = dot_uv / np.clip(u_len * f_len, 1e-8, None)
+        viol_high = np.maximum(0.0, max_cos - cos_theta)
+        viol_low = np.maximum(0.0, cos_theta - 1.0)
+        r_hinge = w_hinge * (viol_high + viol_low)
+
+        return np.concatenate((r_len_u, r_len_f, r_sm_E, r_sm_W, r_hinge))
+
+    res = least_squares(
+        residuals,
+        x0,
+        bounds=(lb, ub),
+        jac_sparsity=sparsity,
+        method="trf",
+        max_nfev=max_nfev,
+    )
+    return res
+
+
+def solve_temporal_arm_v2(
+    S_xy: np.ndarray,
+    E_xy: np.ndarray,
+    W_xy: np.ndarray,
+    S_vis: np.ndarray,
+    E_vis: np.ndarray,
+    W_vis: np.ndarray,
+    w_len: float = 10.0,
+    w_smooth: float = 2.5,
+    w_hinge: float = 6.0,
+    max_flex_deg: float = 150.0,
+    max_nfev: int = 200,
+):
+    t0 = time.perf_counter()
+    N = S_xy.shape[0]
+    vis_u = np.sqrt(np.clip(S_vis * E_vis, 0.0, 1.0))
+    vis_f = np.sqrt(np.clip(E_vis * W_vis, 0.0, 1.0))
+
+    d2d_u = np.linalg.norm(E_xy - S_xy, axis=1)
+    d2d_f = np.linalg.norm(W_xy - E_xy, axis=1)
+
+    sparsity = build_jac_sparsity(N)
+
+    # Two-hypothesis depth initialization to break foreshortening mirror ambiguity
+    hypotheses = [
+        ("elbow_forward_wrist_back", +1.0, -1.0),
+        ("elbow_back_wrist_forward", -1.0, +1.0),
+    ]
+
+    best_label = None
+    best_res = None
+    branch_costs = {}
+
+    for label, sE, sW in hypotheses:
+        res = solve_single_hypothesis(
+            S_xy, E_xy, W_xy, vis_u, vis_f, d2d_u, d2d_f,
+            sign_E=sE, sign_W=sW, sparsity=sparsity,
+            w_len=w_len, w_smooth=w_smooth, w_hinge=w_hinge,
+            max_flex_deg=max_flex_deg, max_nfev=max_nfev,
+        )
+        branch_costs[label] = round(float(res.cost), 6)
+        if best_res is None or res.cost < best_res.cost:
+            best_res = res
+            best_label = label
+
+    elapsed_s = time.perf_counter() - t0
+    L_u_opt, L_f_opt = float(best_res.x[0]), float(best_res.x[1])
+    dz_E_opt = best_res.x[2 : 2 + N]
+    dz_W_opt = best_res.x[2 + N : 2 + 2 * N]
+
+    S_3d = np.column_stack((S_xy, np.zeros(N)))
+    E_3d = np.column_stack((E_xy, dz_E_opt))
+    W_3d = np.column_stack((W_xy, dz_E_opt + dz_W_opt))
+
+    angles_3d = compute_flexion_deg(S_3d, E_3d, W_3d)
+    angles_2d = compute_flexion_deg(
+        np.column_stack((S_xy, np.zeros(N))),
+        np.column_stack((E_xy, np.zeros(N))),
+        np.column_stack((W_xy, np.zeros(N))),
+    )
+
+    contradictions_u = int(np.sum(np.linalg.norm(E_3d - S_3d, axis=1) < d2d_u - 1e-6))
+    contradictions_f = int(np.sum(np.linalg.norm(W_3d - E_3d, axis=1) < d2d_f - 1e-6))
+
+    summary = {
+        "frames": int(N),
+        "elapsed_seconds": round(elapsed_s, 3),
+        "winning_branch": best_label,
+        "branch_costs": branch_costs,
+        "solver_success": bool(best_res.success),
+        "solver_nfev": int(best_res.nfev),
+        "solver_cost": round(float(best_res.cost), 6),
+        "L_upper_px": round(L_u_opt, 3),
+        "L_forearm_px": round(L_f_opt, 3),
+        "upper_length_contradictions": contradictions_u,
+        "forearm_length_contradictions": contradictions_f,
+        "mean_2d_angle_deg": round(float(np.mean(angles_2d)), 2),
+        "mean_solved_3d_angle_deg": round(float(np.mean(angles_3d)), 2),
+    }
+
+    return angles_3d, angles_2d, summary
+
+
+def compare_to_reference(angles_3d, frames, subject, task, camera, side="right",
+                         results_path=None):
     """Compare solver angles against COMFI reference.
 
-    First tries results_path JSON file; falls back to embedded constants
-    for the Crouching task so the solver is self-contained in CI.
+    Uses results_path JSON if present, falls back to embedded constants
+    for the Crouching task.
     """
-    angle_key = f'{side}Elbow'
+    angle_key = f"{side}Elbow"
     ref_frames = {}
 
-    # Try loading from file first
+    # Try loading from file
     if results_path and Path(results_path).exists():
         ref_data = json.loads(Path(results_path).read_text())
-        for row in ref_data['rows']:
-            if (row['subject'] == subject and row['task'] == task and
-                row['camera'] == camera and angle_key in row['expected']):
-                ref_frames[row['frame']] = row['expected'][angle_key]
+        for row in ref_data["rows"]:
+            if (row["subject"] == subject and row["task"] == task and
+                row["camera"] == camera and angle_key in row["expected"]):
+                ref_frames[row["frame"]] = row["expected"][angle_key]
 
     # Fall back to embedded constants for Crouching
-    if not ref_frames and task == 'Crouching':
+    if not ref_frames and task == "Crouching":
         for key, angles in COMFI_CROUCHING_REF.items():
-            parts = key.split('-')
+            parts = key.split("-")
             if parts[0] == subject and int(parts[1]) == camera and angle_key in angles:
                 ref_frames[int(parts[2])] = angles[angle_key]
 
     if not ref_frames:
-        print(f"  No reference data for {subject}/{task}/cam{camera}/{angle_key}")
         return None
-
-    frames = solver_result['frames']
-    angles = solver_result['angles']
 
     matched = []
     for ref_frame, ref_angle in sorted(ref_frames.items()):
-        # Find nearest solver frame
         idx = np.argmin(np.abs(frames - ref_frame))
-        if abs(frames[idx] - ref_frame) <= 2:  # within 2 frames tolerance
+        if abs(int(frames[idx]) - ref_frame) <= 2:
             matched.append({
-                'frame': int(ref_frame),
-                'reference': ref_angle,
-                'predicted': float(angles[idx]),
-                'error': float(angles[idx] - ref_angle),
-                'abs_error': float(abs(angles[idx] - ref_angle)),
+                "frame": int(ref_frame),
+                "reference": ref_angle,
+                "predicted": round(float(angles_3d[idx]), 3),
+                "error": round(float(angles_3d[idx] - ref_angle), 3),
+                "abs_error": round(float(abs(angles_3d[idx] - ref_angle)), 3),
             })
 
     if not matched:
-        print("  No frame matches found")
         return None
 
-    abs_errors = [m['abs_error'] for m in matched]
-    errors = [m['error'] for m in matched]
+    abs_errors = [m["abs_error"] for m in matched]
+    errors = [m["error"] for m in matched]
+    refs = np.array([m["reference"] for m in matched])
+    preds = np.array([m["predicted"] for m in matched])
 
-    mae = np.mean(abs_errors)
-    p90 = np.percentile(abs_errors, 90)
-    bias = np.mean(errors)
-
-    # Correlation
-    refs = np.array([m['reference'] for m in matched])
-    preds = np.array([m['predicted'] for m in matched])
     if len(refs) > 2 and np.std(refs) > 0 and np.std(preds) > 0:
-        corr = np.corrcoef(refs, preds)[0, 1]
+        corr = float(np.corrcoef(refs, preds)[0, 1])
     else:
-        corr = float('nan')
+        corr = float("nan")
 
     report = {
-        'angle_key': angle_key,
-        'n_matched': len(matched),
-        'mae': float(mae),
-        'p90': float(p90),
-        'bias': float(bias),
-        'correlation': float(corr),
-        'frames': matched,
+        "angle_key": angle_key,
+        "n_matched": len(matched),
+        "mae": round(float(np.mean(abs_errors)), 3),
+        "p90": round(float(np.percentile(abs_errors, 90)), 3),
+        "bias": round(float(np.mean(errors)), 3),
+        "correlation": round(corr, 4),
+        "frames": matched,
     }
 
-    # Check frame 344 specifically
-    f344 = [m for m in matched if m['frame'] == 344]
+    f344 = [m for m in matched if m["frame"] == 344]
     if f344:
-        report['frame_344'] = f344[0]
+        report["frame_344"] = f344[0]
 
     return report
 
 
 def main():
-    if len(sys.argv) < 5:
-        print("Usage: temporal_solver_v2.py <tracks_npz> <subject> <task> <camera>")
-        print("  Optional: --side left|right (default: right)")
-        print("  Optional: --results-path <path> (default: comfi-results-heavy/results.json)")
-        sys.exit(1)
+    parser = argparse.ArgumentParser(
+        description="Sparse-Jacobian temporal 3D arm solver v2"
+    )
+    parser.add_argument("tracks_npz", help="Path to (N, 2, 16, 7) tracks NPZ")
+    parser.add_argument("subject", nargs="?", default=None,
+                        help="COMFI subject ID (e.g. 1012)")
+    parser.add_argument("task", nargs="?", default=None,
+                        help="COMFI task name (e.g. Crouching)")
+    parser.add_argument("camera", nargs="?", type=int, default=None,
+                        help="Camera index (e.g. 0)")
+    parser.add_argument("--side", default="right", choices=["right", "left"])
+    parser.add_argument("--person-idx", type=int, default=0)
+    parser.add_argument("--out-json", default=None)
+    parser.add_argument("--results-path", default="comfi-results-heavy/results.json")
+    parser.add_argument("--compare-frames", nargs="*", type=int, default=None)
+    parser.add_argument("--max-nfev", type=int, default=200)
+    args = parser.parse_args()
 
-    npz_path = sys.argv[1]
-    subject = sys.argv[2]
-    task = sys.argv[3]
-    camera = int(sys.argv[4])
+    S_xy, E_xy, W_xy, S_vis, E_vis, W_vis, frames = load_right_arm_tracks(
+        args.tracks_npz, person_idx=args.person_idx, side=args.side,
+    )
 
-    side = 'right'
-    results_path = 'comfi-results-heavy/results.json'
-
-    for i, arg in enumerate(sys.argv[5:], 5):
-        if arg == '--side' and i + 1 < len(sys.argv):
-            side = sys.argv[i + 1]
-        elif arg == '--results-path' and i + 1 < len(sys.argv):
-            results_path = sys.argv[i + 1]
-
-    print(f"Temporal Solver v2: Joint Optimization")
-    print(f"  Input: {npz_path}")
-    print(f"  Subject: {subject}, Task: {task}, Camera: {camera}, Side: {side}")
+    print(f"Temporal Solver v2: Sparse-Jacobian Two-Hypothesis")
+    print(f"  Input: {args.tracks_npz}")
+    if args.subject:
+        print(f"  Subject: {args.subject}, Task: {args.task}, Camera: {args.camera}")
+    print(f"  Side: {args.side}, Frames: {len(frames)}")
     print()
 
-    track_data = load_tracks(npz_path, side=side)
-    result = solve_arm_trajectory(track_data, side=side, verbose=True)
+    angles_3d, angles_2d, summary = solve_temporal_arm_v2(
+        S_xy, E_xy, W_xy, S_vis, E_vis, W_vis,
+        max_nfev=args.max_nfev,
+    )
 
+    print("--- Solver Summary ---")
+    print(f"  Time: {summary['elapsed_seconds']:.3f}s")
+    print(f"  Winner: {summary['winning_branch']}")
+    for label, cost in summary["branch_costs"].items():
+        marker = " <--" if label == summary["winning_branch"] else ""
+        print(f"    {label}: cost={cost}{marker}")
+    print(f"  Bone lengths: upper={summary['L_upper_px']:.1f}px, "
+          f"forearm={summary['L_forearm_px']:.1f}px")
+    print(f"  Contradictions: upper={summary['upper_length_contradictions']}, "
+          f"forearm={summary['forearm_length_contradictions']}")
+    print(f"  Convergence: {summary['solver_success']} (nfev={summary['solver_nfev']})")
     print()
     print("--- Elbow Flexion Angles ---")
-    print(f"  Range: {result['angles'].min():.1f}° - {result['angles'].max():.1f}°")
-    print(f"  Mean: {result['angles'].mean():.1f}°")
-    print(f"  Std: {result['angles'].std():.1f}°")
+    print(f"  2D mean: {summary['mean_2d_angle_deg']:.1f}°")
+    print(f"  3D mean: {summary['mean_solved_3d_angle_deg']:.1f}°")
+    print(f"  3D range: {angles_3d.min():.1f}° - {angles_3d.max():.1f}°")
+    print(f"  3D std: {angles_3d.std():.1f}°")
 
-    # Compare to reference (uses embedded constants as fallback when file missing)
-    print()
-    print("--- Comparison to COMFI Reference ---")
-    comparison = compare_to_reference(result, results_path, subject, task, camera, side)
-    if comparison:
-        print(f"  Matched frames: {comparison['n_matched']}")
-        print(f"  MAE: {comparison['mae']:.2f}°")
-        print(f"  P90: {comparison['p90']:.2f}°")
-        print(f"  Bias: {comparison['bias']:.2f}°")
-        print(f"  Correlation: {comparison['correlation']:.3f}")
-        if 'frame_344' in comparison:
-            f = comparison['frame_344']
-            print(f"  Frame 344: predicted={f['predicted']:.2f}°, "
-                  f"reference={f['reference']:.2f}°, error={f['abs_error']:.2f}°")
+    # Sample specific frames
+    if args.compare_frames:
+        sample_frames = args.compare_frames
+    else:
+        sample_frames = [0, len(frames) // 2, len(frames) - 1]
+    samples = {}
+    for f in sample_frames:
+        if 0 <= f < len(angles_3d):
+            samples[str(f)] = {
+                "frame_idx": int(frames[f]) if f < len(frames) else f,
+                "proj_2d_deg": round(float(angles_2d[f]), 2),
+                "solved_3d_deg": round(float(angles_3d[f]), 2),
+            }
+
+    # COMFI comparison
+    comparison = None
+    if args.subject and args.task and args.camera is not None:
+        print()
+        print("--- Comparison to COMFI Reference ---")
+        comparison = compare_to_reference(
+            angles_3d, frames, args.subject, args.task, args.camera,
+            side=args.side, results_path=args.results_path,
+        )
+        if comparison:
+            print(f"  Matched frames: {comparison['n_matched']}")
+            print(f"  MAE: {comparison['mae']:.2f}°")
+            print(f"  P90: {comparison['p90']:.2f}°")
+            print(f"  Bias: {comparison['bias']:.2f}°")
+            print(f"  Correlation: {comparison['correlation']:.4f}")
+            if "frame_344" in comparison:
+                f = comparison["frame_344"]
+                print(f"  Frame 344: predicted={f['predicted']:.2f}°, "
+                      f"reference={f['reference']:.2f}°, error={f['abs_error']:.2f}°")
+        else:
+            print("  No reference data found")
 
     # Always save results
-    out_dir = Path('solver-results')
+    out_dir = Path("solver-results")
     out_dir.mkdir(exist_ok=True)
-    out_file = out_dir / f'{subject}-{task}-{camera}-{side}-v2.json'
-    output = {
-        'solver': 'temporal_solver_v2',
-        'subject': subject,
-        'task': task,
-        'camera': camera,
-        'side': side,
-        'optimization': result['optimization'],
-        'camera_params': {
-            'focal': result['focal'],
-            'cx': result['cx'],
-            'cy': result['cy'],
-        },
-        'bone_lengths': {
-            'upper': result['L_upper'],
-            'forearm': result['L_fore'],
-        },
-        'comparison': comparison,
-        'angles_deg': [round(float(a), 3) for a in result['angles']],
+    if args.out_json:
+        out_file = Path(args.out_json)
+    elif args.subject:
+        out_file = out_dir / f"{args.subject}-{args.task}-{args.camera}-{args.side}-v2.json"
+    else:
+        out_file = out_dir / "solver-v2-results.json"
+
+    payload = {
+        "solver": "temporal_solver_v2_sparse",
+        "summary": summary,
+        "sample_frames": samples,
+        "comparison": comparison,
+        "right_elbow_deg": [round(float(a), 3) for a in angles_3d],
     }
-    out_file.write_text(json.dumps(output, indent=2))
+    if args.subject:
+        payload["subject"] = args.subject
+        payload["task"] = args.task
+        payload["camera"] = args.camera
+        payload["side"] = args.side
+
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    out_file.write_text(json.dumps(payload, indent=2))
     print(f"\n  Results saved to {out_file}")
 
-    return result
 
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
