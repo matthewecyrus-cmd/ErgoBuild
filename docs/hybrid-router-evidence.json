@@ -1,0 +1,443 @@
+{
+  "scope": "Read-only retrospective experiment with supplied Gemini router v1; no production changes, no fresh subjects, no cross-camera fusion. Component bins only, not complete RULA/REBA. Static fitted weights, not image-conditional reliability. Knee classifier categories were not treated as angles.",
+  "full_body": {
+    "reference_artifacts": [
+      17233121497,
+      17233517117,
+      17235696055,
+      17232347221
+    ],
+    "predictions_artifact": 17234629522,
+    "subjects": [
+      "4509",
+      "4612",
+      "4665",
+      "4687"
+    ],
+    "evaluation": "Four folds, each held out as a subject; fixed candidate expanded knee/ blend other regions.",
+    "results": {
+      "upper_arm_max": {
+        "baseline": {
+          "reference": 10072,
+          "scored": 9938,
+          "coverage_pct": 98.67,
+          "agreement_scored_pct": 83.43,
+          "agreement_all_pct": 82.32,
+          "elevated_recall_all_pct": 94.51,
+          "false_elevated_pct": 3.77,
+          "under_classification_scored_pct": 8.33,
+          "missed_elevated_or_unavailable": 208,
+          "mae": 5.19,
+          "p90": 11.47
+        },
+        "router": {
+          "reference": 10072,
+          "scored": 9938,
+          "coverage_pct": 98.67,
+          "agreement_scored_pct": 81.98,
+          "agreement_all_pct": 80.89,
+          "elevated_recall_all_pct": 94.72,
+          "false_elevated_pct": 4.12,
+          "under_classification_scored_pct": 7.94,
+          "missed_elevated_or_unavailable": 200,
+          "mae": 5.43,
+          "p90": 11.97
+        },
+        "fold_policies": {
+          "4509": "backbone_only:blend",
+          "4612": "backbone_only:blend",
+          "4665": "backbone_only:blend",
+          "4687": "conservative_boundary:blend"
+        }
+      },
+      "lower_arm_mean": {
+        "baseline": {
+          "reference": 10072,
+          "scored": 9975,
+          "coverage_pct": 99.04,
+          "agreement_scored_pct": 79.72,
+          "agreement_all_pct": 78.95,
+          "elevated_recall_all_pct": 78.96,
+          "false_elevated_pct": 20.02,
+          "under_classification_scored_pct": 10.97,
+          "missed_elevated_or_unavailable": 1130,
+          "mae": 6.21,
+          "p90": 13.35
+        },
+        "router": {
+          "reference": 10072,
+          "scored": 9975,
+          "coverage_pct": 99.04,
+          "agreement_scored_pct": 79.13,
+          "agreement_all_pct": 78.37,
+          "elevated_recall_all_pct": 81.79,
+          "false_elevated_pct": 24.56,
+          "under_classification_scored_pct": 9.44,
+          "missed_elevated_or_unavailable": 978,
+          "mae": 6.54,
+          "p90": 13.85
+        },
+        "fold_policies": {
+          "4509": "conservative_boundary:blend",
+          "4612": "conservative_boundary:blend",
+          "4665": "conservative_boundary:blend",
+          "4687": "conservative_boundary:blend"
+        }
+      },
+      "trunk_inclination": {
+        "baseline": {
+          "reference": 10072,
+          "scored": 10072,
+          "coverage_pct": 100.0,
+          "agreement_scored_pct": 81.39,
+          "agreement_all_pct": 81.39,
+          "elevated_recall_all_pct": 98.28,
+          "false_elevated_pct": 5.34,
+          "under_classification_scored_pct": 4.69,
+          "missed_elevated_or_unavailable": 57,
+          "mae": 3.23,
+          "p90": 6.7
+        },
+        "router": {
+          "reference": 10072,
+          "scored": 10072,
+          "coverage_pct": 100.0,
+          "agreement_scored_pct": 81.39,
+          "agreement_all_pct": 81.39,
+          "elevated_recall_all_pct": 98.28,
+          "false_elevated_pct": 5.34,
+          "under_classification_scored_pct": 4.69,
+          "missed_elevated_or_unavailable": 57,
+          "mae": 3.23,
+          "p90": 6.7
+        },
+        "fold_policies": {
+          "4509": "backbone_only:blend",
+          "4612": "backbone_only:blend",
+          "4665": "backbone_only:blend",
+          "4687": "backbone_only:blend"
+        }
+      },
+      "knee_flexion_max": {
+        "baseline": {
+          "reference": 10072,
+          "scored": 10072,
+          "coverage_pct": 100.0,
+          "agreement_scored_pct": 87.68,
+          "agreement_all_pct": 87.68,
+          "elevated_recall_all_pct": 74.54,
+          "false_elevated_pct": 1.9,
+          "under_classification_scored_pct": 10.42,
+          "missed_elevated_or_unavailable": 853,
+          "mae": 6.81,
+          "p90": 16.25
+        },
+        "router": {
+          "reference": 10072,
+          "scored": 10072,
+          "coverage_pct": 100.0,
+          "agreement_scored_pct": 87.68,
+          "agreement_all_pct": 87.68,
+          "elevated_recall_all_pct": 74.54,
+          "false_elevated_pct": 1.9,
+          "under_classification_scored_pct": 10.42,
+          "missed_elevated_or_unavailable": 853,
+          "mae": 6.81,
+          "p90": 16.25
+        },
+        "fold_policies": {
+          "4509": "backbone_only:expanded",
+          "4612": "backbone_only:expanded",
+          "4665": "backbone_only:expanded",
+          "4687": "backbone_only:expanded"
+        }
+      },
+      "left_elbow": {
+        "baseline": {
+          "reference": 10072,
+          "scored": 10072,
+          "coverage_pct": 100.0,
+          "agreement_scored_pct": 79.19,
+          "agreement_all_pct": 79.19,
+          "elevated_recall_all_pct": 78.71,
+          "false_elevated_pct": 20.12,
+          "under_classification_scored_pct": 12.49,
+          "missed_elevated_or_unavailable": 1258,
+          "mae": 8.23,
+          "p90": 18.32
+        },
+        "router": {
+          "reference": 10072,
+          "scored": 10072,
+          "coverage_pct": 100.0,
+          "agreement_scored_pct": 79.19,
+          "agreement_all_pct": 79.19,
+          "elevated_recall_all_pct": 78.71,
+          "false_elevated_pct": 20.12,
+          "under_classification_scored_pct": 12.49,
+          "missed_elevated_or_unavailable": 1258,
+          "mae": 8.23,
+          "p90": 18.32
+        },
+        "fold_policies": {
+          "4509": "backbone_only:blend",
+          "4612": "backbone_only:blend",
+          "4665": "backbone_only:blend",
+          "4687": "backbone_only:blend"
+        }
+      },
+      "right_elbow": {
+        "baseline": {
+          "reference": 10072,
+          "scored": 9975,
+          "coverage_pct": 99.04,
+          "agreement_scored_pct": 77.9,
+          "agreement_all_pct": 77.15,
+          "elevated_recall_all_pct": 75.14,
+          "false_elevated_pct": 18.86,
+          "under_classification_scored_pct": 14.34,
+          "missed_elevated_or_unavailable": 1469,
+          "mae": 7.85,
+          "p90": 17.9
+        },
+        "router": {
+          "reference": 10072,
+          "scored": 9975,
+          "coverage_pct": 99.04,
+          "agreement_scored_pct": 77.92,
+          "agreement_all_pct": 77.17,
+          "elevated_recall_all_pct": 79.36,
+          "false_elevated_pct": 24.88,
+          "under_classification_scored_pct": 11.84,
+          "missed_elevated_or_unavailable": 1220,
+          "mae": 8.17,
+          "p90": 18.82
+        },
+        "fold_policies": {
+          "4509": "conservative_boundary:blend",
+          "4612": "conservative_boundary:blend",
+          "4665": "conservative_boundary:blend",
+          "4687": "conservative_boundary:blend"
+        }
+      }
+    }
+  },
+  "arm_only": {
+    "development_prediction_artifact": 17702419806,
+    "evaluation_prediction_artifact": 17704960786,
+    "development_reference_artifact": 17271531422,
+    "evaluation_reference_artifact": 17272089170,
+    "evaluation_subjects": [
+      "4801",
+      "4827"
+    ],
+    "evaluation": "Fit on historical development predictions, average model heads only within same view; fit separate static policies per side and evaluate on historical two-subject holdout. No use of cross-camera outputs.",
+    "results": {
+      "left": {
+        "policy": "conservative_boundary",
+        "selected": "compact",
+        "all": {
+          "baseline": {
+            "reference": 5454,
+            "scored": 5454,
+            "coverage_pct": 100.0,
+            "category_agreement_scored_pct": 90.39,
+            "category_agreement_all_pct": 90.39,
+            "higher_risk_detection_all_pct": 91.03,
+            "false_elevated_pct": 11.28,
+            "missed_elevated_or_unavailable": 355,
+            "mae_deg": 4.516,
+            "p90_nearest_rank_deg": 8.905
+          },
+          "router": {
+            "reference": 5454,
+            "scored": 5454,
+            "coverage_pct": 100.0,
+            "category_agreement_scored_pct": 91.49,
+            "category_agreement_all_pct": 91.49,
+            "higher_risk_detection_all_pct": 93.05,
+            "false_elevated_pct": 12.62,
+            "missed_elevated_or_unavailable": 275,
+            "mae_deg": 4.536,
+            "p90_nearest_rank_deg": 8.356
+          }
+        },
+        "SideOverhead": {
+          "baseline": {
+            "reference": 3530,
+            "scored": 3530,
+            "coverage_pct": 100.0,
+            "category_agreement_scored_pct": 90.68,
+            "category_agreement_all_pct": 90.68,
+            "higher_risk_detection_all_pct": 89.85,
+            "false_elevated_pct": 7.35,
+            "missed_elevated_or_unavailable": 252,
+            "mae_deg": 4.609,
+            "p90_nearest_rank_deg": 8.971
+          },
+          "router": {
+            "reference": 3530,
+            "scored": 3530,
+            "coverage_pct": 100.0,
+            "category_agreement_scored_pct": 91.53,
+            "category_agreement_all_pct": 91.53,
+            "higher_risk_detection_all_pct": 90.77,
+            "false_elevated_pct": 6.68,
+            "missed_elevated_or_unavailable": 229,
+            "mae_deg": 5.059,
+            "p90_nearest_rank_deg": 8.712
+          }
+        }
+      },
+      "right": {
+        "policy": "conservative_boundary",
+        "selected": "limb",
+        "all": {
+          "baseline": {
+            "reference": 5454,
+            "scored": 5454,
+            "coverage_pct": 100.0,
+            "category_agreement_scored_pct": 86.47,
+            "category_agreement_all_pct": 86.47,
+            "higher_risk_detection_all_pct": 84.55,
+            "false_elevated_pct": 10.48,
+            "missed_elevated_or_unavailable": 517,
+            "mae_deg": 4.998,
+            "p90_nearest_rank_deg": 10.731
+          },
+          "router": {
+            "reference": 5454,
+            "scored": 5454,
+            "coverage_pct": 100.0,
+            "category_agreement_scored_pct": 87.0,
+            "category_agreement_all_pct": 87.0,
+            "higher_risk_detection_all_pct": 87.54,
+            "false_elevated_pct": 13.85,
+            "missed_elevated_or_unavailable": 417,
+            "mae_deg": 4.803,
+            "p90_nearest_rank_deg": 10.435
+          }
+        },
+        "SideOverhead": {
+          "baseline": {
+            "reference": 3530,
+            "scored": 3530,
+            "coverage_pct": 100.0,
+            "category_agreement_scored_pct": 84.84,
+            "category_agreement_all_pct": 84.84,
+            "higher_risk_detection_all_pct": 76.73,
+            "false_elevated_pct": 6.79,
+            "missed_elevated_or_unavailable": 417,
+            "mae_deg": 5.478,
+            "p90_nearest_rank_deg": 11.91
+          },
+          "router": {
+            "reference": 3530,
+            "scored": 3530,
+            "coverage_pct": 100.0,
+            "category_agreement_scored_pct": 84.99,
+            "category_agreement_all_pct": 84.99,
+            "higher_risk_detection_all_pct": 80.3,
+            "false_elevated_pct": 10.18,
+            "missed_elevated_or_unavailable": 353,
+            "mae_deg": 5.469,
+            "p90_nearest_rank_deg": 11.89
+          }
+        }
+      },
+      "bilateral_mean": {
+        "all": {
+          "baseline": {
+            "reference": 5454,
+            "scored": 5454,
+            "coverage_pct": 100.0,
+            "category_agreement_scored_pct": 90.12,
+            "category_agreement_all_pct": 90.12,
+            "higher_risk_detection_all_pct": 90.62,
+            "false_elevated_pct": 10.96,
+            "missed_elevated_or_unavailable": 349,
+            "mae_deg": 3.975,
+            "p90_nearest_rank_deg": 8.05
+          },
+          "router": {
+            "reference": 5454,
+            "scored": 5454,
+            "coverage_pct": 100.0,
+            "category_agreement_scored_pct": 87.81,
+            "category_agreement_all_pct": 87.81,
+            "higher_risk_detection_all_pct": 87.15,
+            "false_elevated_pct": 10.78,
+            "missed_elevated_or_unavailable": 478,
+            "mae_deg": 3.981,
+            "p90_nearest_rank_deg": 8.065
+          }
+        },
+        "SideOverhead": {
+          "baseline": {
+            "reference": 3530,
+            "scored": 3530,
+            "coverage_pct": 100.0,
+            "category_agreement_scored_pct": 89.86,
+            "category_agreement_all_pct": 89.86,
+            "higher_risk_detection_all_pct": 88.42,
+            "false_elevated_pct": 7.8,
+            "missed_elevated_or_unavailable": 253,
+            "mae_deg": 4.249,
+            "p90_nearest_rank_deg": 8.726
+          },
+          "router": {
+            "reference": 3530,
+            "scored": 3530,
+            "coverage_pct": 100.0,
+            "category_agreement_scored_pct": 85.21,
+            "category_agreement_all_pct": 85.21,
+            "higher_risk_detection_all_pct": 80.86,
+            "false_elevated_pct": 7.73,
+            "missed_elevated_or_unavailable": 418,
+            "mae_deg": 4.574,
+            "p90_nearest_rank_deg": 8.819
+          }
+        }
+      },
+      "any_arm_elevated": {
+        "all": {
+          "baseline": {
+            "reference": 5454,
+            "any_arm_agreement_pct": 92.65,
+            "elevated_recall_pct": 93.98,
+            "false_elevated_pct": 13.44,
+            "missed_elevated": 269,
+            "both_sides_exact_pct": 78.6
+          },
+          "router": {
+            "reference": 5454,
+            "any_arm_agreement_pct": 93.36,
+            "elevated_recall_pct": 95.24,
+            "false_elevated_pct": 15.17,
+            "missed_elevated": 213,
+            "both_sides_exact_pct": 80.25
+          }
+        },
+        "SideOverhead": {
+          "baseline": {
+            "reference": 3530,
+            "any_arm_agreement_pct": 92.41,
+            "elevated_recall_pct": 93.23,
+            "false_elevated_pct": 10.85,
+            "missed_elevated": 191,
+            "both_sides_exact_pct": 76.6
+          },
+          "router": {
+            "reference": 3530,
+            "any_arm_agreement_pct": 92.69,
+            "elevated_recall_pct": 93.97,
+            "false_elevated_pct": 12.39,
+            "missed_elevated": 170,
+            "both_sides_exact_pct": 77.68
+          }
+        }
+      }
+    }
+  },
+  "decision": "Freeze research per-side candidate only; new router reduces misses but increases false alarms and regresses bilateral mean. No production promotion. Source estimators not commercially clearance-verified."
+}
