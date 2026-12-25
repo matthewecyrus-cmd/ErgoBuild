@@ -1,0 +1,45 @@
+name: Targeted pixel evidence
+on:
+  push:
+    branches: ['validation/pixel-evidence']
+    paths: ['.github/workflows/pixel-evidence.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  extract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [dev, eval]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU-only image processing
+        run: pip install numpy==1.26.4 opencv-python-headless==4.10.0.84 remotezip==0.12.3 requests
+      - uses: actions/download-artifact@v4
+        if: matrix.group == 'dev'
+        with: { name: 'trajectories-C-1', run-id: '50370235837', github-token: '${{ github.token }}', path: cached/tracks }
+      - uses: actions/download-artifact@v4
+        if: matrix.group == 'dev'
+        with: { name: 'arm-C-1', run-id: '50390577993', github-token: '${{ github.token }}', path: cached/arms }
+      - uses: actions/download-artifact@v4
+        if: matrix.group == 'eval'
+        with: { name: 'independent-4801', run-id: '50398280375', github-token: '${{ github.token }}', path: cached }
+      - uses: actions/download-artifact@v4
+        if: matrix.group == 'eval'
+        with: { name: 'independent-4827', run-id: '50398516335', github-token: '${{ github.token }}', path: cached }
+      - name: Extract numerical image evidence; no reference or model weights
+        run: python -u scripts/extract_pixel_evidence.py --group ${{ matrix.group }} --root cached --out pixel-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pixel-evidence-${{ matrix.group }}
+          path: pixel-evidence/
+          if-no-files-found: warn
+          retention-days: 14
