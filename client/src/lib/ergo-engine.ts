@@ -30,6 +30,7 @@ import {
   type P2STaskInputs,
 } from './pose2sim-engine';
 import { measureMediaPipeWorld, type Measurements } from './measurement-core';
+import { calculateRNLE, type RNLEInput } from './measurement-niosh';
 
 // ─── MediaPipe landmark indices (BlazePose 33-point model) ───────────────────
 export const MP = {
@@ -73,6 +74,8 @@ export interface ScoreResult {
 export interface ErgoSnapshot {
   /** Validation-only world-landmark geometry. Not an approved assessment. */
   measurementCandidate?: Measurements;
+  /** Validation-only explicit RNLE result; never used in aggregate scores. */
+  nioshCandidate?: ReturnType<typeof calculateRNLE>;
   timestamp: number;
   rula: ScoreResult;
   reba: ScoreResult;
@@ -118,6 +121,8 @@ export interface BodyAngles {
 }
 
 export interface TaskProfile {
+  /** Explicit measured RNLE inputs; legacy task defaults cannot populate this. */
+  rnleInput?: RNLEInput;
   taskName: string;
   /** kg — object weight for NIOSH */
   loadWeight: number;
@@ -838,6 +843,7 @@ export function computeSnapshot(
     timestamp: Date.now(),
     // Shadow geometry only; no change to published risk scores. Gravity is not calibrated.
     ...(isWorld ? {measurementCandidate: measureMediaPipeWorld(smoothedLandmarks)} : {}),
+    ...(task.rnleInput ? {nioshCandidate: calculateRNLE(task.rnleInput)} : {}),
     rula, reba, niosh, rsi,
     angles, overallRisk, overallScore,
   };

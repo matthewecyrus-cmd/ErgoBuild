@@ -84,6 +84,9 @@ test('actual app snapshot contains unscored candidate only on world path',async(
   close(snap.measurementCandidate.leftElbow,0);close(snap.measurementCandidate.rightElbow,90);assert.equal(snap.measurementCandidate.trunkPitch,null);
   assert.equal(snap.rula.score,calcRULA(snap.angles,DEFAULT_TASK_PROFILE,snap.rula.confidence).score);
   assert.equal(snap.reba.score,calcREBA(snap.angles,DEFAULT_TASK_PROFILE,snap.reba.confidence).score);
+  assert.equal(snap.nioshCandidate,undefined);
+  const liftTask={...DEFAULT_TASK_PROFILE,rnleInput:{units:"metric",load:10,frequency:.2,duration:"short",coupling:"good",applicabilityConfirmed:true,durationConfirmed:true,significantDestinationControl:false,origin:{horizontal:25,vertical:75,asymmetry:0},destination:{vertical:100}}};
+  const lift=computeSnapshot(lm,liftTask,undefined,true);assert.ok(lift);close(lift.nioshCandidate.recommendedWeightLimit,23);assert.equal(lift.niosh.score,snap.niosh.score);assert.equal(lift.overallScore,snap.overallScore);
   const img=computeSnapshot(lm,DEFAULT_TASK_PROFILE,undefined,false);assert.ok(img);assert.equal(img.measurementCandidate,undefined);
  }finally{hooks.deregister();}
 });
