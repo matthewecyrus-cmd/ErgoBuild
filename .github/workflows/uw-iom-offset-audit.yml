@@ -1,0 +1,49 @@
+name: UW-IOM targeted offset audit
+on:
+  push:
+    branches: ['validation/measurement-core']
+    paths: ['eval/uw_iom_reba.py', 'eval/test_uw_iom_reba.py', '.github/workflows/uw-iom-offset-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m unittest discover -s eval -p test_uw_iom_reba.py -v
+      - name: Verify pinned reference and official subject archive
+        shell: bash
+        run: |
+          mkdir -p uw-audit
+          curl --fail --location --max-time 45 --max-filesize 100000 -o "$RUNNER_TEMP/03.txt" 'https://raw.githubusercontent.com/BehnooshParsa/MTL-ERA/0153eb9fa0da3272a3e964cf67216ccf41b7bebc/Data/UW/RebaScoreFrameWise/03.txt'
+          set +e
+          python eval/uw_iom_reba.py "$RUNNER_TEMP/03.txt" --output uw-audit/reference-audit.json
+          exit_code=$?
+          set -e
+          test "$exit_code" = 2
+          curl --fail --location --max-time 180 --max-filesize 300000000 -o "$RUNNER_TEMP/03.7z" 'https://data.mendeley.com/public-files/datasets/xwzzkxtf9s/files/5d48f5e6-4eb3-4a30-a31c-d8b28d6ffc04/file_downloaded'
+          echo "ec009eedad2f5d0e0af11f2b3089631bca94105b6889d834a1b7363f11fbdd0f  $RUNNER_TEMP/03.7z" | sha256sum -c -
+          curl --fail --location --max-time 45 --max-filesize 100000 -o "$RUNNER_TEMP/README.txt" 'https://data.mendeley.com/public-files/datasets/xwzzkxtf9s/files/be699163-9a2b-4a46-bbfd-6fdbe03901f9/file_downloaded'
+          echo "fc742401e43704a15f52a619e685877fe8057e29ced0e9b36ec30e39163b10ae  $RUNNER_TEMP/README.txt" | sha256sum -c -
+          cat "$RUNNER_TEMP/README.txt"
+          7z l -slt "$RUNNER_TEMP/03.7z" > uw-audit/archive-inventory.txt
+          python - <<'PY'
+          from pathlib import Path
+          from collections import Counter
+          p = Path("uw-audit/archive-inventory.txt")
+          entries = [x[7:] for x in p.read_text().splitlines() if x.startswith("Path = ")][1:]
+          print("Archive entries:", len(entries))
+          print("Extensions:", Counter(Path(x).suffix.lower() for x in entries))
+          print("First entries:", entries[:15])
+          print("Last entries:", entries[-15:])
+          PY
+          echo "Inventory complete. No alignment or accuracy pass asserted."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uw-iom-03-offset-audit
+          path: uw-audit/
+          if-no-files-found: warn
+          retention-days: 7
