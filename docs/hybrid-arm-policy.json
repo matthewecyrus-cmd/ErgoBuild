@@ -1,0 +1,41 @@
+{
+  "scope": "Same-camera retrospective research only; not a commercial release or final ergonomic assessment. Fixed weights fit to development data, no input from historical evaluation subjects.",
+  "artifact_ids": {
+    "development_predictions": 17702419806,
+    "development_references": 17271531422,
+    "evaluation_predictions": 17704960786,
+    "evaluation_references": 17272089170
+  },
+  "policies": {
+    "leftElbow": {
+      "joint": "lower_arm_deg",
+      "backbone_estimator": "seqarm",
+      "selected_mode": "conservative_boundary",
+      "selected_estimator": "compact",
+      "estimator_weights": {
+        "seqarm": 0.188036,
+        "limb": 0.192893,
+        "compact": 0.226565,
+        "celbow": 0.209607,
+        "delbow": 0.182899
+      },
+      "temperature": 5.0,
+      "boundary_tie_margin_deg": 8.0
+    },
+    "rightElbow": {
+      "joint": "lower_arm_deg",
+      "backbone_estimator": "seqarm",
+      "selected_mode": "conservative_boundary",
+      "selected_estimator": "limb",
+      "estimator_weights": {
+        "seqarm": 0.207483,
+        "limb": 0.207712,
+        "compact": 0.201009,
+        "celbow": 0.204927,
+        "delbow": 0.178869
+      },
+      "temperature": 5.0,
+      "boundary_tie_margin_deg": 8.0
+    }
+  }
+}
