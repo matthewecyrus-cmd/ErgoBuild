@@ -2,7 +2,7 @@ name: Temporal solver v2 – joint optimization benchmark
 on:
   push:
     branches: ['validation/rtmw3d-accuracy']
-    paths: ['.github/workflows/temporal-solver-v2.yml', 'scripts/temporal_solver_v2.py', 'scripts/ergo_monocular_3d.py', 'scripts/ergopro_pose3d.py']
+    paths: ['.github/workflows/temporal-solver-v2.yml', 'scripts/temporal_solver_v2.py', 'scripts/ergo_monocular_3d.py', 'scripts/ergopro_pose3d.py', 'scripts/baseline_world_landmarks.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -94,34 +94,66 @@ jobs:
               --out-json solver-results/viterbi-${SUBJ}-Crouching-2.json
           done
 
-      - name: Compare v2 vs Viterbi+TRF
+      - name: Baseline — raw MediaPipe world_landmarks 3D angles
         run: |
-          echo "## Head-to-head: symmetric v2 vs Viterbi+TRF"
+          echo "## RAW MEDIAPIPE BASELINE (no solver)"
+          mkdir -p solver-results
+
+          for SUBJ in 1012 1118; do
+            for CAM in 0 2; do
+              echo "--- Subject $SUBJ, cam $CAM ---"
+              python -I -u scripts/baseline_world_landmarks.py \
+                tracks/${SUBJ}-Crouching-${CAM}.npz \
+                --out-json solver-results/baseline-${SUBJ}-Crouching-${CAM}.json
+            done
+          done
+
+      - name: Compare baseline vs v2 vs Viterbi+TRF
+        run: |
+          echo "## Head-to-head: raw MediaPipe vs symmetric v2 vs Viterbi+TRF"
           python -I -c "
           import json, os
           for cam in ['0', '2']:
               for subj in ['1012', '1118']:
+                  bl_path = f'solver-results/baseline-{subj}-Crouching-{cam}.json'
                   v2_path = f'solver-results/{subj}-Crouching-{cam}-right-v2.json'
                   vt_path = f'solver-results/viterbi-{subj}-Crouching-{cam}.json'
-                  if not os.path.exists(v2_path):
-                      print(f'  [skip] v2 not found: {v2_path}')
-                      continue
-                  if not os.path.exists(vt_path):
-                      print(f'  [skip] viterbi not found: {vt_path}')
-                      continue
-                  v2 = json.load(open(v2_path))
-                  vt = json.load(open(vt_path))
-                  vt_right = vt.get('right_arm', {})
-                  vt_summary = vt_right.get('summary', {})
                   print(f'=== {subj} cam {cam} ===')
-                  print(f'  v2 mean 3d:      {v2.get(\"mean_solved_3d_angle_deg\", v2.get(\"mean_3d_deg\", \"?\"))}°')
-                  print(f'  Viterbi mean 3d: {vt_summary.get(\"mean_3d_deg\", \"?\")}°  (2d: {vt_summary.get(\"mean_2d_deg\", \"?\")}°)')
-                  print(f'  Viterbi RULA:    {vt_summary.get(\"mean_rula_lower_arm\", \"?\")}')
-                  print(f'  foreshortened:   {vt_summary.get(\"foreshortened_pct\", \"?\")}%  camera_warning: {vt_summary.get(\"camera_angle_warning\", \"?\")}')
-                  print(f'  nfev: {vt_summary.get(\"solver_nfev\", \"?\")}, cost: {vt_summary.get(\"solver_cost\", \"?\")}')
-                  if 'benchmark_right' in vt:
-                      bm = vt['benchmark_right']
-                      print(f'  COMFI: MAE={bm.get(\"mae_deg\",\"?\")}° P90={bm.get(\"p90_deg\",\"?\")}° pass={bm.get(\"gate_pass\",\"?\")}')
+
+                  # Baseline
+                  if os.path.exists(bl_path):
+                      bl = json.load(open(bl_path))
+                      bl_r = bl.get('right_arm', {}).get('summary', {})
+                      bl_d = bl.get('right_arm', {}).get('depth_signs', {})
+                      print(f'  BASELINE world 3d: {bl_r.get(\"mean_world_3d_deg\", \"?\")}°  (2d: {bl_r.get(\"mean_proj_2d_deg\", \"?\")}°)')
+                      print(f'  BASELINE RULA:     {bl_r.get(\"mean_rula_world\", \"?\")}  (2d RULA: {bl_r.get(\"mean_rula_2d\", \"?\")})')
+                      print(f'  depth sign:        elbow fwd={bl_d.get(\"elbow_forward_pct\", \"?\")}%  wrist fwd={bl_d.get(\"wrist_forward_pct\", \"?\")}%')
+                      if 'benchmark_world_3d' in bl:
+                          bw = bl['benchmark_world_3d']
+                          bp = bl['benchmark_proj_2d']
+                          print(f'  COMFI world 3d: MAE={bw[\"mae_deg\"]}° P90={bw[\"p90_deg\"]}° band={bw[\"band_agreement\"]:.1%} signed={bw[\"mean_signed_error_deg\"]}°')
+                          print(f'  COMFI proj 2d:  MAE={bp[\"mae_deg\"]}° P90={bp[\"p90_deg\"]}° band={bp[\"band_agreement\"]:.1%} signed={bp[\"mean_signed_error_deg\"]}°')
+                  else:
+                      print(f'  [skip] baseline not found')
+
+                  # v2
+                  if os.path.exists(v2_path):
+                      v2 = json.load(open(v2_path))
+                      print(f'  v2 mean 3d:      {v2.get(\"mean_solved_3d_angle_deg\", v2.get(\"mean_3d_deg\", \"?\"))}°')
+                  else:
+                      print(f'  [skip] v2 not found')
+
+                  # Viterbi
+                  if os.path.exists(vt_path):
+                      vt = json.load(open(vt_path))
+                      vt_right = vt.get('right_arm', {})
+                      vt_summary = vt_right.get('summary', {})
+                      print(f'  Viterbi mean 3d: {vt_summary.get(\"mean_3d_deg\", \"?\")}°  (2d: {vt_summary.get(\"mean_2d_deg\", \"?\")}°)')
+                      print(f'  Viterbi RULA:    {vt_summary.get(\"mean_rula_lower_arm\", \"?\")}')
+                      print(f'  foreshort:       {vt_summary.get(\"foreshortened_pct\", \"?\")}%  min_d2d_L_u={vt_summary.get(\"min_d2d_L_upper\", \"?\")}  min_d2d_L_f={vt_summary.get(\"min_d2d_L_forearm\", \"?\")}')
+                      print(f'  nfev: {vt_summary.get(\"solver_nfev\", \"?\")}, cost: {vt_summary.get(\"solver_cost\", \"?\")}')
+                  else:
+                      print(f'  [skip] viterbi not found')
                   print()
           "
 
