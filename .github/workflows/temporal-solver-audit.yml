@@ -1,0 +1,44 @@
+name: Temporal solver frame-aligned accuracy and camera geometry audit
+on:
+  push:
+    branches: ['validation/temporal-solver-audit']
+    paths: ['.github/workflows/temporal-solver-audit.yml','scripts/temporal_solver_audit.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CUDA_VISIBLE_DEVICES: '-1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4 scipy==1.14.1 remotezip==0.12.3 requests==2.32.5 opencv-python-headless==4.10.0.84
+      - uses: actions/download-artifact@v4
+        with:
+          name: solver-v2-tracks-1
+          run-id: '51694273375'
+          github-token: ${{ github.token }}
+          path: cached
+      - name: Freeze independent video predictions before accessing reference
+        run: python -u scripts/temporal_solver_audit.py predict cached predictions
+      - name: Save blind predictions
+        uses: actions/upload-artifact@v4
+        with:
+          name: solver-audit-frozen-predictions
+          path: predictions/
+      - name: Score all cached native frame IDs against official reference and project ideal joint centers
+        run: |
+          python -u scripts/temporal_solver_audit.py report predictions benchmark-work
+          python scripts/comfi-report.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: temporal-solver-audit-evidence
+          path: benchmark-work/
+          if-no-files-found: warn
