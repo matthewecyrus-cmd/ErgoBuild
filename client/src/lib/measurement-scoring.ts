@@ -68,3 +68,59 @@ export function revisedStrainIndex(input:RSIInputs){
  if(!Number.isFinite(RSI)||RSI<0)return null;
  return {IM,EM,DM,PM,HM,RSI,abovePublishedCutoff:RSI>10};
 }
+
+/** REBA component-score lookup from a consistent worksheet transcription:
+ * https://www.morganmaxwell.co.uk/wp-content/uploads/2018/05/Rapid-Entire-Body-Assessment-REBA-PDF-Worksheet.pdf
+ * Hignett & McAtamney (2000), Applied Ergonomics 31, 201–205.
+ * Inputs are final component scores INCLUDING method-specific posture modifiers.
+ * Does not pretend that unknown neck/wrist/support/coupling can be inferred from an elbow angle.
+ */
+const REBA_A=[
+ [1,2,3,4,1,2,3,4,3,3,5,6],
+ [2,3,4,5,3,4,5,6,4,5,6,7],
+ [2,4,5,6,4,5,6,7,5,6,7,8],
+ [3,5,6,7,5,6,7,8,6,7,8,9],
+ [4,6,7,8,6,7,8,9,7,8,9,9]
+];
+const REBA_B=[
+ [1,2,2,1,2,3],[1,2,3,2,3,4],[3,4,5,4,5,5],
+ [4,5,5,5,6,7],[6,7,8,7,8,8],[7,8,8,8,9,9]
+];
+const REBA_C=[
+ [1,1,1,2,3,3,4,5,6,7,7,7],
+ [1,2,2,3,4,4,5,6,6,7,7,8],
+ [2,3,3,3,4,5,6,7,7,8,8,8],
+ [3,4,4,4,5,6,7,8,8,9,9,9],
+ [4,4,4,5,6,7,8,8,9,9,9,9],
+ [6,6,6,7,8,8,9,9,10,10,10,10],
+ [7,7,7,8,9,9,9,10,10,11,11,11],
+ [8,8,8,9,10,10,10,10,10,11,11,11],
+ [9,9,9,10,10,10,11,11,11,12,12,12],
+ [10,10,10,11,11,11,11,12,12,12,12,12],
+ [11,11,11,11,12,12,12,12,12,12,12,12],
+ [12,12,12,12,12,12,12,12,12,12,12,12]
+];
+export type RebaArmComponents={upperArm:N;lowerArm:N;wrist:N;coupling:N};
+export type RebaBodyComponents={neck:N;trunk:N;legs:N;force:N;activity:N};
+export function rebaForceScore(loadKg:N,shockOrRapid:boolean|null):number|null{
+ if(!inRange(loadKg,0,Infinity)||typeof shockOrRapid!=='boolean')return null;
+ return (loadKg<5?0:loadKg<=10?1:2)+Number(shockOrRapid);
+}
+export function rebaActivityScore(staticOverMinute:boolean|null,repeatedSmallRange:boolean|null,rapidLargeOrUnstable:boolean|null):number|null{
+ const fields=[staticOverMinute,repeatedSmallRange,rapidLargeOrUnstable];
+ return fields.every(x=>typeof x==='boolean')?fields.reduce<number>((n,x)=>n+Number(x),0):null;
+}
+export function scoreRebaSide(arm:RebaArmComponents,body:RebaBodyComponents){
+ if(!category(arm.upperArm,1,6)||!category(arm.lowerArm,1,2)||!category(arm.wrist,1,3)||!category(arm.coupling,0,3)||
+  !category(body.neck,1,3)||!category(body.trunk,1,5)||!category(body.legs,1,4)||!category(body.force,0,3)||!category(body.activity,0,3))return null;
+ const scoreA=REBA_A[body.trunk-1][(body.neck-1)*4+body.legs-1]+body.force;
+ const scoreB=REBA_B[arm.upperArm-1][(arm.lowerArm-1)*3+arm.wrist-1]+arm.coupling;
+ const scoreC=REBA_C[scoreA-1][scoreB-1];
+ const finalScore=scoreC+body.activity;
+ return {scoreA,scoreB,scoreC,finalScore,actionLevel:finalScore===1?0:finalScore<=3?1:finalScore<=7?2:finalScore<=10?3:4};
+}
+export function scoreRebaBilateral(left:RebaArmComponents,right:RebaArmComponents,body:RebaBodyComponents){
+ const l=scoreRebaSide(left,body),r=scoreRebaSide(right,body);
+ return {left:l,right:r,complete:!!(l&&r),worstScore:l&&r?Math.max(l.finalScore,r.finalScore):null,
+ worstSide:l&&r?(l.finalScore===r.finalScore?'both':l.finalScore>r.finalScore?'left':'right'):null};
+}

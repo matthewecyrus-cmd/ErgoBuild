@@ -25,6 +25,7 @@ Full detail: [measurement-core-replay.json](measurement-core-replay.json).
 
 - World-coordinate anatomical frame with per-side distal flexion, signed sagittal upper arm angle, unsigned elevation, shoulder-line tilt proxy and pelvis-relative trunk rotation. Requires explicit gravity for signed pitch/side/inclination. In app shadow path, uncalibrated gravity-dependent fields remain null.
 - Independent RULA table lookup for each side, explicit wrist twist category, no invented components, no complete worst-side claim if a side is missing. The table variant is explicitly the Practical Ergonomics worksheet; do not mix variants. Force shock score 3 independent of mass. Partial component inputs are not a complete reference assessment.
+- Independent REBA A/B/C lookups, coupling/force/activity inputs, side-specific scores, and missing-input handling; worksheet golden cells and worked example tested. No production score replacement.
 - RSI equations from Garg, Moore & Kapellusch (2017), including corrected flexion exponential and extension >30 degrees; rejects missing/invalid exposure inputs. The supplied v2 used a wrong wrist multiplier. Published cutoff is not a safety certification.
 - Existing ErgoSnapshot carries unscored measurementCandidate only for world landmarks; legacy scores unchanged. No production switch.
 - Cannot justify true bilateral shoulder shrug using a shoulder midpoint, nor signed wrist flexion/rotation using one hand point, nor neck flexion from an ear midpoint alone. Missing measurements remain null.
@@ -35,7 +36,7 @@ Node 24, no runtime dependencies for tests:
 ```sh
 node --experimental-transform-types --test scripts/measurement-core.test.mjs
 ```
-12 local regression tests passed, including actual snapshot integration. CI uses the same command.
+16 local regression tests passed, including actual snapshot integration. CI uses the same command.
 
 For COMFI replay, extract Actions artifacts 17259429570 (direct/mirror world tracks), 17271531422 (marker joint centers), and 17233121497, 17233517117, 17235696055, 17232347221 (archived reference labels) into directories named by ID. Install numpy on the validation machine. Then:
 ```sh
@@ -45,4 +46,8 @@ No new video/model inference. COMFI v4 CC BY 4.0 (https://zenodo.org/records/172
 
 ## Next measurement integration gate
 
-Do not replace the stronger archived per-joint estimates with direct MediaPipe angles. Incorporate the frozen candidate outputs on overlapping frame IDs and validate measured twist sensitivity on new subjects; acquire actual hand/head/reference measurements for previously unsupported fields. Keep RULA/REBA/NIOSH/RSI scoring and task-factor completeness separate from pose accuracy. This branch does not complete REBA/NIOSH corrections or deploy the arm research pipeline.
+Do not replace the stronger archived per-joint estimates with direct MediaPipe angles. Incorporate the frozen candidate outputs on overlapping frame IDs and validate measured twist sensitivity on new subjects; acquire actual hand/head/reference measurements for previously unsupported fields. Keep RULA/REBA/NIOSH/RSI scoring and task-factor completeness separate from pose accuracy. REBA lookup and modifier helpers are implemented; full REBA component estimation, NIOSH corrections and production deployment are not complete.
+
+## Reference inventory
+
+The aligned COMFI joint_angles.csv contains 42 columns, including separate cervical, thoracic, clavicle, shoulder, forearm and wrist model degrees of freedom (radians). The [inventory](measurement-reference-inventory.json) is real archive metadata, obtained through range-only reads in [Actions run 51823607343](https://github.com/matthewecyrus-cmd/ErgoBuild/actions/runs/51823607343). These model DOFs are distinct from joint-center geometry; do not silently treat them as equivalent RULA/REBA inputs.

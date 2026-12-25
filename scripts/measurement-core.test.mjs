@@ -87,3 +87,30 @@ test('actual app snapshot contains unscored candidate only on world path',async(
   const img=computeSnapshot(lm,DEFAULT_TASK_PROFILE,undefined,false);assert.ok(img);assert.equal(img.measurementCandidate,undefined);
  }finally{hooks.deregister();}
 });
+
+import {scoreRebaSide,scoreRebaBilateral,rebaForceScore,rebaActivityScore} from '../client/src/lib/measurement-scoring.ts';
+const ra={upperArm:1,lowerArm:1,wrist:1,coupling:0};
+const rb={neck:1,trunk:1,legs:1,force:0,activity:0};
+test('REBA table min/max and all activity modifiers',()=>{
+ assert.equal(scoreRebaSide(ra,rb).finalScore,1);
+ const x=scoreRebaSide({upperArm:6,lowerArm:2,wrist:3,coupling:3},{neck:3,trunk:5,legs:4,force:3,activity:3});
+ assert.deepEqual(x,{scoreA:12,scoreB:12,scoreC:12,finalScore:15,actionLevel:4});
+ assert.equal(rebaActivityScore(true,true,true),3);assert.equal(rebaActivityScore(false,null,true),null);
+});
+test('REBA force bands differ from RULA; no unknown shock default',()=>{
+ assert.equal(rebaForceScore(4.99,false),0);assert.equal(rebaForceScore(5,false),1);
+ assert.equal(rebaForceScore(10,false),1);assert.equal(rebaForceScore(10.01,true),3);assert.equal(rebaForceScore(5,null),null);
+});
+test('REBA worksheet golden cells and worked example',()=>{
+ assert.equal(scoreRebaSide({...ra,upperArm:3,lowerArm:2},{...rb,force:2}).finalScore,3);
+ assert.equal(scoreRebaSide(ra,{...rb,trunk:3,legs:2}).scoreA,4);
+ assert.equal(scoreRebaSide({...ra,wrist:3},rb).scoreB,2);
+ assert.equal(scoreRebaSide({...ra,upperArm:5,lowerArm:2,wrist:3,coupling:1},{...rb,trunk:5,neck:3,legs:4,force:2}).scoreA,11);
+ const x=scoreRebaSide({...ra,upperArm:4,lowerArm:2,wrist:2,coupling:3},{...rb,trunk:3,neck:2,legs:2});
+ assert.equal(x.scoreA,5);assert.equal(x.scoreB,9);assert.equal(x.finalScore,9);
+});
+test('REBA preserves incomplete bilateral scores',()=>{
+ const x=scoreRebaBilateral(ra,{...ra,coupling:null},rb);
+ assert.equal(x.left.finalScore,1);assert.equal(x.right,null);assert.equal(x.worstScore,null);assert.equal(x.complete,false);
+ assert.equal(scoreRebaSide(ra,{...rb,activity:NaN}),null);
+});

@@ -1,0 +1,23 @@
+name: Extract aligned COMFI anatomical angle references
+on:
+  push:
+    branches: ['validation/measurement-core']
+    paths: ['.github/workflows/measurement-reference-extract.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  references:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install remotezip==0.12.3 requests
+      - run: python scripts/measurement-reference-extract.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: measurement-dof-reference
+          path: measurement-dof-reference/
