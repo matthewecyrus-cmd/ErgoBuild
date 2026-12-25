@@ -1,0 +1,41 @@
+name: DAViD human depth CPU smoke
+on:
+  push:
+    branches: ['validation/david-depth-cpu']
+    paths: ['.github/workflows/david-depth-cpu.yml', 'scripts/david_cpu_smoke.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-cpu-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      CUDA_VISIBLE_DEVICES: '-1'
+      OMP_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU-only runtime
+        run: pip install --disable-pip-version-check numpy==2.2.6 onnxruntime==1.22.0
+      - name: Fetch publisher's Base checkpoint and pinned license evidence
+        run: |
+          mkdir -p david-smoke
+          curl --fail --location --retry 2 --max-time 180 -o david-base.onnx https://facesyntheticspubwedata.z6.web.core.windows.net/iccv-2025/models/depth-model-vitb16_384.onnx
+          for file in LICENSE-MIT.txt LICENSE-CDLA-2.0.txt model_cards/depth_model.md; do
+            curl --fail --location --retry 2 --max-time 30 "https://raw.githubusercontent.com/microsoft/DAViD/20a3eb66f61d0e1caff42489c6775e142179bd46/$file" -o "david-smoke/$(basename "$file")"
+          done
+          sha256sum david-base.onnx
+          lscpu
+      - name: Validate exact checkpoint with CPU-only ONNX Runtime
+        run: python -u scripts/david_cpu_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: david-cpu-smoke-evidence
+          path: david-smoke/
+          if-no-files-found: warn
+          retention-days: 14
