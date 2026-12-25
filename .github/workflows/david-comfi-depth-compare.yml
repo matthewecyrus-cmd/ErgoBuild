@@ -1,0 +1,54 @@
+name: DAViD short COMFI depth comparison
+on:
+  push:
+    branches: ['validation/david-depth-cpu']
+    paths: ['.github/workflows/david-comfi-depth-compare.yml','scripts/david_comfi_depth_compare.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  short-comfi-depth-comparison:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CUDA_VISIBLE_DEVICES: '-1'
+      OMP_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '1'
+      PYTHONPATH: scripts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the verified CPU runtime and range extraction tools
+        run: pip install --disable-pip-version-check numpy==2.2.6 onnxruntime==1.22.0 opencv-python-headless==4.12.0.88 remotezip==0.12.3 requests==2.32.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: solver-v2-tracks-1
+          run-id: '51694273375'
+          github-token: ${{ github.token }}
+          path: tracks
+      - name: Fetch exact CPU-tested MIT DAViD Base checkpoint
+        run: |
+          curl --fail --location --retry 2 --max-time 180 -o david-base.onnx https://facesyntheticspubwedata.z6.web.core.windows.net/iccv-2025/models/depth-model-vitb16_384.onnx
+          echo "c8dc49821c95f7ab56a30150e58eba989b1d67ce988d11f083dc7350c54b883b  david-base.onnx" | sha256sum --check
+      - name: Check frame mapping and missing data handling
+        run: python -u scripts/david_depth_probe.py --self-test
+      - name: Predict 40 fixed native frames from four video members only
+        run: python -u scripts/david_comfi_depth_compare.py predict
+      - name: Freeze blind depth predictions
+        uses: actions/upload-artifact@v4
+        with:
+          name: david-comfi-frozen-depth-predictions
+          path: david-comfi-evidence/*.npz
+          if-no-files-found: error
+      - name: Score relative limb depth against camera-space COMFI reference
+        run: python -u scripts/david_comfi_depth_compare.py score
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: david-comfi-depth-comparison-evidence
+          path: david-comfi-evidence/
+          if-no-files-found: warn
+          retention-days: 14
