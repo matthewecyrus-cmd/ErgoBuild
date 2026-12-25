@@ -28,3 +28,20 @@ python -m unittest discover -s scripts -p test_measurement_release_gate.py -v
 python scripts/measurement-release-replay.py --artifacts artifacts --dof artifacts/dof --out docs/measurement-release-replay.json
 ```
 13 Python regression tests passed; 16 existing Node measurement-core tests passed. No production code changed. Trunk twist is explicitly not evaluated by this four-joint gate; lack of validation for it and other missing full-score inputs remains a production blocker. Neither the candidate nor the self-control can authorize deployment.
+
+## Additional shoulder measurement check
+
+The new bundle proposed midpoint-based shoulder elevation. Tested this and the existing lateral departure proxy against actual COMFI model DOFs without changing the pose estimator. Same 10,072 observations; no geometry or reference sign fitting.
+
+| Proxy / anatomical DOF magnitude | Marker geometry MAE | Direct pose MAE | Mirrored pose MAE |
+|---|---:|---:|---:|
+| Left lateral departure / shoulder abduction | 10.66° | 13.12° | 11.24° |
+| Right lateral departure / shoulder abduction | 13.02° | 14.45° | 14.67° |
+| Left midpoint tilt / clavicle elevation | 7.85° | 7.55° | 7.95° |
+| Right midpoint tilt / clavicle elevation | 7.98° | 7.89° | 7.95° |
+
+The lateral-departure proxy is not anatomical abduction (marker correlations only .227/.249); an alternative frontal projection performs worse. The smaller clavicle MAEs are misleading: the direct midpoint tilt correlations are .041 and -.048, and the two tilt values are always equal/opposite by construction. Actual clavicle DOF values are both above positive 10° in 1,166 frame-view observations (diagnostic only, not a clinical threshold or sign-convention claim). The midpoint proxy cannot represent those simultaneous positive DOFs. Reject it as bilateral shrug measurement. Do not infer that these reference definitions are ergonomic-equivalent; benchmark actual independent neck/clavicle/hand information before adding these scores. [Full shoulder diagnostic](measurement-shoulder-audit.json).
+
+```sh
+python scripts/measurement-shoulder-audit.py --tracks artifacts/17259429570 --geometry artifacts/17271531422 --dof artifacts/dof --out docs/measurement-shoulder-audit.json
+```
