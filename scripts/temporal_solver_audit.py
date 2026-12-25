@@ -85,13 +85,19 @@ def reference_angle(row):
 def get_calibrations(subjects):
     import cv2
     import tempfile
+    import re
     from comfi_recovery_archive import get_archive, CHECKSUMS
     CHECKSUMS['cam_params.zip']='ad4af29016b28e3cb7a52687cf4ce12e'
     cal={}
     with get_archive('cam_params.zip') as z:
+        names=z.namelist()
         for subj in subjects:
-            for cam in range(4):
-                prefix=f'cam_params/{subj}'
+            prefix=f'cam_params/{subj}'
+            pattern=re.compile(r'^'+prefix+r'/extrinsics/cam_to_world/camera_(\d+)/soder[.]txt$')
+            cameras=sorted({int(m.group(1)) for name in names if (m:=pattern.match(name))})
+            print('AVAILABLE_CAMERAS',subj,cameras,flush=True)
+            if not {0,2}.issubset(cameras):raise ValueError(f'Expected cameras 0 and 2 for {subj}')
+            for cam in cameras:
                 raw=z.read(f'{prefix}/extrinsics/cam_to_world/camera_{cam}/soder.txt').decode()
                 ls=raw.splitlines()
                 ri=ls.index('Rotation Matrix (R):')+1
@@ -130,7 +136,7 @@ def report(predictions,out):
                 native=list(csv.DictReader(io.StringIO(z.read(member).decode('utf-8-sig'))))
                 refs=np.array([reference_angle(r) for r in native])
                 xyz=np.array([[[float(r[f'Right_{j}_{ax}[mm]'])/1000 for ax in 'XYZ'] for j in ('Shoulder','Elbow','Wrist')] for r in native])[::4]
-                for cam in range(4):
+                for cam in sorted(c for s,c in cal if s==subj):
                     pro=project_xyz(xyz,cal[subj,cam])
                     projection_result={'recording':f'{subj}-{task}-{cam}','reference3dMean':round(float(refs[::4].mean()),3),
                         'projected2dMean':round(float(pro.mean()),3),'idealProjection':metrics(pro,refs[::4])}

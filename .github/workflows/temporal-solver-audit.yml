@@ -21,17 +21,10 @@ jobs:
       - run: pip install numpy==1.26.4 scipy==1.14.1 remotezip==0.12.3 requests==2.32.5 opencv-python-headless==4.10.0.84
       - uses: actions/download-artifact@v4
         with:
-          name: solver-v2-tracks-1
-          run-id: '51694273375'
-          github-token: ${{ github.token }}
-          path: cached
-      - name: Freeze independent video predictions before accessing reference
-        run: python -u scripts/temporal_solver_audit.py predict cached predictions
-      - name: Save blind predictions
-        uses: actions/upload-artifact@v4
-        with:
           name: solver-audit-frozen-predictions
-          path: predictions/
+          run-id: '51705111680'
+          github-token: ${{ github.token }}
+          path: predictions
       - name: Score all cached native frame IDs against official reference and project ideal joint centers
         run: |
           python -u scripts/temporal_solver_audit.py report predictions benchmark-work
