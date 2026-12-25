@@ -1,0 +1,22 @@
+name: Measurement release-gate regression
+on:
+  push:
+    branches: ['validation/measurement-core']
+    paths:
+      - 'scripts/measurement_release_gate.py'
+      - 'scripts/test_measurement_release_gate.py'
+      - 'scripts/measurement-release-replay.py'
+      - '.github/workflows/measurement-release-gate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest discover -s scripts -p test_measurement_release_gate.py -v
