@@ -159,11 +159,11 @@ def solve_arm_3d(
     prior_dz_E: np.ndarray | None = None,
     prior_dz_W: np.ndarray | None = None,
     vis_thresh: float = 0.65,
-    foreshorten_thresh: float = 0.55,
+    foreshorten_thresh: float = 0.72,
     w_len: float = 10.0,
     w_smooth: float = 2.5,
     w_hinge: float = 6.0,
-    w_prior: float = 0.60,
+    w_prior: float = 0.22,
     max_flex_deg: float = 150.0,
     max_nfev: int = 200,
 ) -> dict:
@@ -249,11 +249,9 @@ def solve_arm_3d(
         np.column_stack((W_xy, np.zeros(N))),
     )
 
-    foreshortened = (
-        (d2d_u / max(L_u_opt, 1e-6)) < foreshorten_thresh
-    ) | (
-        (d2d_f / max(L_f_opt, 1e-6)) < foreshorten_thresh
-    )
+    ratio_u = d2d_u / max(L_u_opt, 1e-6)
+    ratio_f = d2d_f / max(L_f_opt, 1e-6)
+    foreshortened = (ratio_u < foreshorten_thresh) | (ratio_f < foreshorten_thresh)
     rula_scores = [rula_lower_arm_score(float(a)) for a in angles_3d]
 
     return {
@@ -268,6 +266,8 @@ def solve_arm_3d(
             "mean_2d_deg": round(float(np.mean(angles_2d)), 2),
             "mean_3d_deg": round(float(np.mean(angles_3d)), 2),
             "mean_rula_lower_arm": round(float(np.mean(rula_scores)), 2),
+            "min_d2d_L_upper": round(float(np.min(ratio_u)), 4),
+            "min_d2d_L_forearm": round(float(np.min(ratio_f)), 4),
             "foreshortened_pct": round(100.0 * float(np.mean(foreshortened)), 1),
             "camera_angle_warning": bool(np.mean(foreshortened) > 0.20),
         },

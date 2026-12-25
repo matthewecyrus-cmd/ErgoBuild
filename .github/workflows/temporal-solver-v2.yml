@@ -114,7 +114,7 @@ jobs:
                   vt_right = vt.get('right_arm', {})
                   vt_summary = vt_right.get('summary', {})
                   print(f'=== {subj} cam {cam} ===')
-                  print(f'  v2 mean 3d:      {v2.get(\"mean_3d_deg\", \"?\")}°')
+                  print(f'  v2 mean 3d:      {v2.get(\"mean_solved_3d_angle_deg\", v2.get(\"mean_3d_deg\", \"?\"))}°')
                   print(f'  Viterbi mean 3d: {vt_summary.get(\"mean_3d_deg\", \"?\")}°  (2d: {vt_summary.get(\"mean_2d_deg\", \"?\")}°)')
                   print(f'  Viterbi RULA:    {vt_summary.get(\"mean_rula_lower_arm\", \"?\")}')
                   print(f'  foreshortened:   {vt_summary.get(\"foreshortened_pct\", \"?\")}%  camera_warning: {vt_summary.get(\"camera_angle_warning\", \"?\")}')
