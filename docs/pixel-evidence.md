@@ -30,3 +30,20 @@ On historical independent arm observations, either-elbow elevated-posture detect
 ## Release posture
 
 These are base posture component experiments, not complete RULA/REBA assessments. No neck/wrist, force, coupling or duration validation. Existing estimator checkpoint rights and production CPU throughput remain unresolved; the new pixel code adds no learned checkpoint. No commercial clearance or deployability claim. Independent new participants required before deployment.
+
+## Completed pixel extraction and test
+
+Actions run 51811284224 produced dev artifact 17857919949 (8 recordings) and eval artifact 17858646736 (4 recordings). Both manifests verify CC BY 4.0 record metadata for versions 4 and 5; all 12 NPZ SHA-256 values verified locally. No images or videos retained. Actual results are in `pixel-evidence-report.json`. The 4-development-subject fixed model and two-subject historical evaluation use 2801 training disagreement side-observations and 3530 evaluation frame/view observations, 7060 individual elbow observations. The model added 132 image-derived features (97.73% finite on eval) to the same 80 geometry/prediction features.
+
+| SideOverhead metric | Frozen seqarm | Geometry-only selector | Pixel-augmented selector |
+|---|---:|---:|---:|
+| Both arms pooled category agreement | 87.76% | 85.62% | 85.72% |
+| Both arms pooled elevated recall | 84.35% | 82.66% | 82.22% |
+| Right elbow exact category agreement | 84.84% | 81.30% | 81.93% |
+| Right elbow elevated recall | 76.73% | 71.21% | 72.49% |
+| Bilateral mean exact category agreement | 89.86% | 90.68% | 90.68% |
+| Either elbow elevated recall | 93.23% | 93.87% | 93.01% |
+| Either elbow false elevated | 10.85% | 14.08% | 12.11% |
+| Either elbow misses | 191 | 173 | 197 |
+
+Result: pixel features did not improve the relevant individual-arm metrics over the frozen baseline or reliably improve the matched geometry-only comparator. Do not promote this image selector. Preserve the per-side router result above as a separate research candidate; do not mix metrics or cohorts. No claim that all possible image-based approaches are ruled out.
