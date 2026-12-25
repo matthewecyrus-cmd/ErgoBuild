@@ -1,0 +1,19 @@
+name: Temporal and bone-length regression
+on:
+  push:
+    branches: ['validation/measurement-core']
+    paths: ['scripts/measurement_temporal_refiner.py','scripts/test_measurement_temporal_refiner.py','.github/workflows/measurement-temporal-tests.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy==1.26.4
+      - run: python -m unittest discover -s scripts -p test_measurement_temporal_refiner.py -v
