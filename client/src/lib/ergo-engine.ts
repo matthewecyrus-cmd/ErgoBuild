@@ -29,6 +29,7 @@ import {
   type P2SAngles,
   type P2STaskInputs,
 } from './pose2sim-engine';
+import { measureMediaPipeWorld, type Measurements } from './measurement-core';
 
 // ─── MediaPipe landmark indices (BlazePose 33-point model) ───────────────────
 export const MP = {
@@ -70,6 +71,8 @@ export interface ScoreResult {
 }
 
 export interface ErgoSnapshot {
+  /** Validation-only world-landmark geometry. Not an approved assessment. */
+  measurementCandidate?: Measurements;
   timestamp: number;
   rula: ScoreResult;
   reba: ScoreResult;
@@ -833,6 +836,8 @@ export function computeSnapshot(
 
   return {
     timestamp: Date.now(),
+    // Shadow geometry only; no change to published risk scores. Gravity is not calibrated.
+    ...(isWorld ? {measurementCandidate: measureMediaPipeWorld(smoothedLandmarks)} : {}),
     rula, reba, niosh, rsi,
     angles, overallRisk, overallScore,
   };
@@ -1227,3 +1232,4 @@ export function summarizeSession(
     trackingQuality,
   };
 }
+
