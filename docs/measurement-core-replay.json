@@ -1,0 +1,729 @@
+{
+  "scope": "Retrospective geometry-only replay, direct MediaPipe Full world tracks; no new model, no complete ergonomic scores. Camera vertical assumed for diagnostic inclination. Rotation reference is shoulder/pelvis joint-center-derived twist magnitude, not a separately validated clinical angle.",
+  "frames": 10072,
+  "subjects": [
+    "4509",
+    "4612",
+    "4665",
+    "4687"
+  ],
+  "recordings": 24,
+  "reference_parity_max_deg": 7.579492589115944e-13,
+  "all": {
+    "leftElbow": {
+      "legacy": {
+        "reference": 10072,
+        "scored": 10069,
+        "mae": 31.3,
+        "p90": 53.8145
+      },
+      "candidate": {
+        "reference": 10072,
+        "scored": 10069,
+        "mae": 31.3,
+        "p90": 53.8145
+      }
+    },
+    "rightElbow": {
+      "legacy": {
+        "reference": 10072,
+        "scored": 10069,
+        "mae": 33.5712,
+        "p90": 56.6076
+      },
+      "candidate": {
+        "reference": 10072,
+        "scored": 10069,
+        "mae": 33.5712,
+        "p90": 56.6076
+      }
+    },
+    "leftKnee": {
+      "legacy": {
+        "reference": 10072,
+        "scored": 10069,
+        "mae": 12.7509,
+        "p90": 23.4915
+      },
+      "candidate": {
+        "reference": 10072,
+        "scored": 10069,
+        "mae": 12.7509,
+        "p90": 23.4915
+      }
+    },
+    "rightKnee": {
+      "legacy": {
+        "reference": 10072,
+        "scored": 10069,
+        "mae": 11.3215,
+        "p90": 23.6047
+      },
+      "candidate": {
+        "reference": 10072,
+        "scored": 10069,
+        "mae": 11.3215,
+        "p90": 23.6047
+      }
+    },
+    "leftElevation": {
+      "legacy": {
+        "reference": 10072,
+        "scored": 10069,
+        "mae": 11.9671,
+        "p90": 26.3786
+      },
+      "candidate": {
+        "reference": 10072,
+        "scored": 10069,
+        "mae": 11.9671,
+        "p90": 26.3786
+      }
+    },
+    "rightElevation": {
+      "legacy": {
+        "reference": 10072,
+        "scored": 10069,
+        "mae": 11.4377,
+        "p90": 23.7626
+      },
+      "candidate": {
+        "reference": 10072,
+        "scored": 10069,
+        "mae": 11.4377,
+        "p90": 23.7626
+      }
+    },
+    "trunkInclination": {
+      "legacy": {
+        "reference": 10072,
+        "scored": 10069,
+        "mae": 7.5212,
+        "p90": 17.242
+      },
+      "candidate": {
+        "reference": 10072,
+        "scored": 10069,
+        "mae": 7.3465,
+        "p90": 17.0644
+      }
+    },
+    "trunkRotation": {
+      "legacy": {
+        "reference": 10072,
+        "scored": 10069,
+        "mae": 36.9024,
+        "p90": 77.2404
+      },
+      "candidate": {
+        "reference": 10072,
+        "scored": 10069,
+        "mae": 4.7989,
+        "p90": 10.6501
+      }
+    }
+  },
+  "by_camera": {
+    "0": {
+      "leftElbow": {
+        "legacy": {
+          "reference": 5036,
+          "scored": 5034,
+          "mae": 31.2003,
+          "p90": 55.1808
+        },
+        "candidate": {
+          "reference": 5036,
+          "scored": 5034,
+          "mae": 31.2003,
+          "p90": 55.1808
+        }
+      },
+      "rightElbow": {
+        "legacy": {
+          "reference": 5036,
+          "scored": 5034,
+          "mae": 33.6784,
+          "p90": 55.583
+        },
+        "candidate": {
+          "reference": 5036,
+          "scored": 5034,
+          "mae": 33.6784,
+          "p90": 55.583
+        }
+      },
+      "leftKnee": {
+        "legacy": {
+          "reference": 5036,
+          "scored": 5034,
+          "mae": 12.6665,
+          "p90": 23.4201
+        },
+        "candidate": {
+          "reference": 5036,
+          "scored": 5034,
+          "mae": 12.6665,
+          "p90": 23.4201
+        }
+      },
+      "rightKnee": {
+        "legacy": {
+          "reference": 5036,
+          "scored": 5034,
+          "mae": 11.3406,
+          "p90": 23.0861
+        },
+        "candidate": {
+          "reference": 5036,
+          "scored": 5034,
+          "mae": 11.3406,
+          "p90": 23.0861
+        }
+      },
+      "leftElevation": {
+        "legacy": {
+          "reference": 5036,
+          "scored": 5034,
+          "mae": 11.7078,
+          "p90": 24.8637
+        },
+        "candidate": {
+          "reference": 5036,
+          "scored": 5034,
+          "mae": 11.7078,
+          "p90": 24.8637
+        }
+      },
+      "rightElevation": {
+        "legacy": {
+          "reference": 5036,
+          "scored": 5034,
+          "mae": 11.2122,
+          "p90": 23.9084
+        },
+        "candidate": {
+          "reference": 5036,
+          "scored": 5034,
+          "mae": 11.2122,
+          "p90": 23.9084
+        }
+      },
+      "trunkInclination": {
+        "legacy": {
+          "reference": 5036,
+          "scored": 5034,
+          "mae": 7.6333,
+          "p90": 17.1765
+        },
+        "candidate": {
+          "reference": 5036,
+          "scored": 5034,
+          "mae": 7.4627,
+          "p90": 16.9408
+        }
+      },
+      "trunkRotation": {
+        "legacy": {
+          "reference": 5036,
+          "scored": 5034,
+          "mae": 37.5888,
+          "p90": 74.5662
+        },
+        "candidate": {
+          "reference": 5036,
+          "scored": 5034,
+          "mae": 4.7534,
+          "p90": 10.3106
+        }
+      }
+    },
+    "2": {
+      "leftElbow": {
+        "legacy": {
+          "reference": 5036,
+          "scored": 5035,
+          "mae": 31.3996,
+          "p90": 52.5649
+        },
+        "candidate": {
+          "reference": 5036,
+          "scored": 5035,
+          "mae": 31.3996,
+          "p90": 52.5649
+        }
+      },
+      "rightElbow": {
+        "legacy": {
+          "reference": 5036,
+          "scored": 5035,
+          "mae": 33.464,
+          "p90": 57.6925
+        },
+        "candidate": {
+          "reference": 5036,
+          "scored": 5035,
+          "mae": 33.464,
+          "p90": 57.6925
+        }
+      },
+      "leftKnee": {
+        "legacy": {
+          "reference": 5036,
+          "scored": 5035,
+          "mae": 12.8354,
+          "p90": 23.565
+        },
+        "candidate": {
+          "reference": 5036,
+          "scored": 5035,
+          "mae": 12.8354,
+          "p90": 23.565
+        }
+      },
+      "rightKnee": {
+        "legacy": {
+          "reference": 5036,
+          "scored": 5035,
+          "mae": 11.3025,
+          "p90": 23.9663
+        },
+        "candidate": {
+          "reference": 5036,
+          "scored": 5035,
+          "mae": 11.3025,
+          "p90": 23.9663
+        }
+      },
+      "leftElevation": {
+        "legacy": {
+          "reference": 5036,
+          "scored": 5035,
+          "mae": 12.2262,
+          "p90": 27.5132
+        },
+        "candidate": {
+          "reference": 5036,
+          "scored": 5035,
+          "mae": 12.2262,
+          "p90": 27.5132
+        }
+      },
+      "rightElevation": {
+        "legacy": {
+          "reference": 5036,
+          "scored": 5035,
+          "mae": 11.6631,
+          "p90": 23.5955
+        },
+        "candidate": {
+          "reference": 5036,
+          "scored": 5035,
+          "mae": 11.6631,
+          "p90": 23.5955
+        }
+      },
+      "trunkInclination": {
+        "legacy": {
+          "reference": 5036,
+          "scored": 5035,
+          "mae": 7.409,
+          "p90": 17.2629
+        },
+        "candidate": {
+          "reference": 5036,
+          "scored": 5035,
+          "mae": 7.2303,
+          "p90": 17.1216
+        }
+      },
+      "trunkRotation": {
+        "legacy": {
+          "reference": 5036,
+          "scored": 5035,
+          "mae": 36.2161,
+          "p90": 80.6494
+        },
+        "candidate": {
+          "reference": 5036,
+          "scored": 5035,
+          "mae": 4.8443,
+          "p90": 10.8601
+        }
+      }
+    }
+  },
+  "by_task": {
+    "Crouching": {
+      "leftElbow": {
+        "legacy": {
+          "reference": 2134,
+          "scored": 2134,
+          "mae": 30.0072,
+          "p90": 50.9813
+        },
+        "candidate": {
+          "reference": 2134,
+          "scored": 2134,
+          "mae": 30.0072,
+          "p90": 50.9813
+        }
+      },
+      "rightElbow": {
+        "legacy": {
+          "reference": 2134,
+          "scored": 2134,
+          "mae": 28.7859,
+          "p90": 51.7764
+        },
+        "candidate": {
+          "reference": 2134,
+          "scored": 2134,
+          "mae": 28.7859,
+          "p90": 51.7764
+        }
+      },
+      "leftKnee": {
+        "legacy": {
+          "reference": 2134,
+          "scored": 2134,
+          "mae": 15.911,
+          "p90": 27.0408
+        },
+        "candidate": {
+          "reference": 2134,
+          "scored": 2134,
+          "mae": 15.911,
+          "p90": 27.0408
+        }
+      },
+      "rightKnee": {
+        "legacy": {
+          "reference": 2134,
+          "scored": 2134,
+          "mae": 21.081,
+          "p90": 46.2648
+        },
+        "candidate": {
+          "reference": 2134,
+          "scored": 2134,
+          "mae": 21.081,
+          "p90": 46.2648
+        }
+      },
+      "leftElevation": {
+        "legacy": {
+          "reference": 2134,
+          "scored": 2134,
+          "mae": 15.8092,
+          "p90": 36.2239
+        },
+        "candidate": {
+          "reference": 2134,
+          "scored": 2134,
+          "mae": 15.8092,
+          "p90": 36.2239
+        }
+      },
+      "rightElevation": {
+        "legacy": {
+          "reference": 2134,
+          "scored": 2134,
+          "mae": 12.1751,
+          "p90": 28.2698
+        },
+        "candidate": {
+          "reference": 2134,
+          "scored": 2134,
+          "mae": 12.1751,
+          "p90": 28.2698
+        }
+      },
+      "trunkInclination": {
+        "legacy": {
+          "reference": 2134,
+          "scored": 2134,
+          "mae": 9.5792,
+          "p90": 17.97
+        },
+        "candidate": {
+          "reference": 2134,
+          "scored": 2134,
+          "mae": 9.2111,
+          "p90": 17.9976
+        }
+      },
+      "trunkRotation": {
+        "legacy": {
+          "reference": 2134,
+          "scored": 2134,
+          "mae": 6.9123,
+          "p90": 15.1883
+        },
+        "candidate": {
+          "reference": 2134,
+          "scored": 2134,
+          "mae": 3.5741,
+          "p90": 8.7136
+        }
+      }
+    },
+    "Lifting": {
+      "leftElbow": {
+        "legacy": {
+          "reference": 3278,
+          "scored": 3275,
+          "mae": 29.719,
+          "p90": 49.9808
+        },
+        "candidate": {
+          "reference": 3278,
+          "scored": 3275,
+          "mae": 29.719,
+          "p90": 49.9808
+        }
+      },
+      "rightElbow": {
+        "legacy": {
+          "reference": 3278,
+          "scored": 3275,
+          "mae": 30.3483,
+          "p90": 49.513
+        },
+        "candidate": {
+          "reference": 3278,
+          "scored": 3275,
+          "mae": 30.3483,
+          "p90": 49.513
+        }
+      },
+      "leftKnee": {
+        "legacy": {
+          "reference": 3278,
+          "scored": 3275,
+          "mae": 12.0708,
+          "p90": 23.3291
+        },
+        "candidate": {
+          "reference": 3278,
+          "scored": 3275,
+          "mae": 12.0708,
+          "p90": 23.3291
+        }
+      },
+      "rightKnee": {
+        "legacy": {
+          "reference": 3278,
+          "scored": 3275,
+          "mae": 10.5854,
+          "p90": 20.1257
+        },
+        "candidate": {
+          "reference": 3278,
+          "scored": 3275,
+          "mae": 10.5854,
+          "p90": 20.1257
+        }
+      },
+      "leftElevation": {
+        "legacy": {
+          "reference": 3278,
+          "scored": 3275,
+          "mae": 11.3222,
+          "p90": 24.5352
+        },
+        "candidate": {
+          "reference": 3278,
+          "scored": 3275,
+          "mae": 11.3222,
+          "p90": 24.5352
+        }
+      },
+      "rightElevation": {
+        "legacy": {
+          "reference": 3278,
+          "scored": 3275,
+          "mae": 11.1986,
+          "p90": 24.0212
+        },
+        "candidate": {
+          "reference": 3278,
+          "scored": 3275,
+          "mae": 11.1986,
+          "p90": 24.0212
+        }
+      },
+      "trunkInclination": {
+        "legacy": {
+          "reference": 3278,
+          "scored": 3275,
+          "mae": 9.6024,
+          "p90": 19.9704
+        },
+        "candidate": {
+          "reference": 3278,
+          "scored": 3275,
+          "mae": 9.3052,
+          "p90": 19.2556
+        }
+      },
+      "trunkRotation": {
+        "legacy": {
+          "reference": 3278,
+          "scored": 3275,
+          "mae": 45.7483,
+          "p90": 83.9969
+        },
+        "candidate": {
+          "reference": 3278,
+          "scored": 3275,
+          "mae": 4.1135,
+          "p90": 9.1411
+        }
+      }
+    },
+    "SideOverhead": {
+      "leftElbow": {
+        "legacy": {
+          "reference": 4660,
+          "scored": 4660,
+          "mae": 33.0031,
+          "p90": 56.1464
+        },
+        "candidate": {
+          "reference": 4660,
+          "scored": 4660,
+          "mae": 33.0031,
+          "p90": 56.1464
+        }
+      },
+      "rightElbow": {
+        "legacy": {
+          "reference": 4660,
+          "scored": 4660,
+          "mae": 38.0276,
+          "p90": 64.0523
+        },
+        "candidate": {
+          "reference": 4660,
+          "scored": 4660,
+          "mae": 38.0276,
+          "p90": 64.0523
+        }
+      },
+      "leftKnee": {
+        "legacy": {
+          "reference": 4660,
+          "scored": 4660,
+          "mae": 11.7818,
+          "p90": 22.0327
+        },
+        "candidate": {
+          "reference": 4660,
+          "scored": 4660,
+          "mae": 11.7818,
+          "p90": 22.0327
+        }
+      },
+      "rightKnee": {
+        "legacy": {
+          "reference": 4660,
+          "scored": 4660,
+          "mae": 7.3696,
+          "p90": 15.9178
+        },
+        "candidate": {
+          "reference": 4660,
+          "scored": 4660,
+          "mae": 7.3696,
+          "p90": 15.9178
+        }
+      },
+      "leftElevation": {
+        "legacy": {
+          "reference": 4660,
+          "scored": 4660,
+          "mae": 10.6608,
+          "p90": 20.4646
+        },
+        "candidate": {
+          "reference": 4660,
+          "scored": 4660,
+          "mae": 10.6608,
+          "p90": 20.4646
+        }
+      },
+      "rightElevation": {
+        "legacy": {
+          "reference": 4660,
+          "scored": 4660,
+          "mae": 11.2681,
+          "p90": 21.1106
+        },
+        "candidate": {
+          "reference": 4660,
+          "scored": 4660,
+          "mae": 11.2681,
+          "p90": 21.1106
+        }
+      },
+      "trunkInclination": {
+        "legacy": {
+          "reference": 4660,
+          "scored": 4660,
+          "mae": 5.1161,
+          "p90": 11.3316
+        },
+        "candidate": {
+          "reference": 4660,
+          "scored": 4660,
+          "mae": 5.1161,
+          "p90": 11.3316
+        }
+      },
+      "trunkRotation": {
+        "legacy": {
+          "reference": 4660,
+          "scored": 4660,
+          "mae": 44.4192,
+          "p90": 73.4551
+        },
+        "candidate": {
+          "reference": 4660,
+          "scored": 4660,
+          "mae": 5.8414,
+          "p90": 13.5221
+        }
+      }
+    }
+  },
+  "twist_proxy_20deg": {
+    "legacy": {
+      "reference_high": 426,
+      "reference_low": 9646,
+      "scored": 10069,
+      "missed_high_including_missing": 1,
+      "false_high": 5644,
+      "agreement_pct": 43.94,
+      "high_recall_pct": 99.77,
+      "false_high_pct": 58.53
+    },
+    "candidate": {
+      "reference_high": 426,
+      "reference_low": 9646,
+      "scored": 10069,
+      "missed_high_including_missing": 395,
+      "false_high": 238,
+      "agreement_pct": 93.71,
+      "high_recall_pct": 7.28,
+      "false_high_pct": 2.47
+    }
+  },
+  "unavailable": [
+    "wrist flexion/deviation/twist",
+    "neck flexion/rotation/side bend",
+    "true shoulder shrug",
+    "foot support",
+    "force/exposure"
+  ]
+}
