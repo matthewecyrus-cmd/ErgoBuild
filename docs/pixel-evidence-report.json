@@ -1,0 +1,374 @@
+{
+  "scope": "Fixed development vs historical independent subjects; retrospective SideOverhead-only, not complete RULA or deployment validation",
+  "dev_subjects": [
+    "3361",
+    "4162",
+    "4216",
+    "4279"
+  ],
+  "evaluation_subjects": [
+    "4801",
+    "4827"
+  ],
+  "views": [
+    0,
+    2
+  ],
+  "task": "SideOverhead",
+  "evaluation_recordings": 4,
+  "evaluation_frame_view_observations": 3530,
+  "geometry_model": {
+    "train_disagreement_rows": 2801,
+    "train_seconds": 0.097,
+    "feature_count": 80
+  },
+  "pixel_model": {
+    "train_disagreement_rows": 2801,
+    "train_seconds": 0.369,
+    "feature_count": 212
+  },
+  "disagreement_fraction_pct": 16.71,
+  "pixel_finite_fraction_pct": 97.73,
+  "metrics": {
+    "pooled_left_right": {
+      "frozen_seqarm": {
+        "reference": 7060,
+        "scored": 7060,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 87.76,
+        "category_agreement_all_pct": 87.76,
+        "higher_risk_detection_all_pct": 84.35,
+        "false_elevated_pct": 7.0,
+        "missed_elevated_or_unavailable": 669,
+        "mae_deg": 5.044,
+        "p90_nearest_rank_deg": 10.394
+      },
+      "geometry_only_selector": {
+        "reference": 7060,
+        "scored": 7060,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 85.62,
+        "category_agreement_all_pct": 85.62,
+        "higher_risk_detection_all_pct": 82.66,
+        "false_elevated_pct": 9.83,
+        "missed_elevated_or_unavailable": 741,
+        "mae_deg": 5.215,
+        "p90_nearest_rank_deg": 11.003
+      },
+      "pixel_augmented_selector": {
+        "reference": 7060,
+        "scored": 7060,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 85.72,
+        "category_agreement_all_pct": 85.72,
+        "higher_risk_detection_all_pct": 82.22,
+        "false_elevated_pct": 8.9,
+        "missed_elevated_or_unavailable": 760,
+        "mae_deg": 5.205,
+        "p90_nearest_rank_deg": 10.88
+      }
+    },
+    "leftElbow": {
+      "frozen_seqarm": {
+        "reference": 3530,
+        "scored": 3530,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 90.68,
+        "category_agreement_all_pct": 90.68,
+        "higher_risk_detection_all_pct": 89.85,
+        "false_elevated_pct": 7.35,
+        "missed_elevated_or_unavailable": 252,
+        "mae_deg": 4.609,
+        "p90_nearest_rank_deg": 8.971
+      },
+      "geometry_only_selector": {
+        "reference": 3530,
+        "scored": 3530,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 89.94,
+        "category_agreement_all_pct": 89.94,
+        "higher_risk_detection_all_pct": 90.93,
+        "false_elevated_pct": 12.4,
+        "missed_elevated_or_unavailable": 225,
+        "mae_deg": 4.653,
+        "p90_nearest_rank_deg": 9.138
+      },
+      "pixel_augmented_selector": {
+        "reference": 3530,
+        "scored": 3530,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 89.52,
+        "category_agreement_all_pct": 89.52,
+        "higher_risk_detection_all_pct": 89.24,
+        "false_elevated_pct": 9.83,
+        "missed_elevated_or_unavailable": 267,
+        "mae_deg": 4.684,
+        "p90_nearest_rank_deg": 9.16
+      }
+    },
+    "rightElbow": {
+      "frozen_seqarm": {
+        "reference": 3530,
+        "scored": 3530,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 84.84,
+        "category_agreement_all_pct": 84.84,
+        "higher_risk_detection_all_pct": 76.73,
+        "false_elevated_pct": 6.79,
+        "missed_elevated_or_unavailable": 417,
+        "mae_deg": 5.478,
+        "p90_nearest_rank_deg": 11.91
+      },
+      "geometry_only_selector": {
+        "reference": 3530,
+        "scored": 3530,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 81.3,
+        "category_agreement_all_pct": 81.3,
+        "higher_risk_detection_all_pct": 71.21,
+        "false_elevated_pct": 8.29,
+        "missed_elevated_or_unavailable": 516,
+        "mae_deg": 5.777,
+        "p90_nearest_rank_deg": 12.841
+      },
+      "pixel_augmented_selector": {
+        "reference": 3530,
+        "scored": 3530,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 81.93,
+        "category_agreement_all_pct": 81.93,
+        "higher_risk_detection_all_pct": 72.49,
+        "false_elevated_pct": 8.34,
+        "missed_elevated_or_unavailable": 493,
+        "mae_deg": 5.725,
+        "p90_nearest_rank_deg": 12.616
+      }
+    },
+    "subject:4801": {
+      "frozen_seqarm": {
+        "reference": 4416,
+        "scored": 4416,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 86.64,
+        "category_agreement_all_pct": 86.64,
+        "higher_risk_detection_all_pct": 84.36,
+        "false_elevated_pct": 7.56,
+        "missed_elevated_or_unavailable": 496,
+        "mae_deg": 4.992,
+        "p90_nearest_rank_deg": 10.267
+      },
+      "geometry_only_selector": {
+        "reference": 4416,
+        "scored": 4416,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 83.54,
+        "category_agreement_all_pct": 83.54,
+        "higher_risk_detection_all_pct": 82.16,
+        "false_elevated_pct": 12.94,
+        "missed_elevated_or_unavailable": 566,
+        "mae_deg": 5.256,
+        "p90_nearest_rank_deg": 11.306
+      },
+      "pixel_augmented_selector": {
+        "reference": 4416,
+        "scored": 4416,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 84.1,
+        "category_agreement_all_pct": 84.1,
+        "higher_risk_detection_all_pct": 82.47,
+        "false_elevated_pct": 11.74,
+        "missed_elevated_or_unavailable": 556,
+        "mae_deg": 5.206,
+        "p90_nearest_rank_deg": 11.092
+      }
+    },
+    "subject:4827": {
+      "frozen_seqarm": {
+        "reference": 2644,
+        "scored": 2644,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 89.64,
+        "category_agreement_all_pct": 89.64,
+        "higher_risk_detection_all_pct": 84.3,
+        "false_elevated_pct": 6.55,
+        "missed_elevated_or_unavailable": 173,
+        "mae_deg": 5.129,
+        "p90_nearest_rank_deg": 10.546
+      },
+      "geometry_only_selector": {
+        "reference": 2644,
+        "scored": 2644,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 89.11,
+        "category_agreement_all_pct": 89.11,
+        "higher_risk_detection_all_pct": 84.12,
+        "false_elevated_pct": 7.33,
+        "missed_elevated_or_unavailable": 175,
+        "mae_deg": 5.146,
+        "p90_nearest_rank_deg": 10.567
+      },
+      "pixel_augmented_selector": {
+        "reference": 2644,
+        "scored": 2644,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 88.43,
+        "category_agreement_all_pct": 88.43,
+        "higher_risk_detection_all_pct": 81.49,
+        "false_elevated_pct": 6.61,
+        "missed_elevated_or_unavailable": 204,
+        "mae_deg": 5.203,
+        "p90_nearest_rank_deg": 10.59
+      }
+    },
+    "camera:0": {
+      "frozen_seqarm": {
+        "reference": 3530,
+        "scored": 3530,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 88.02,
+        "category_agreement_all_pct": 88.02,
+        "higher_risk_detection_all_pct": 84.04,
+        "false_elevated_pct": 5.89,
+        "missed_elevated_or_unavailable": 341,
+        "mae_deg": 4.943,
+        "p90_nearest_rank_deg": 10.171
+      },
+      "geometry_only_selector": {
+        "reference": 3530,
+        "scored": 3530,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 85.1,
+        "category_agreement_all_pct": 85.1,
+        "higher_risk_detection_all_pct": 82.73,
+        "false_elevated_pct": 11.27,
+        "missed_elevated_or_unavailable": 369,
+        "mae_deg": 5.085,
+        "p90_nearest_rank_deg": 10.607
+      },
+      "pixel_augmented_selector": {
+        "reference": 3530,
+        "scored": 3530,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 84.96,
+        "category_agreement_all_pct": 84.96,
+        "higher_risk_detection_all_pct": 81.38,
+        "false_elevated_pct": 9.55,
+        "missed_elevated_or_unavailable": 398,
+        "mae_deg": 5.104,
+        "p90_nearest_rank_deg": 10.629
+      }
+    },
+    "camera:2": {
+      "frozen_seqarm": {
+        "reference": 3530,
+        "scored": 3530,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 87.51,
+        "category_agreement_all_pct": 87.51,
+        "higher_risk_detection_all_pct": 84.65,
+        "false_elevated_pct": 8.11,
+        "missed_elevated_or_unavailable": 328,
+        "mae_deg": 5.144,
+        "p90_nearest_rank_deg": 10.54
+      },
+      "geometry_only_selector": {
+        "reference": 3530,
+        "scored": 3530,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 86.15,
+        "category_agreement_all_pct": 86.15,
+        "higher_risk_detection_all_pct": 82.59,
+        "false_elevated_pct": 8.4,
+        "missed_elevated_or_unavailable": 372,
+        "mae_deg": 5.345,
+        "p90_nearest_rank_deg": 11.295
+      },
+      "pixel_augmented_selector": {
+        "reference": 3530,
+        "scored": 3530,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 86.49,
+        "category_agreement_all_pct": 86.49,
+        "higher_risk_detection_all_pct": 83.06,
+        "false_elevated_pct": 8.26,
+        "missed_elevated_or_unavailable": 362,
+        "mae_deg": 5.305,
+        "p90_nearest_rank_deg": 11.072
+      }
+    },
+    "bilateral_mean": {
+      "frozen_seqarm": {
+        "reference": 3530,
+        "scored": 3530,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 89.86,
+        "category_agreement_all_pct": 89.86,
+        "higher_risk_detection_all_pct": 88.42,
+        "false_elevated_pct": 7.8,
+        "missed_elevated_or_unavailable": 253,
+        "mae_deg": 4.249,
+        "p90_nearest_rank_deg": 8.726
+      },
+      "geometry_only_selector": {
+        "reference": 3530,
+        "scored": 3530,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 90.68,
+        "category_agreement_all_pct": 90.68,
+        "higher_risk_detection_all_pct": 89.93,
+        "false_elevated_pct": 8.1,
+        "missed_elevated_or_unavailable": 220,
+        "mae_deg": 4.391,
+        "p90_nearest_rank_deg": 8.971
+      },
+      "pixel_augmented_selector": {
+        "reference": 3530,
+        "scored": 3530,
+        "coverage_pct": 100.0,
+        "category_agreement_scored_pct": 90.68,
+        "category_agreement_all_pct": 90.68,
+        "higher_risk_detection_all_pct": 89.88,
+        "false_elevated_pct": 8.02,
+        "missed_elevated_or_unavailable": 221,
+        "mae_deg": 4.365,
+        "p90_nearest_rank_deg": 8.982
+      }
+    },
+    "any_elbow_elevated": {
+      "frozen_seqarm": {
+        "coverage_pct": 100.0,
+        "any_elbow_agreement_pct": 92.41,
+        "elevated_recall_all_pct": 93.23,
+        "false_elevated_pct": 10.85,
+        "missed_elevated_or_unavailable": 191,
+        "both_sides_exact_pct": 76.6
+      },
+      "geometry_only_selector": {
+        "coverage_pct": 100.0,
+        "any_elbow_agreement_pct": 92.27,
+        "elevated_recall_all_pct": 93.87,
+        "false_elevated_pct": 14.08,
+        "missed_elevated_or_unavailable": 173,
+        "both_sides_exact_pct": 72.27
+      },
+      "pixel_augmented_selector": {
+        "coverage_pct": 100.0,
+        "any_elbow_agreement_pct": 91.98,
+        "elevated_recall_all_pct": 93.01,
+        "false_elevated_pct": 12.11,
+        "missed_elevated_or_unavailable": 197,
+        "both_sides_exact_pct": 72.61
+      }
+    }
+  },
+  "extraction_run": 51811284224,
+  "pixel_artifacts": {
+    "dev": 17857919949,
+    "eval": 17858646736
+  },
+  "licenses_verified_records": [
+    18163808,
+    17223909
+  ],
+  "decision": "No promotion: pixel features do not beat frozen seqarm or deliver consistent benefit over the matched geometry-only selector. Preserve tested standalone extraction/evaluation as negative research evidence."
+}
