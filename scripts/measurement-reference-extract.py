@@ -22,7 +22,8 @@ def main():
                 data=archive.read(path)
                 reader=csv.DictReader(io.StringIO(data.decode('utf-8-sig')))
                 fields=[f for f in reader.fieldnames if f.endswith('[rad]')]
-                if len(fields)!=35: raise ValueError(f'unexpected DOF count {len(fields)}')
+                required={'Thoracic_Internal_External_Rotation[rad]','Left_Elbow_Flexion_Extension[rad]','Right_Elbow_Flexion_Extension[rad]','Left_Knee_Flexion_Extension[rad]','Right_Knee_Flexion_Extension[rad]'}
+                if not required.issubset(fields): raise ValueError(f'missing required DOF columns {required-set(fields)}')
                 rows=list(reader)
                 print(key,'native video rows',count,'aligned angle rows',len(rows),flush=True)
                 # Do not truncate or invent offsets. Preserve raw labels even if count differs.

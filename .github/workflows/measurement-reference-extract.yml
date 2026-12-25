@@ -2,7 +2,7 @@ name: Extract aligned COMFI anatomical angle references
 on:
   push:
     branches: ['validation/measurement-core']
-    paths: ['.github/workflows/measurement-reference-extract.yml']
+    paths: ['.github/workflows/measurement-reference-extract.yml', 'scripts/measurement-reference-extract.py']
   workflow_dispatch:
 permissions:
   contents: read
