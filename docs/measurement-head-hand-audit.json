@@ -1,0 +1,915 @@
+{
+  "scope": "Retrospective native-rate 40Hz subject 4827, 4 recordings, absolute geometric proxy vs absolute COMFI anatomical DOF (not identical definitions). Fixed projection, no sign fitting or thresholds fitted. Two camera views processed independently. No release claim.",
+  "reference_artifact": 17864812570,
+  "track_artifacts": {
+    "Crouching-0": 17799950529,
+    "Crouching-2": 17798963414,
+    "SideOverhead-0": 17799776022,
+    "SideOverhead-2": 17800475457
+  },
+  "frames": 6666,
+  "all": {
+    "neckPitch": {
+      "all_finite": {
+        "reference_count": 6666,
+        "scored": 6666,
+        "coverage_pct": 100.0,
+        "mae_deg": 15.706053539445312,
+        "p90_deg": 25.841103550935223,
+        "pearson_magnitude_r": -0.1815308449974435
+      },
+      "confidence_065": {
+        "reference_count": 6666,
+        "scored": 6666,
+        "coverage_pct": 100.0,
+        "mae_deg": 15.706053539445312,
+        "p90_deg": 25.841103550935223,
+        "pearson_magnitude_r": -0.1815308449974435
+      }
+    },
+    "neckYaw": {
+      "all_finite": {
+        "reference_count": 6666,
+        "scored": 6666,
+        "coverage_pct": 100.0,
+        "mae_deg": 10.318290963342575,
+        "p90_deg": 21.780977977623746,
+        "pearson_magnitude_r": 0.20170159998401388
+      },
+      "confidence_065": {
+        "reference_count": 6666,
+        "scored": 6666,
+        "coverage_pct": 100.0,
+        "mae_deg": 10.318290963342575,
+        "p90_deg": 21.780977977623746,
+        "pearson_magnitude_r": 0.20170159998401388
+      }
+    },
+    "neckRoll": {
+      "all_finite": {
+        "reference_count": 6666,
+        "scored": 6666,
+        "coverage_pct": 100.0,
+        "mae_deg": 20.429336942576303,
+        "p90_deg": 26.125641026082906,
+        "pearson_magnitude_r": 0.2380118272257313
+      },
+      "confidence_065": {
+        "reference_count": 6666,
+        "scored": 6666,
+        "coverage_pct": 100.0,
+        "mae_deg": 20.429336942576303,
+        "p90_deg": 26.125641026082906,
+        "pearson_magnitude_r": 0.2380118272257313
+      }
+    },
+    "leftWristFlexion": {
+      "all_finite": {
+        "reference_count": 6666,
+        "scored": 6666,
+        "coverage_pct": 100.0,
+        "mae_deg": 11.998819771977747,
+        "p90_deg": 23.420682401582518,
+        "pearson_magnitude_r": 0.17089438645979227
+      },
+      "confidence_065": {
+        "reference_count": 6666,
+        "scored": 6517,
+        "coverage_pct": 97.76477647764777,
+        "mae_deg": 11.636037574206613,
+        "p90_deg": 23.121179811980817,
+        "pearson_magnitude_r": 0.19785226001048237
+      }
+    },
+    "rightWristFlexion": {
+      "all_finite": {
+        "reference_count": 6666,
+        "scored": 6664,
+        "coverage_pct": 99.96999699969997,
+        "mae_deg": 27.39693745810495,
+        "p90_deg": 52.40926035272813,
+        "pearson_magnitude_r": 0.12802499709534304
+      },
+      "confidence_065": {
+        "reference_count": 6666,
+        "scored": 2647,
+        "coverage_pct": 39.708970897089706,
+        "mae_deg": 14.460427407761864,
+        "p90_deg": 35.34957878997079,
+        "pearson_magnitude_r": 0.4667293328567531
+      }
+    },
+    "leftWristDeviation": {
+      "all_finite": {
+        "reference_count": 6666,
+        "scored": 6666,
+        "coverage_pct": 100.0,
+        "mae_deg": 11.49608402021617,
+        "p90_deg": 23.402205479974718,
+        "pearson_magnitude_r": -0.18525533285951148
+      },
+      "confidence_065": {
+        "reference_count": 6666,
+        "scored": 6517,
+        "coverage_pct": 97.76477647764777,
+        "mae_deg": 11.404141985917173,
+        "p90_deg": 23.250490634847907,
+        "pearson_magnitude_r": -0.2345560416639385
+      }
+    },
+    "rightWristDeviation": {
+      "all_finite": {
+        "reference_count": 6666,
+        "scored": 6654,
+        "coverage_pct": 99.81998199819982,
+        "mae_deg": 33.44362643914616,
+        "p90_deg": 50.279486050961,
+        "pearson_magnitude_r": -0.002413209897551365
+      },
+      "confidence_065": {
+        "reference_count": 6666,
+        "scored": 2644,
+        "coverage_pct": 39.663966396639665,
+        "mae_deg": 33.77090924465395,
+        "p90_deg": 49.03541052322777,
+        "pearson_magnitude_r": -0.25781976528395856
+      }
+    }
+  },
+  "by_task": {
+    "Crouching": {
+      "neckPitch": {
+        "all_finite": {
+          "reference_count": 1378,
+          "scored": 1378,
+          "coverage_pct": 100.0,
+          "mae_deg": 19.812017273824324,
+          "p90_deg": 37.833864360267626,
+          "pearson_magnitude_r": -0.5500717894184505
+        },
+        "confidence_065": {
+          "reference_count": 1378,
+          "scored": 1378,
+          "coverage_pct": 100.0,
+          "mae_deg": 19.812017273824324,
+          "p90_deg": 37.833864360267626,
+          "pearson_magnitude_r": -0.5500717894184505
+        }
+      },
+      "neckYaw": {
+        "all_finite": {
+          "reference_count": 1378,
+          "scored": 1378,
+          "coverage_pct": 100.0,
+          "mae_deg": 3.986720833830982,
+          "p90_deg": 10.085374471963917,
+          "pearson_magnitude_r": 0.43663643280462067
+        },
+        "confidence_065": {
+          "reference_count": 1378,
+          "scored": 1378,
+          "coverage_pct": 100.0,
+          "mae_deg": 3.986720833830982,
+          "p90_deg": 10.085374471963917,
+          "pearson_magnitude_r": 0.43663643280462067
+        }
+      },
+      "neckRoll": {
+        "all_finite": {
+          "reference_count": 1378,
+          "scored": 1378,
+          "coverage_pct": 100.0,
+          "mae_deg": 19.17114273919159,
+          "p90_deg": 24.983598444683082,
+          "pearson_magnitude_r": 0.3309146575213539
+        },
+        "confidence_065": {
+          "reference_count": 1378,
+          "scored": 1378,
+          "coverage_pct": 100.0,
+          "mae_deg": 19.17114273919159,
+          "p90_deg": 24.983598444683082,
+          "pearson_magnitude_r": 0.3309146575213539
+        }
+      },
+      "leftWristFlexion": {
+        "all_finite": {
+          "reference_count": 1378,
+          "scored": 1378,
+          "coverage_pct": 100.0,
+          "mae_deg": 5.861235095620719,
+          "p90_deg": 12.91151766728116,
+          "pearson_magnitude_r": 0.456083037087576
+        },
+        "confidence_065": {
+          "reference_count": 1378,
+          "scored": 1376,
+          "coverage_pct": 99.85486211901306,
+          "mae_deg": 5.860009689635848,
+          "p90_deg": 12.91151766728116,
+          "pearson_magnitude_r": 0.4568586691295412
+        }
+      },
+      "rightWristFlexion": {
+        "all_finite": {
+          "reference_count": 1378,
+          "scored": 1378,
+          "coverage_pct": 100.0,
+          "mae_deg": 12.922454752898725,
+          "p90_deg": 33.696566494394325,
+          "pearson_magnitude_r": 0.6097012317454632
+        },
+        "confidence_065": {
+          "reference_count": 1378,
+          "scored": 1334,
+          "coverage_pct": 96.80696661828738,
+          "mae_deg": 12.983197321945031,
+          "p90_deg": 33.815317884140526,
+          "pearson_magnitude_r": 0.6118572738825064
+        }
+      },
+      "leftWristDeviation": {
+        "all_finite": {
+          "reference_count": 1378,
+          "scored": 1378,
+          "coverage_pct": 100.0,
+          "mae_deg": 17.65030589847632,
+          "p90_deg": 24.474532702167636,
+          "pearson_magnitude_r": 0.302030268231209
+        },
+        "confidence_065": {
+          "reference_count": 1378,
+          "scored": 1376,
+          "coverage_pct": 99.85486211901306,
+          "mae_deg": 17.650063470621816,
+          "p90_deg": 24.474532702167636,
+          "pearson_magnitude_r": 0.30180863194779134
+        }
+      },
+      "rightWristDeviation": {
+        "all_finite": {
+          "reference_count": 1378,
+          "scored": 1378,
+          "coverage_pct": 100.0,
+          "mae_deg": 42.75143477014583,
+          "p90_deg": 50.94488379634416,
+          "pearson_magnitude_r": 0.3274069811938109
+        },
+        "confidence_065": {
+          "reference_count": 1378,
+          "scored": 1334,
+          "coverage_pct": 96.80696661828738,
+          "mae_deg": 42.289211107298385,
+          "p90_deg": 50.09222459016255,
+          "pearson_magnitude_r": 0.3804870793087911
+        }
+      }
+    },
+    "SideOverhead": {
+      "neckPitch": {
+        "all_finite": {
+          "reference_count": 5288,
+          "scored": 5288,
+          "coverage_pct": 100.0,
+          "mae_deg": 14.63608038778603,
+          "p90_deg": 21.768825591688092,
+          "pearson_magnitude_r": -0.2076481741972999
+        },
+        "confidence_065": {
+          "reference_count": 5288,
+          "scored": 5288,
+          "coverage_pct": 100.0,
+          "mae_deg": 14.63608038778603,
+          "p90_deg": 21.768825591688092,
+          "pearson_magnitude_r": -0.2076481741972999
+        }
+      },
+      "neckYaw": {
+        "all_finite": {
+          "reference_count": 5288,
+          "scored": 5288,
+          "coverage_pct": 100.0,
+          "mae_deg": 11.968234919179746,
+          "p90_deg": 24.34899293677964,
+          "pearson_magnitude_r": 0.159313087516935
+        },
+        "confidence_065": {
+          "reference_count": 5288,
+          "scored": 5288,
+          "coverage_pct": 100.0,
+          "mae_deg": 11.968234919179746,
+          "p90_deg": 24.34899293677964,
+          "pearson_magnitude_r": 0.159313087516935
+        }
+      },
+      "neckRoll": {
+        "all_finite": {
+          "reference_count": 5288,
+          "scored": 5288,
+          "coverage_pct": 100.0,
+          "mae_deg": 20.757209789071034,
+          "p90_deg": 26.579239189848206,
+          "pearson_magnitude_r": 0.26656925992661756
+        },
+        "confidence_065": {
+          "reference_count": 5288,
+          "scored": 5288,
+          "coverage_pct": 100.0,
+          "mae_deg": 20.757209789071034,
+          "p90_deg": 26.579239189848206,
+          "pearson_magnitude_r": 0.26656925992661756
+        }
+      },
+      "leftWristFlexion": {
+        "all_finite": {
+          "reference_count": 5288,
+          "scored": 5288,
+          "coverage_pct": 100.0,
+          "mae_deg": 13.598213055642647,
+          "p90_deg": 24.025246074797522,
+          "pearson_magnitude_r": 0.11902993968268262
+        },
+        "confidence_065": {
+          "reference_count": 5288,
+          "scored": 5141,
+          "coverage_pct": 97.22012102874433,
+          "mae_deg": 13.182004189489508,
+          "p90_deg": 23.73007613520064,
+          "pearson_magnitude_r": 0.14811678026103775
+        }
+      },
+      "rightWristFlexion": {
+        "all_finite": {
+          "reference_count": 5288,
+          "scored": 5286,
+          "coverage_pct": 99.96217851739789,
+          "mae_deg": 31.17027025564074,
+          "p90_deg": 55.361335653621275,
+          "pearson_magnitude_r": -0.004219371287537129
+        },
+        "confidence_065": {
+          "reference_count": 5288,
+          "scored": 1313,
+          "coverage_pct": 24.82980332829047,
+          "mae_deg": 15.961284174311492,
+          "p90_deg": 39.09568625906202,
+          "pearson_magnitude_r": 0.3742958527782867
+        }
+      },
+      "leftWristDeviation": {
+        "all_finite": {
+          "reference_count": 5288,
+          "scored": 5288,
+          "coverage_pct": 100.0,
+          "mae_deg": 9.892355247855638,
+          "p90_deg": 22.51978164901294,
+          "pearson_magnitude_r": -0.10846675251036332
+        },
+        "confidence_065": {
+          "reference_count": 5288,
+          "scored": 5141,
+          "coverage_pct": 97.22012102874433,
+          "mae_deg": 9.732407311154754,
+          "p90_deg": 22.13268466124056,
+          "pearson_magnitude_r": -0.1726033467077022
+        }
+      },
+      "rightWristDeviation": {
+        "all_finite": {
+          "reference_count": 5288,
+          "scored": 5276,
+          "coverage_pct": 99.7730711043873,
+          "mae_deg": 31.01258779621258,
+          "p90_deg": 49.9416003274485,
+          "pearson_magnitude_r": 0.03991514096934252
+        },
+        "confidence_065": {
+          "reference_count": 5288,
+          "scored": 1310,
+          "coverage_pct": 24.77307110438729,
+          "mae_deg": 25.09654688986946,
+          "p90_deg": 39.34024411127775,
+          "pearson_magnitude_r": -0.15201756081871376
+        }
+      }
+    }
+  },
+  "by_recording": {
+    "Crouching-0": {
+      "neckPitch": {
+        "all_finite": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 19.306052755452534,
+          "p90_deg": 36.54197030551791,
+          "pearson_magnitude_r": -0.5626932125018069
+        },
+        "confidence_065": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 19.306052755452534,
+          "p90_deg": 36.54197030551791,
+          "pearson_magnitude_r": -0.5626932125018069
+        }
+      },
+      "neckYaw": {
+        "all_finite": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 4.057843410282533,
+          "p90_deg": 9.552611026164183,
+          "pearson_magnitude_r": 0.4154201333758577
+        },
+        "confidence_065": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 4.057843410282533,
+          "p90_deg": 9.552611026164183,
+          "pearson_magnitude_r": 0.4154201333758577
+        }
+      },
+      "neckRoll": {
+        "all_finite": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 18.659820876417875,
+          "p90_deg": 24.303149419898247,
+          "pearson_magnitude_r": 0.30533336200356864
+        },
+        "confidence_065": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 18.659820876417875,
+          "p90_deg": 24.303149419898247,
+          "pearson_magnitude_r": 0.30533336200356864
+        }
+      },
+      "leftWristFlexion": {
+        "all_finite": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 5.656096205450328,
+          "p90_deg": 13.605038651923815,
+          "pearson_magnitude_r": 0.5503089166211147
+        },
+        "confidence_065": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 5.656096205450328,
+          "p90_deg": 13.605038651923815,
+          "pearson_magnitude_r": 0.5503089166211147
+        }
+      },
+      "rightWristFlexion": {
+        "all_finite": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 15.878137861402985,
+          "p90_deg": 35.1532586888916,
+          "pearson_magnitude_r": 0.7320857448127376
+        },
+        "confidence_065": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 15.878137861402985,
+          "p90_deg": 35.1532586888916,
+          "pearson_magnitude_r": 0.7320857448127376
+        }
+      },
+      "leftWristDeviation": {
+        "all_finite": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 16.403151406963097,
+          "p90_deg": 22.840368932998977,
+          "pearson_magnitude_r": 0.276446512055744
+        },
+        "confidence_065": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 16.403151406963097,
+          "p90_deg": 22.840368932998977,
+          "pearson_magnitude_r": 0.276446512055744
+        }
+      },
+      "rightWristDeviation": {
+        "all_finite": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 42.325810655224295,
+          "p90_deg": 50.29636748111781,
+          "pearson_magnitude_r": 0.575413520531969
+        },
+        "confidence_065": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 42.325810655224295,
+          "p90_deg": 50.29636748111781,
+          "pearson_magnitude_r": 0.575413520531969
+        }
+      }
+    },
+    "Crouching-2": {
+      "neckPitch": {
+        "all_finite": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 20.317981792196118,
+          "p90_deg": 39.829065249601314,
+          "pearson_magnitude_r": -0.5407957390350118
+        },
+        "confidence_065": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 20.317981792196118,
+          "p90_deg": 39.829065249601314,
+          "pearson_magnitude_r": -0.5407957390350118
+        }
+      },
+      "neckYaw": {
+        "all_finite": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 3.915598257379431,
+          "p90_deg": 11.260096687024568,
+          "pearson_magnitude_r": 0.4584350529018539
+        },
+        "confidence_065": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 3.915598257379431,
+          "p90_deg": 11.260096687024568,
+          "pearson_magnitude_r": 0.4584350529018539
+        }
+      },
+      "neckRoll": {
+        "all_finite": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 19.682464601965307,
+          "p90_deg": 25.556247286861637,
+          "pearson_magnitude_r": 0.3615540482764775
+        },
+        "confidence_065": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 19.682464601965307,
+          "p90_deg": 25.556247286861637,
+          "pearson_magnitude_r": 0.3615540482764775
+        }
+      },
+      "leftWristFlexion": {
+        "all_finite": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 6.066373985791112,
+          "p90_deg": 12.309959867412829,
+          "pearson_magnitude_r": 0.37323466752854345
+        },
+        "confidence_065": {
+          "reference_count": 689,
+          "scored": 687,
+          "coverage_pct": 99.70972423802613,
+          "mae_deg": 6.064516808418706,
+          "p90_deg": 12.309959867412829,
+          "pearson_magnitude_r": 0.3744089355234844
+        }
+      },
+      "rightWristFlexion": {
+        "all_finite": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 9.96677164439447,
+          "p90_deg": 27.666689286674778,
+          "pearson_magnitude_r": 0.5033177695100295
+        },
+        "confidence_065": {
+          "reference_count": 689,
+          "scored": 645,
+          "coverage_pct": 93.61393323657475,
+          "mae_deg": 9.890772466617083,
+          "p90_deg": 29.27340967804788,
+          "pearson_magnitude_r": 0.4750934468393321
+        }
+      },
+      "leftWristDeviation": {
+        "all_finite": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 18.897460389989543,
+          "p90_deg": 25.185750316071392,
+          "pearson_magnitude_r": 0.3627295303132831
+        },
+        "confidence_065": {
+          "reference_count": 689,
+          "scored": 687,
+          "coverage_pct": 99.70972423802613,
+          "mae_deg": 18.900605554844326,
+          "p90_deg": 25.185750316071392,
+          "pearson_magnitude_r": 0.3620969685763128
+        }
+      },
+      "rightWristDeviation": {
+        "all_finite": {
+          "reference_count": 689,
+          "scored": 689,
+          "coverage_pct": 100.0,
+          "mae_deg": 43.177058885067346,
+          "p90_deg": 54.41616588792421,
+          "pearson_magnitude_r": -0.10352297632782782
+        },
+        "confidence_065": {
+          "reference_count": 689,
+          "scored": 645,
+          "coverage_pct": 93.61393323657475,
+          "mae_deg": 42.2501148460256,
+          "p90_deg": 49.77445836717533,
+          "pearson_magnitude_r": 0.006086525776551714
+        }
+      }
+    },
+    "SideOverhead-0": {
+      "neckPitch": {
+        "all_finite": {
+          "reference_count": 2644,
+          "scored": 2644,
+          "coverage_pct": 100.0,
+          "mae_deg": 14.48046428960235,
+          "p90_deg": 21.987698186513317,
+          "pearson_magnitude_r": -0.24638153329073112
+        },
+        "confidence_065": {
+          "reference_count": 2644,
+          "scored": 2644,
+          "coverage_pct": 100.0,
+          "mae_deg": 14.48046428960235,
+          "p90_deg": 21.987698186513317,
+          "pearson_magnitude_r": -0.24638153329073112
+        }
+      },
+      "neckYaw": {
+        "all_finite": {
+          "reference_count": 2644,
+          "scored": 2644,
+          "coverage_pct": 100.0,
+          "mae_deg": 9.943981593486956,
+          "p90_deg": 19.86959277942643,
+          "pearson_magnitude_r": 0.31943238548595015
+        },
+        "confidence_065": {
+          "reference_count": 2644,
+          "scored": 2644,
+          "coverage_pct": 100.0,
+          "mae_deg": 9.943981593486956,
+          "p90_deg": 19.86959277942643,
+          "pearson_magnitude_r": 0.31943238548595015
+        }
+      },
+      "neckRoll": {
+        "all_finite": {
+          "reference_count": 2644,
+          "scored": 2644,
+          "coverage_pct": 100.0,
+          "mae_deg": 20.965763582388853,
+          "p90_deg": 27.543752868966546,
+          "pearson_magnitude_r": 0.28717648328991485
+        },
+        "confidence_065": {
+          "reference_count": 2644,
+          "scored": 2644,
+          "coverage_pct": 100.0,
+          "mae_deg": 20.965763582388853,
+          "p90_deg": 27.543752868966546,
+          "pearson_magnitude_r": 0.28717648328991485
+        }
+      },
+      "leftWristFlexion": {
+        "all_finite": {
+          "reference_count": 2644,
+          "scored": 2644,
+          "coverage_pct": 100.0,
+          "mae_deg": 12.746348311658107,
+          "p90_deg": 22.780201668158924,
+          "pearson_magnitude_r": 0.1612206458747639
+        },
+        "confidence_065": {
+          "reference_count": 2644,
+          "scored": 2533,
+          "coverage_pct": 95.8018154311649,
+          "mae_deg": 12.237671006035452,
+          "p90_deg": 22.191430887266936,
+          "pearson_magnitude_r": 0.2055116205504442
+        }
+      },
+      "rightWristFlexion": {
+        "all_finite": {
+          "reference_count": 2644,
+          "scored": 2642,
+          "coverage_pct": 99.92435703479576,
+          "mae_deg": 28.578066826494876,
+          "p90_deg": 50.097347763114314,
+          "pearson_magnitude_r": -0.01804340894808934
+        },
+        "confidence_065": {
+          "reference_count": 2644,
+          "scored": 690,
+          "coverage_pct": 26.096822995461423,
+          "mae_deg": 16.911309114021908,
+          "p90_deg": 39.240453171643715,
+          "pearson_magnitude_r": 0.33619775133412366
+        }
+      },
+      "leftWristDeviation": {
+        "all_finite": {
+          "reference_count": 2644,
+          "scored": 2644,
+          "coverage_pct": 100.0,
+          "mae_deg": 8.907783827810823,
+          "p90_deg": 22.42952524123117,
+          "pearson_magnitude_r": -0.14273718065238036
+        },
+        "confidence_065": {
+          "reference_count": 2644,
+          "scored": 2533,
+          "coverage_pct": 95.8018154311649,
+          "mae_deg": 8.589323679184,
+          "p90_deg": 21.420994052106234,
+          "pearson_magnitude_r": -0.25732803316259345
+        }
+      },
+      "rightWristDeviation": {
+        "all_finite": {
+          "reference_count": 2644,
+          "scored": 2635,
+          "coverage_pct": 99.65960665658093,
+          "mae_deg": 31.440059972577032,
+          "p90_deg": 49.570209149821906,
+          "pearson_magnitude_r": -0.03073390105193547
+        },
+        "confidence_065": {
+          "reference_count": 2644,
+          "scored": 687,
+          "coverage_pct": 25.98335854765507,
+          "mae_deg": 24.350079993242126,
+          "p90_deg": 39.720461610894,
+          "pearson_magnitude_r": -0.19444491241597647
+        }
+      }
+    },
+    "SideOverhead-2": {
+      "neckPitch": {
+        "all_finite": {
+          "reference_count": 2644,
+          "scored": 2644,
+          "coverage_pct": 100.0,
+          "mae_deg": 14.79169648596971,
+          "p90_deg": 21.197013432783727,
+          "pearson_magnitude_r": -0.17444419659656865
+        },
+        "confidence_065": {
+          "reference_count": 2644,
+          "scored": 2644,
+          "coverage_pct": 100.0,
+          "mae_deg": 14.79169648596971,
+          "p90_deg": 21.197013432783727,
+          "pearson_magnitude_r": -0.17444419659656865
+        }
+      },
+      "neckYaw": {
+        "all_finite": {
+          "reference_count": 2644,
+          "scored": 2644,
+          "coverage_pct": 100.0,
+          "mae_deg": 13.99248824487254,
+          "p90_deg": 25.74702977549892,
+          "pearson_magnitude_r": 0.0030736341685999504
+        },
+        "confidence_065": {
+          "reference_count": 2644,
+          "scored": 2644,
+          "coverage_pct": 100.0,
+          "mae_deg": 13.99248824487254,
+          "p90_deg": 25.74702977549892,
+          "pearson_magnitude_r": 0.0030736341685999504
+        }
+      },
+      "neckRoll": {
+        "all_finite": {
+          "reference_count": 2644,
+          "scored": 2644,
+          "coverage_pct": 100.0,
+          "mae_deg": 20.548655995753208,
+          "p90_deg": 25.11180467637572,
+          "pearson_magnitude_r": 0.2456299269447522
+        },
+        "confidence_065": {
+          "reference_count": 2644,
+          "scored": 2644,
+          "coverage_pct": 100.0,
+          "mae_deg": 20.548655995753208,
+          "p90_deg": 25.11180467637572,
+          "pearson_magnitude_r": 0.2456299269447522
+        }
+      },
+      "leftWristFlexion": {
+        "all_finite": {
+          "reference_count": 2644,
+          "scored": 2644,
+          "coverage_pct": 100.0,
+          "mae_deg": 14.450077799627186,
+          "p90_deg": 25.020721718762303,
+          "pearson_magnitude_r": 0.08054920634904904
+        },
+        "confidence_065": {
+          "reference_count": 2644,
+          "scored": 2608,
+          "coverage_pct": 98.63842662632375,
+          "mae_deg": 14.099180552100366,
+          "p90_deg": 24.52646821831761,
+          "pearson_magnitude_r": 0.10124097858656132
+        }
+      },
+      "rightWristFlexion": {
+        "all_finite": {
+          "reference_count": 2644,
+          "scored": 2644,
+          "coverage_pct": 100.0,
+          "mae_deg": 33.76051286524868,
+          "p90_deg": 58.763781561773094,
+          "pearson_magnitude_r": 0.008092858763634768
+        },
+        "confidence_065": {
+          "reference_count": 2644,
+          "scored": 623,
+          "coverage_pct": 23.562783661119514,
+          "mae_deg": 14.909089618291928,
+          "p90_deg": 38.889755037423306,
+          "pearson_magnitude_r": 0.42022744784009114
+        }
+      },
+      "leftWristDeviation": {
+        "all_finite": {
+          "reference_count": 2644,
+          "scored": 2644,
+          "coverage_pct": 100.0,
+          "mae_deg": 10.876926667900454,
+          "p90_deg": 22.613630762735266,
+          "pearson_magnitude_r": -0.08046644246988041
+        },
+        "confidence_065": {
+          "reference_count": 2644,
+          "scored": 2608,
+          "coverage_pct": 98.63842662632375,
+          "mae_deg": 10.842618522727575,
+          "p90_deg": 22.422415554205116,
+          "pearson_magnitude_r": -0.10821242786074639
+        }
+      },
+      "rightWristDeviation": {
+        "all_finite": {
+          "reference_count": 2644,
+          "scored": 2641,
+          "coverage_pct": 99.88653555219365,
+          "mae_deg": 30.586086779658118,
+          "p90_deg": 50.15473820188457,
+          "pearson_magnitude_r": 0.10154467229742883
+        },
+        "confidence_065": {
+          "reference_count": 2644,
+          "scored": 623,
+          "coverage_pct": 23.562783661119514,
+          "mae_deg": 25.91969738422416,
+          "p90_deg": 39.16718610757671,
+          "pearson_magnitude_r": -0.1027729656586933
+        }
+      }
+    }
+  },
+  "unmeasured": [
+    "forearm pronation/supination",
+    "true bilateral clavicle elevation"
+  ]
+}
