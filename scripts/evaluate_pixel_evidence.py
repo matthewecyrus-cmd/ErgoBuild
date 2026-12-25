@@ -167,6 +167,27 @@ def run(a):
         br.append((l["y"]+r["y"])/2)
         for k in pred:bp[k].append((lp[k]+rp[k])/2)
     report["bilateral_mean"]={k:metrics(np.concatenate(br),np.concatenate(v)) for k,v in bp.items()}
+    # Separate any-elbow elevated proxy; never average angles to infer that flag.
+    any_ref=[]; any_pred={k:[] for k in pred}; all_ref=[]; all_pred={k:[] for k in pred}
+    for v in by.values():
+        (l,lp),(r,rp)=v[0],v[1]
+        rr=np.column_stack([band(l["y"]),band(r["y"])])
+        any_ref.append(np.max(rr,axis=1)); all_ref.append(rr)
+        for k in pred:
+            pp=np.column_stack([band(lp[k]),band(rp[k])])
+            any_pred[k].append(np.max(pp,axis=1));all_pred[k].append(pp)
+    ar=np.concatenate(any_ref); rr=np.vstack(all_ref)
+    report["any_elbow_elevated"]={}
+    for k in pred:
+        ap=np.concatenate(any_pred[k]); pp=np.vstack(all_pred[k])
+        good=np.isfinite(ar)&np.isfinite(ap); hi=ar==1;lo=ar==0
+        def pct(x,d):return round(100*int(x)/int(d),2) if d else None
+        report["any_elbow_elevated"][k]={"coverage_pct":pct(good.sum(),np.isfinite(ar).sum()),
+            "any_elbow_agreement_pct":pct((good&(ar==ap)).sum(),good.sum()),
+            "elevated_recall_all_pct":pct((hi&good&(ap==1)).sum(),hi.sum()),
+            "false_elevated_pct":pct((lo&good&(ap==1)).sum(),(lo&good).sum()),
+            "missed_elevated_or_unavailable":int((hi&(~good|(ap!=1))).sum()),
+            "both_sides_exact_pct":pct(np.sum((rr==pp).all(1)),len(rr))}
     res={"scope":"Fixed development vs historical independent subjects; retrospective SideOverhead-only, not complete RULA or deployment validation",
          "dev_subjects":list(DEV),"evaluation_subjects":list(EVAL),
          "views":[0,2],"task":"SideOverhead","evaluation_recordings":len(by),
