@@ -1,0 +1,17 @@
+name: Measurement core regression
+on:
+  push:
+    branches: ['validation/measurement-core']
+    paths: ['client/src/lib/measurement-core.ts','client/src/lib/measurement-scoring.ts','client/src/lib/ergo-engine.ts','scripts/measurement-core.test.mjs','.github/workflows/measurement-core.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --experimental-transform-types --test scripts/measurement-core.test.mjs
