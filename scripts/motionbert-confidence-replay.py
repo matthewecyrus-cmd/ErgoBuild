@@ -1,9 +1,8 @@
 """Replay the confidence sweep on archived MotionBERT predictions, no inference."""
-import ast,json,math,time
+import json,math,os
 from pathlib import Path
-from typing import Optional
 import numpy as np
-ROOT=Path(__file__).parent
+ROOT=Path(os.environ.get('ERGO_MOTIONBERT_EVIDENCE_DIR', '.')).resolve()
 def read(name):return json.loads((ROOT/'benchmark-work'/name).read_text())
 def nearest(x,q=.90):return float(np.sort(x)[math.ceil(q*len(x))-1]) if len(x) else None
 def band(x):return np.where((x>=60)&(x<=100),1,2)
