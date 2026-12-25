@@ -2,7 +2,7 @@ name: Temporal solver v2 – joint optimization benchmark
 on:
   push:
     branches: ['validation/rtmw3d-accuracy']
-    paths: ['.github/workflows/temporal-solver-v2.yml', 'scripts/temporal_solver_v2.py', 'scripts/ergo_monocular_3d.py']
+    paths: ['.github/workflows/temporal-solver-v2.yml', 'scripts/temporal_solver_v2.py', 'scripts/ergo_monocular_3d.py', 'scripts/ergopro_pose3d.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -72,64 +72,56 @@ jobs:
           python -I -u scripts/temporal_solver_v2.py \
             tracks/1118-Crouching-2.npz 1118 Crouching 2
 
-      - name: Run asymmetric solver (Option B) on Crouching cam 0
+      - name: Run Viterbi+TRF solver (ergopro_pose3d) on Crouching cam 0
         run: |
-          echo "## Asymmetric solver (ergo_monocular_3d.py) — cam 0"
-          echo "### Anatomical prior only (no external depth)"
-          echo ""
+          echo "## Viterbi+TRF solver (ergopro_pose3d.py) — cam 0"
 
-          # Subject 1012
-          echo "--- Subject 1012, cam 0 ---"
-          python -I -u scripts/ergo_monocular_3d.py \
-            tracks/1012-Crouching-0.npz \
-            --out-json solver-results/optionB-1012-Crouching-0.json
+          for SUBJ in 1012 1118; do
+            echo "--- Subject $SUBJ, cam 0 ---"
+            python -I -u scripts/ergopro_pose3d.py \
+              tracks/${SUBJ}-Crouching-0.npz \
+              --out-json solver-results/viterbi-${SUBJ}-Crouching-0.json
+          done
 
-          # Subject 1118
-          echo "--- Subject 1118, cam 0 ---"
-          python -I -u scripts/ergo_monocular_3d.py \
-            tracks/1118-Crouching-0.npz \
-            --out-json solver-results/optionB-1118-Crouching-0.json
-
-      - name: Run asymmetric solver (Option B) on Crouching cam 2
+      - name: Run Viterbi+TRF solver (ergopro_pose3d) on Crouching cam 2
         run: |
-          echo "## Asymmetric solver (ergo_monocular_3d.py) — cam 2"
+          echo "## Viterbi+TRF solver (ergopro_pose3d.py) — cam 2"
 
-          # Subject 1012
-          echo "--- Subject 1012, cam 2 ---"
-          python -I -u scripts/ergo_monocular_3d.py \
-            tracks/1012-Crouching-2.npz \
-            --out-json solver-results/optionB-1012-Crouching-2.json
+          for SUBJ in 1012 1118; do
+            echo "--- Subject $SUBJ, cam 2 ---"
+            python -I -u scripts/ergopro_pose3d.py \
+              tracks/${SUBJ}-Crouching-2.npz \
+              --out-json solver-results/viterbi-${SUBJ}-Crouching-2.json
+          done
 
-          # Subject 1118
-          echo "--- Subject 1118, cam 2 ---"
-          python -I -u scripts/ergo_monocular_3d.py \
-            tracks/1118-Crouching-2.npz \
-            --out-json solver-results/optionB-1118-Crouching-2.json
-
-      - name: Compare v2 vs Option B
+      - name: Compare v2 vs Viterbi+TRF
         run: |
-          echo "## Head-to-head: symmetric v2 vs asymmetric Option B"
+          echo "## Head-to-head: symmetric v2 vs Viterbi+TRF"
           python -I -c "
-          import json, glob, os
+          import json, os
           for cam in ['0', '2']:
               for subj in ['1012', '1118']:
-                  v2_path = f'solver-results/{subj}-Crouching-{cam}.json'
-                  ob_path = f'solver-results/optionB-{subj}-Crouching-{cam}.json'
-                  if not (os.path.exists(v2_path) and os.path.exists(ob_path)):
+                  v2_path = f'solver-results/{subj}-Crouching-{cam}-right-v2.json'
+                  vt_path = f'solver-results/viterbi-{subj}-Crouching-{cam}.json'
+                  if not os.path.exists(v2_path):
+                      print(f'  [skip] v2 not found: {v2_path}')
+                      continue
+                  if not os.path.exists(vt_path):
+                      print(f'  [skip] viterbi not found: {vt_path}')
                       continue
                   v2 = json.load(open(v2_path))
-                  ob = json.load(open(ob_path))
-                  v2_angles = v2.get('elbow_deg_3d', v2.get('elbow_deg', []))
-                  # Option B stores per-arm; use right arm for comparison
-                  ob_right = ob.get('right_arm', {})
-                  ob_angles = ob_right.get('elbow_deg', [])
-                  ob_summary = ob_right.get('summary', {})
-                  import numpy as np
+                  vt = json.load(open(vt_path))
+                  vt_right = vt.get('right_arm', {})
+                  vt_summary = vt_right.get('summary', {})
                   print(f'=== {subj} cam {cam} ===')
-                  print(f'  v2 mean 3d: {v2.get(\"mean_3d_deg\", \"?\")}°')
-                  print(f'  OB mean 3d: {ob_summary.get(\"mean_3d_deg\", \"?\")}°  (2d: {ob_summary.get(\"mean_2d_deg\", \"?\")}°)')
-                  print(f'  OB foreshortened: {ob_summary.get(\"foreshortened_pct\", \"?\")}%  camera_warning: {ob_summary.get(\"camera_angle_warning\", \"?\")}')
-                  print(f'  OB nfev: {ob_summary.get(\"solver_nfev\", \"?\")}, cost: {ob_summary.get(\"solver_cost\", \"?\")}')
+                  print(f'  v2 mean 3d:      {v2.get(\"mean_3d_deg\", \"?\")}°')
+                  print(f'  Viterbi mean 3d: {vt_summary.get(\"mean_3d_deg\", \"?\")}°  (2d: {vt_summary.get(\"mean_2d_deg\", \"?\")}°)')
+                  print(f'  Viterbi RULA:    {vt_summary.get(\"mean_rula_lower_arm\", \"?\")}')
+                  print(f'  foreshortened:   {vt_summary.get(\"foreshortened_pct\", \"?\")}%  camera_warning: {vt_summary.get(\"camera_angle_warning\", \"?\")}')
+                  print(f'  nfev: {vt_summary.get(\"solver_nfev\", \"?\")}, cost: {vt_summary.get(\"solver_cost\", \"?\")}')
+                  if 'benchmark_right' in vt:
+                      bm = vt['benchmark_right']
+                      print(f'  COMFI: MAE={bm.get(\"mae_deg\",\"?\")}° P90={bm.get(\"p90_deg\",\"?\")}° pass={bm.get(\"gate_pass\",\"?\")}')
                   print()
           "
 
