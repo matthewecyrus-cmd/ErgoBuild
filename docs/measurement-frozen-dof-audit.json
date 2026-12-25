@@ -1,0 +1,574 @@
+{
+  "scope": "Frozen per-joint router (blend elbows, expanded knees), separately compared against archived geometric joint-center targets and aligned COMFI anatomical model DOF magnitude. Component categories only; no RULA/REBA complete-score ground truth. Same retrospective subjects used in previous routing selection; no new model or training.",
+  "frames": 10072,
+  "all": {
+    "leftElbow": {
+      "frozen_vs_geometry": {
+        "reference_count": 10072,
+        "scored": 10072,
+        "mae": 8.232110319297995,
+        "p90": 18.319979395550945,
+        "agreement_pct_all": 79.18983320095313,
+        "elevated_recall_pct": 78.70683818551117,
+        "false_elevated_pct": 20.124879923150818,
+        "underclass_count": 1258,
+        "reference_elevated_count": 5908
+      },
+      "frozen_vs_dof": {
+        "reference_count": 10072,
+        "scored": 10072,
+        "mae": 11.798391196128904,
+        "p90": 24.69737822698343,
+        "agreement_pct_all": 74.80142970611597,
+        "elevated_recall_pct": 70.62360178970917,
+        "false_elevated_pct": 14.965753424657533,
+        "underclass_count": 2101,
+        "reference_elevated_count": 7152
+      },
+      "geometry_vs_dof": {
+        "reference_count": 10072,
+        "scored": 10072,
+        "mae": 9.9865066784536,
+        "p90": 21.71540384706546,
+        "agreement_pct_all": 81.21525019857029,
+        "elevated_recall_pct": 78.07606263982103,
+        "false_elevated_pct": 11.095890410958905,
+        "underclass_count": 1568,
+        "reference_elevated_count": 7152
+      }
+    },
+    "rightElbow": {
+      "frozen_vs_geometry": {
+        "reference_count": 10072,
+        "scored": 9975,
+        "mae": 7.848783568688368,
+        "p90": 17.9027579644588,
+        "agreement_pct_all": 77.15448768864178,
+        "elevated_recall_pct": 75.14382402707275,
+        "false_elevated_pct": 18.859649122807017,
+        "underclass_count": 1430,
+        "reference_elevated_count": 5910
+      },
+      "frozen_vs_dof": {
+        "reference_count": 10072,
+        "scored": 9975,
+        "mae": 11.201765958279813,
+        "p90": 24.056768212237117,
+        "agreement_pct_all": 73.06393963463066,
+        "elevated_recall_pct": 68.38794616734933,
+        "false_elevated_pct": 16.74937965260546,
+        "underclass_count": 2076,
+        "reference_elevated_count": 6836
+      },
+      "geometry_vs_dof": {
+        "reference_count": 10072,
+        "scored": 10072,
+        "mae": 9.220450715673934,
+        "p90": 19.63372316025711,
+        "agreement_pct_all": 80.40111199364576,
+        "elevated_recall_pct": 78.78876535985957,
+        "false_elevated_pct": 16.19283065512979,
+        "underclass_count": 1450,
+        "reference_elevated_count": 6836
+      }
+    },
+    "leftKnee": {
+      "frozen_vs_geometry": {
+        "reference_count": 10072,
+        "scored": 10072,
+        "mae": 5.341645611291898,
+        "p90": 11.535615478967761,
+        "agreement_pct_all": 93.29825258141382,
+        "elevated_recall_pct": 83.43974461292898,
+        "false_elevated_pct": 1.7578641289981496,
+        "underclass_count": 506,
+        "reference_elevated_count": 2506
+      },
+      "frozen_vs_dof": {
+        "reference_count": 10072,
+        "scored": 10072,
+        "mae": 5.7644621820196535,
+        "p90": 12.52377439527615,
+        "agreement_pct_all": 92.52382843526608,
+        "elevated_recall_pct": 81.18195956454122,
+        "false_elevated_pct": 1.8133333333333332,
+        "underclass_count": 587,
+        "reference_elevated_count": 2572
+      },
+      "geometry_vs_dof": {
+        "reference_count": 10072,
+        "scored": 10072,
+        "mae": 1.938740979423339,
+        "p90": 5.321483284614587,
+        "agreement_pct_all": 98.33200953137411,
+        "elevated_recall_pct": 95.8786936236392,
+        "false_elevated_pct": 0.5333333333333333,
+        "underclass_count": 126,
+        "reference_elevated_count": 2572
+      }
+    },
+    "rightKnee": {
+      "frozen_vs_geometry": {
+        "reference_count": 10072,
+        "scored": 10072,
+        "mae": 7.019737681196175,
+        "p90": 15.988883697217787,
+        "agreement_pct_all": 90.74662430500398,
+        "elevated_recall_pct": 78.76386687797148,
+        "false_elevated_pct": 1.152623211446741,
+        "underclass_count": 800,
+        "reference_elevated_count": 2524
+      },
+      "frozen_vs_dof": {
+        "reference_count": 10072,
+        "scored": 10072,
+        "mae": 7.371284615774607,
+        "p90": 17.354148343664725,
+        "agreement_pct_all": 89.92255758538522,
+        "elevated_recall_pct": 76.1372397841172,
+        "false_elevated_pct": 1.337255950788981,
+        "underclass_count": 878,
+        "reference_elevated_count": 2594
+      },
+      "geometry_vs_dof": {
+        "reference_count": 10072,
+        "scored": 10072,
+        "mae": 1.9187590263525793,
+        "p90": 4.392667716643902,
+        "agreement_pct_all": 96.86258935663224,
+        "elevated_recall_pct": 93.13801079414033,
+        "false_elevated_pct": 1.4442364268520995,
+        "underclass_count": 194,
+        "reference_elevated_count": 2594
+      }
+    }
+  },
+  "by_task": {
+    "Crouching": {
+      "leftElbow": {
+        "frozen_vs_geometry": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 7.16718599432871,
+          "p90": 15.91156608074683,
+          "agreement_pct_all": 88.84723523898782,
+          "elevated_recall_pct": 97.50304506699148,
+          "false_elevated_pct": 40.040650406504064,
+          "underclass_count": 41,
+          "reference_elevated_count": 1642
+        },
+        "frozen_vs_dof": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 12.467980757506044,
+          "p90": 23.65422420188497,
+          "agreement_pct_all": 92.50234301780694,
+          "elevated_recall_pct": 96.01123595505618,
+          "false_elevated_pct": 25.141242937853107,
+          "underclass_count": 71,
+          "reference_elevated_count": 1780
+        },
+        "geometry_vs_dof": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 9.48146610963935,
+          "p90": 19.090624036406204,
+          "agreement_pct_all": 93.34582942830366,
+          "elevated_recall_pct": 92.13483146067416,
+          "false_elevated_pct": 0.5649717514124294,
+          "underclass_count": 140,
+          "reference_elevated_count": 1780
+        }
+      },
+      "rightElbow": {
+        "frozen_vs_geometry": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 6.592781125575278,
+          "p90": 18.30745385465911,
+          "agreement_pct_all": 85.00468603561387,
+          "elevated_recall_pct": 93.72623574144487,
+          "false_elevated_pct": 39.74820143884892,
+          "underclass_count": 99,
+          "reference_elevated_count": 1578
+        },
+        "frozen_vs_dof": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 10.543838156312914,
+          "p90": 21.460785972690047,
+          "agreement_pct_all": 89.03467666354264,
+          "elevated_recall_pct": 92.17491369390103,
+          "false_elevated_pct": 24.747474747474747,
+          "underclass_count": 136,
+          "reference_elevated_count": 1738
+        },
+        "geometry_vs_dof": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 10.106105026288738,
+          "p90": 20.50807921867111,
+          "agreement_pct_all": 91.94001874414245,
+          "elevated_recall_pct": 90.4487917146145,
+          "false_elevated_pct": 1.5151515151515151,
+          "underclass_count": 166,
+          "reference_elevated_count": 1738
+        }
+      },
+      "leftKnee": {
+        "frozen_vs_geometry": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 7.610233240122332,
+          "p90": 16.478631638707604,
+          "agreement_pct_all": 89.59700093720713,
+          "elevated_recall_pct": 92.03296703296704,
+          "false_elevated_pct": 4.5105566218809985,
+          "underclass_count": 159,
+          "reference_elevated_count": 1092
+        },
+        "frozen_vs_dof": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 8.141816521318747,
+          "p90": 17.607279282431307,
+          "agreement_pct_all": 89.69072164948453,
+          "elevated_recall_pct": 92.71217712177122,
+          "false_elevated_pct": 4.476190476190476,
+          "underclass_count": 158,
+          "reference_elevated_count": 1084
+        },
+        "geometry_vs_dof": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 2.397277098875945,
+          "p90": 5.537332445611241,
+          "agreement_pct_all": 99.2502343017807,
+          "elevated_recall_pct": 100.0,
+          "false_elevated_pct": 0.7619047619047619,
+          "underclass_count": 8,
+          "reference_elevated_count": 1084
+        }
+      },
+      "rightKnee": {
+        "frozen_vs_geometry": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 14.334970374089883,
+          "p90": 33.04379881575257,
+          "agreement_pct_all": 82.33364573570759,
+          "elevated_recall_pct": 88.2875605815832,
+          "false_elevated_pct": 1.2276785714285714,
+          "underclass_count": 364,
+          "reference_elevated_count": 1238
+        },
+        "frozen_vs_dof": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 15.514260573579648,
+          "p90": 35.7543489634537,
+          "agreement_pct_all": 82.66166822867854,
+          "elevated_recall_pct": 88.18770226537217,
+          "false_elevated_pct": 1.55902004454343,
+          "underclass_count": 354,
+          "reference_elevated_count": 1236
+        },
+        "geometry_vs_dof": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 2.144834893216123,
+          "p90": 4.7876876049405155,
+          "agreement_pct_all": 98.21930646672915,
+          "elevated_recall_pct": 99.02912621359224,
+          "false_elevated_pct": 1.55902004454343,
+          "underclass_count": 12,
+          "reference_elevated_count": 1236
+        }
+      }
+    },
+    "Lifting": {
+      "leftElbow": {
+        "frozen_vs_geometry": {
+          "reference_count": 3278,
+          "scored": 3278,
+          "mae": 5.9973824511012035,
+          "p90": 12.430472485372576,
+          "agreement_pct_all": 81.11653447223917,
+          "elevated_recall_pct": 79.19287211740041,
+          "false_elevated_pct": 16.204379562043794,
+          "underclass_count": 397,
+          "reference_elevated_count": 1908
+        },
+        "frozen_vs_dof": {
+          "reference_count": 3278,
+          "scored": 3278,
+          "mae": 12.072602451998172,
+          "p90": 26.027504804166917,
+          "agreement_pct_all": 70.37827943868213,
+          "elevated_recall_pct": 65.53833605220228,
+          "false_elevated_pct": 15.254237288135593,
+          "underclass_count": 845,
+          "reference_elevated_count": 2452
+        },
+        "geometry_vs_dof": {
+          "reference_count": 3278,
+          "scored": 3278,
+          "mae": 11.075092230981474,
+          "p90": 24.146696850033003,
+          "agreement_pct_all": 75.35082367297133,
+          "elevated_recall_pct": 72.43066884176183,
+          "false_elevated_pct": 15.980629539951574,
+          "underclass_count": 676,
+          "reference_elevated_count": 2452
+        }
+      },
+      "rightElbow": {
+        "frozen_vs_geometry": {
+          "reference_count": 3278,
+          "scored": 3181,
+          "mae": 6.066012332276326,
+          "p90": 12.969820575956263,
+          "agreement_pct_all": 77.15070164734594,
+          "elevated_recall_pct": 74.8696558915537,
+          "false_elevated_pct": 16.052227342549923,
+          "underclass_count": 443,
+          "reference_elevated_count": 1918
+        },
+        "frozen_vs_dof": {
+          "reference_count": 3278,
+          "scored": 3181,
+          "mae": 12.209407401537641,
+          "p90": 26.635695615695035,
+          "agreement_pct_all": 68.60890787065284,
+          "elevated_recall_pct": 62.69199676637025,
+          "false_elevated_pct": 11.868686868686869,
+          "underclass_count": 838,
+          "reference_elevated_count": 2474
+        },
+        "geometry_vs_dof": {
+          "reference_count": 3278,
+          "scored": 3278,
+          "mae": 10.594136099893449,
+          "p90": 23.88123727419037,
+          "agreement_pct_all": 74.74069554606467,
+          "elevated_recall_pct": 72.02910266774454,
+          "false_elevated_pct": 16.915422885572138,
+          "underclass_count": 692,
+          "reference_elevated_count": 2474
+        }
+      },
+      "leftKnee": {
+        "frozen_vs_geometry": {
+          "reference_count": 3278,
+          "scored": 3278,
+          "mae": 5.279517710884192,
+          "p90": 10.974509788568678,
+          "agreement_pct_all": 92.80048810250153,
+          "elevated_recall_pct": 83.59550561797752,
+          "false_elevated_pct": 2.7219430485762146,
+          "underclass_count": 153,
+          "reference_elevated_count": 890
+        },
+        "frozen_vs_dof": {
+          "reference_count": 3278,
+          "scored": 3278,
+          "mae": 5.1142151424792965,
+          "p90": 10.94829622624758,
+          "agreement_pct_all": 92.80048810250153,
+          "elevated_recall_pct": 83.59550561797752,
+          "false_elevated_pct": 2.7219430485762146,
+          "underclass_count": 156,
+          "reference_elevated_count": 890
+        },
+        "geometry_vs_dof": {
+          "reference_count": 3278,
+          "scored": 3278,
+          "mae": 1.8333557296731566,
+          "p90": 4.220716296519683,
+          "agreement_pct_all": 98.59670530811471,
+          "elevated_recall_pct": 97.75280898876404,
+          "false_elevated_pct": 0.8375209380234506,
+          "underclass_count": 26,
+          "reference_elevated_count": 890
+        }
+      },
+      "rightKnee": {
+        "frozen_vs_geometry": {
+          "reference_count": 3278,
+          "scored": 3278,
+          "mae": 5.349438909745302,
+          "p90": 11.021761896541133,
+          "agreement_pct_all": 91.67175106772422,
+          "elevated_recall_pct": 85.4120267260579,
+          "false_elevated_pct": 2.689075630252101,
+          "underclass_count": 166,
+          "reference_elevated_count": 898
+        },
+        "frozen_vs_dof": {
+          "reference_count": 3278,
+          "scored": 3278,
+          "mae": 5.463787708665831,
+          "p90": 12.012152635648318,
+          "agreement_pct_all": 91.12263575350823,
+          "elevated_recall_pct": 83.15334773218143,
+          "false_elevated_pct": 2.5935374149659864,
+          "underclass_count": 195,
+          "reference_elevated_count": 926
+        },
+        "geometry_vs_dof": {
+          "reference_count": 3278,
+          "scored": 3278,
+          "mae": 1.9047067366898327,
+          "p90": 3.9347870452693883,
+          "agreement_pct_all": 98.04758999389873,
+          "elevated_recall_pct": 95.8963282937365,
+          "false_elevated_pct": 0.42517006802721086,
+          "underclass_count": 52,
+          "reference_elevated_count": 926
+        }
+      }
+    },
+    "SideOverhead": {
+      "leftElbow": {
+        "frozen_vs_geometry": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 10.291764066386737,
+          "p90": 21.338617825990028,
+          "agreement_pct_all": 73.41201716738198,
+          "elevated_recall_pct": 65.22476675148431,
+          "false_elevated_pct": 18.201563857515204,
+          "underclass_count": 820,
+          "reference_elevated_count": 2358
+        },
+        "frozen_vs_dof": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 11.298870032884633,
+          "p90": 24.525547669800176,
+          "agreement_pct_all": 69.8068669527897,
+          "elevated_recall_pct": 59.417808219178085,
+          "false_elevated_pct": 12.758620689655173,
+          "underclass_count": 1185,
+          "reference_elevated_count": 2920
+        },
+        "geometry_vs_dof": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 9.452037393617386,
+          "p90": 21.439321727999562,
+          "agreement_pct_all": 79.78540772532189,
+          "elevated_recall_pct": 74.24657534246575,
+          "false_elevated_pct": 10.919540229885058,
+          "underclass_count": 752,
+          "reference_elevated_count": 2920
+        }
+      },
+      "rightElbow": {
+        "frozen_vs_geometry": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 9.640909001441594,
+          "p90": 20.03988517397191,
+          "agreement_pct_all": 73.56223175965665,
+          "elevated_recall_pct": 63.2145816072908,
+          "false_elevated_pct": 15.316117542297418,
+          "underclass_count": 888,
+          "reference_elevated_count": 2414
+        },
+        "frozen_vs_dof": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 10.815223146776422,
+          "p90": 23.205262234696526,
+          "agreement_pct_all": 68.88412017167381,
+          "elevated_recall_pct": 58.0030487804878,
+          "false_elevated_pct": 17.092337917485267,
+          "underclass_count": 1102,
+          "reference_elevated_count": 2624
+        },
+        "geometry_vs_dof": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 7.848577971398492,
+          "p90": 15.24338301646997,
+          "agreement_pct_all": 79.09871244635193,
+          "elevated_recall_pct": 77.4390243902439,
+          "false_elevated_pct": 18.762278978389,
+          "underclass_count": 592,
+          "reference_elevated_count": 2624
+        }
+      },
+      "leftKnee": {
+        "frozen_vs_geometry": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 4.346471632238745,
+          "p90": 9.343811422883894,
+          "agreement_pct_all": 95.34334763948497,
+          "elevated_recall_pct": 65.26717557251908,
+          "false_elevated_pct": 0.5077369439071566,
+          "underclass_count": 194,
+          "reference_elevated_count": 524
+        },
+        "frozen_vs_dof": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 5.133182275485109,
+          "p90": 10.356452095149882,
+          "agreement_pct_all": 93.62660944206009,
+          "elevated_recall_pct": 56.68896321070234,
+          "false_elevated_pct": 0.5908419497784343,
+          "underclass_count": 273,
+          "reference_elevated_count": 598
+        },
+        "geometry_vs_dof": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 1.8028905008330465,
+          "p90": 5.300203304836831,
+          "agreement_pct_all": 97.72532188841201,
+          "elevated_recall_pct": 85.61872909698997,
+          "false_elevated_pct": 0.29542097488921715,
+          "underclass_count": 92,
+          "reference_elevated_count": 598
+        }
+      },
+      "rightKnee": {
+        "frozen_vs_geometry": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 4.8447447211491355,
+          "p90": 9.744052623324539,
+          "agreement_pct_all": 93.94849785407726,
+          "elevated_recall_pct": 32.98969072164948,
+          "false_elevated_pct": 0.2808988764044944,
+          "underclass_count": 270,
+          "reference_elevated_count": 388
+        },
+        "frozen_vs_dof": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 4.984088085205209,
+          "p90": 10.379383553813582,
+          "agreement_pct_all": 92.40343347639485,
+          "elevated_recall_pct": 26.62037037037037,
+          "false_elevated_pct": 0.5912961210974456,
+          "underclass_count": 329,
+          "reference_elevated_count": 432
+        },
+        "geometry_vs_dof": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 1.8251147142555142,
+          "p90": 4.37263263868342,
+          "agreement_pct_all": 95.4077253218884,
+          "elevated_recall_pct": 70.37037037037037,
+          "false_elevated_pct": 1.9867549668874172,
+          "underclass_count": 130,
+          "reference_elevated_count": 432
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,212 @@
+{
+  "scope": "Unfitted retrospective mirror diagnostic, geometry-magnitude reference, not an independent twist risk validation. Both variants required for fusion.",
+  "frames": 10072,
+  "all": {
+    "direct": {
+      "scored": 10069,
+      "reference_high": 426,
+      "mae": 4.798879914524432,
+      "p90": 10.650086980965028,
+      "elevated_recall_pct": 7.276995305164319,
+      "false_elevated_pct": 2.468111583532096
+    },
+    "mirror": {
+      "scored": 10072,
+      "reference_high": 426,
+      "mae": 4.848528811603931,
+      "p90": 11.012431180438501,
+      "elevated_recall_pct": 2.816901408450704,
+      "false_elevated_pct": 2.114866265809662
+    },
+    "mean": {
+      "scored": 10069,
+      "reference_high": 426,
+      "mae": 4.59462081301682,
+      "p90": 10.439563716754348,
+      "elevated_recall_pct": 4.694835680751174,
+      "false_elevated_pct": 1.9184900964430156
+    },
+    "max": {
+      "scored": 10069,
+      "reference_high": 426,
+      "mae": 5.029376435789523,
+      "p90": 10.779023376443522,
+      "elevated_recall_pct": 7.746478873239437,
+      "false_elevated_pct": 3.1006948045214147
+    }
+  },
+  "by_camera": {
+    "0": {
+      "direct": {
+        "scored": 5034,
+        "reference_high": 213,
+        "mae": 4.753423555371859,
+        "p90": 10.31063483770935,
+        "elevated_recall_pct": 7.981220657276995,
+        "false_elevated_pct": 2.4891101431238334
+      },
+      "mirror": {
+        "scored": 5036,
+        "reference_high": 213,
+        "mae": 4.947031334047558,
+        "p90": 10.961538393303643,
+        "elevated_recall_pct": 4.694835680751174,
+        "false_elevated_pct": 2.1563342318059298
+      },
+      "mean": {
+        "scored": 5034,
+        "reference_high": 213,
+        "mae": 4.645271496126938,
+        "p90": 10.182691011405716,
+        "elevated_recall_pct": 5.164319248826291,
+        "false_elevated_pct": 1.9290603609209707
+      },
+      "max": {
+        "scored": 5034,
+        "reference_high": 213,
+        "mae": 5.10084243896379,
+        "p90": 10.689842931127815,
+        "elevated_recall_pct": 8.92018779342723,
+        "false_elevated_pct": 3.1528728479568553
+      }
+    },
+    "2": {
+      "direct": {
+        "scored": 5035,
+        "reference_high": 213,
+        "mae": 4.844327245601701,
+        "p90": 10.860126504957748,
+        "elevated_recall_pct": 6.572769953051643,
+        "false_elevated_pct": 2.447117378681045
+      },
+      "mirror": {
+        "scored": 5036,
+        "reference_high": 213,
+        "mae": 4.750026289160303,
+        "p90": 11.117186664399185,
+        "elevated_recall_pct": 0.9389671361502347,
+        "false_elevated_pct": 2.073398299813394
+      },
+      "mean": {
+        "scored": 5035,
+        "reference_high": 213,
+        "mae": 4.543980189625293,
+        "p90": 10.614857546172338,
+        "elevated_recall_pct": 4.225352112676056,
+        "false_elevated_pct": 1.907922024056408
+      },
+      "max": {
+        "scored": 5035,
+        "reference_high": 213,
+        "mae": 4.957924626458986,
+        "p90": 10.83926475835555,
+        "elevated_recall_pct": 6.572769953051643,
+        "false_elevated_pct": 3.0485275819162174
+      }
+    }
+  },
+  "by_task": {
+    "Crouching": {
+      "direct": {
+        "scored": 2134,
+        "reference_high": 0,
+        "mae": 3.574107857643537,
+        "p90": 8.713619611663326,
+        "elevated_recall_pct": null,
+        "false_elevated_pct": 0.0
+      },
+      "mirror": {
+        "scored": 2134,
+        "reference_high": 0,
+        "mae": 3.072362042775787,
+        "p90": 8.159138802283907,
+        "elevated_recall_pct": null,
+        "false_elevated_pct": 0.0
+      },
+      "mean": {
+        "scored": 2134,
+        "reference_high": 0,
+        "mae": 3.12633595886254,
+        "p90": 7.949121755810676,
+        "elevated_recall_pct": null,
+        "false_elevated_pct": 0.0
+      },
+      "max": {
+        "scored": 2134,
+        "reference_high": 0,
+        "mae": 3.668562197557638,
+        "p90": 8.434670187681029,
+        "elevated_recall_pct": null,
+        "false_elevated_pct": 0.0
+      }
+    },
+    "Lifting": {
+      "direct": {
+        "scored": 3275,
+        "reference_high": 4,
+        "mae": 4.113548367310516,
+        "p90": 9.141090272456214,
+        "elevated_recall_pct": 100.0,
+        "false_elevated_pct": 4.249464995414247
+      },
+      "mirror": {
+        "scored": 3278,
+        "reference_high": 4,
+        "mae": 4.2187828020096925,
+        "p90": 9.522302653769056,
+        "elevated_recall_pct": 100.0,
+        "false_elevated_pct": 4.428833231521075
+      },
+      "mean": {
+        "scored": 3275,
+        "reference_high": 4,
+        "mae": 3.978048562405081,
+        "p90": 9.067848178705514,
+        "elevated_recall_pct": 100.0,
+        "false_elevated_pct": 4.004891470498318
+      },
+      "max": {
+        "scored": 3275,
+        "reference_high": 4,
+        "mae": 4.639603149167879,
+        "p90": 9.613949915587398,
+        "elevated_recall_pct": 100.0,
+        "false_elevated_pct": 5.013757260776521
+      }
+    },
+    "SideOverhead": {
+      "direct": {
+        "scored": 4660,
+        "reference_high": 422,
+        "mae": 5.84139587729469,
+        "p90": 13.522115049310163,
+        "elevated_recall_pct": 6.398104265402844,
+        "false_elevated_pct": 2.3360075507314773
+      },
+      "mirror": {
+        "scored": 4660,
+        "reference_high": 422,
+        "mae": 6.104890894035082,
+        "p90": 13.759976039464046,
+        "elevated_recall_pct": 1.8957345971563981,
+        "false_elevated_pct": 1.3921661160924965
+      },
+      "mean": {
+        "scored": 4660,
+        "reference_high": 422,
+        "mae": 5.700327679866321,
+        "p90": 13.382641246814595,
+        "elevated_recall_pct": 3.7914691943127963,
+        "false_elevated_pct": 1.2741859367626238
+      },
+      "max": {
+        "scored": 4660,
+        "reference_high": 422,
+        "mae": 5.926476242242898,
+        "p90": 13.239313897748385,
+        "elevated_recall_pct": 6.872037914691943,
+        "false_elevated_pct": 3.1854648419065597
+      }
+    }
+  }
+}

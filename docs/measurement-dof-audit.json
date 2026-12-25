@@ -1,0 +1,1056 @@
+{
+  "scope": "Magnitude correspondence diagnostic, not anatomical equivalence or risk-score validation. Row ordinal joined to native frame after exact aligned row count and cached stride checks; published aligned CSV has no frame ID. Reference means geometric joint-center angle. No sign or convention fitting.",
+  "frames": 10072,
+  "recordings": 24,
+  "skipped": {},
+  "all": {
+    "trunkRotation": {
+      "reference": {
+        "reference_count": 10072,
+        "scored": 10072,
+        "mae": 4.7772088088280364,
+        "p90": 12.151430985833722,
+        "signed_bias": 0.8839397802311485,
+        "pearson_r": 0.30779461669436464
+      },
+      "legacy": {
+        "reference_count": 10072,
+        "scored": 10069,
+        "mae": 37.79014604329182,
+        "p90": 78.38207610794235,
+        "signed_bias": 36.82030689689126,
+        "pearson_r": 0.2557621048036818
+      },
+      "candidate": {
+        "reference_count": 10072,
+        "scored": 10069,
+        "mae": 5.026448527764675,
+        "p90": 11.845048498511222,
+        "signed_bias": 0.07926641501230806,
+        "pearson_r": 0.1384307707663045
+      }
+    },
+    "leftElbow": {
+      "reference": {
+        "reference_count": 10072,
+        "scored": 10072,
+        "mae": 9.986506678453601,
+        "p90": 21.71540384706546,
+        "signed_bias": 8.913768724553819,
+        "pearson_r": 0.9419913063705588
+      },
+      "legacy": {
+        "reference_count": 10072,
+        "scored": 10069,
+        "mae": 23.34574909953248,
+        "p90": 47.29789028965078,
+        "signed_bias": -22.178438607282335,
+        "pearson_r": 0.7271756254043188
+      },
+      "candidate": {
+        "reference_count": 10072,
+        "scored": 10069,
+        "mae": 23.345749099532473,
+        "p90": 47.29789028965075,
+        "signed_bias": -22.178438607282327,
+        "pearson_r": 0.7271756254043188
+      }
+    },
+    "rightElbow": {
+      "reference": {
+        "reference_count": 10072,
+        "scored": 10072,
+        "mae": 9.220450715673936,
+        "p90": 19.6337231602571,
+        "signed_bias": 8.175511509859337,
+        "pearson_r": 0.9497889843877768
+      },
+      "legacy": {
+        "reference_count": 10072,
+        "scored": 10069,
+        "mae": 25.66367493328899,
+        "p90": 48.74002425673251,
+        "signed_bias": -25.364843319900203,
+        "pearson_r": 0.7507851803692773
+      },
+      "candidate": {
+        "reference_count": 10072,
+        "scored": 10069,
+        "mae": 25.66367493328899,
+        "p90": 48.74002425673248,
+        "signed_bias": -25.3648433199002,
+        "pearson_r": 0.7507851803692774
+      }
+    },
+    "leftKnee": {
+      "reference": {
+        "reference_count": 10072,
+        "scored": 10072,
+        "mae": 1.9387409794233386,
+        "p90": 5.321483284614587,
+        "signed_bias": -1.0476520119897879,
+        "pearson_r": 0.997173931180335
+      },
+      "legacy": {
+        "reference_count": 10072,
+        "scored": 10069,
+        "mae": 13.161254790380108,
+        "p90": 24.980534311672617,
+        "signed_bias": 3.254959260691558,
+        "pearson_r": 0.847532944040868
+      },
+      "candidate": {
+        "reference_count": 10072,
+        "scored": 10069,
+        "mae": 13.161254790380111,
+        "p90": 24.980534311672614,
+        "signed_bias": 3.2549592606915643,
+        "pearson_r": 0.847532944040868
+      }
+    },
+    "rightKnee": {
+      "reference": {
+        "reference_count": 10072,
+        "scored": 10072,
+        "mae": 1.9187590263525778,
+        "p90": 4.392667716643935,
+        "signed_bias": -1.3209738072475203,
+        "pearson_r": 0.9979123825105792
+      },
+      "legacy": {
+        "reference_count": 10072,
+        "scored": 10069,
+        "mae": 11.53833357823846,
+        "p90": 25.865064330631192,
+        "signed_bias": -4.3696236214466015,
+        "pearson_r": 0.873608155781976
+      },
+      "candidate": {
+        "reference_count": 10072,
+        "scored": 10069,
+        "mae": 11.538333578238454,
+        "p90": 25.86506433063117,
+        "signed_bias": -4.3696236214465936,
+        "pearson_r": 0.8736081557819758
+      }
+    }
+  },
+  "by_task": {
+    "Crouching": {
+      "trunkRotation": {
+        "reference": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 4.503953629540507,
+          "p90": 15.279445420254403,
+          "signed_bias": -1.1668469745362926,
+          "pearson_r": -0.15489506243577594
+        },
+        "legacy": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 7.040042830270891,
+          "p90": 15.211323889492771,
+          "signed_bias": 3.757200115697761,
+          "pearson_r": 0.0770944537171678
+        },
+        "candidate": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 4.841885613566041,
+          "p90": 16.332725151883945,
+          "signed_bias": -1.338547157782603,
+          "pearson_r": -0.2196659137147838
+        }
+      },
+      "leftElbow": {
+        "reference": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 9.48146610963935,
+          "p90": 19.09062403640622,
+          "signed_bias": 8.717436456217095,
+          "pearson_r": 0.8904721206909302
+        },
+        "legacy": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 21.603539834902303,
+          "p90": 48.817538308972075,
+          "signed_bias": -21.199943335212392,
+          "pearson_r": 0.4180285234603387
+        },
+        "candidate": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 21.603539834902296,
+          "p90": 48.81753830897211,
+          "signed_bias": -21.19994333521238,
+          "pearson_r": 0.41802852346033864
+        }
+      },
+      "rightElbow": {
+        "reference": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 10.106105026288738,
+          "p90": 20.508079218671103,
+          "signed_bias": 10.106105026288738,
+          "pearson_r": 0.9203981178488954
+        },
+        "legacy": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 18.733749513236827,
+          "p90": 41.896926374752496,
+          "signed_bias": -18.67974698515499,
+          "pearson_r": 0.5990256894167876
+        },
+        "candidate": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 18.733749513236823,
+          "p90": 41.89692637475248,
+          "signed_bias": -18.67974698515498,
+          "pearson_r": 0.5990256894167878
+        }
+      },
+      "leftKnee": {
+        "reference": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 2.3972770988759438,
+          "p90": 5.537332445611241,
+          "signed_bias": -1.6632315815725849,
+          "pearson_r": 0.9991123275108499
+        },
+        "legacy": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 17.27885345970381,
+          "p90": 29.98394717097318,
+          "signed_bias": -0.6575662782838654,
+          "pearson_r": 0.9161549457202883
+        },
+        "candidate": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 17.27885345970381,
+          "p90": 29.983947170973195,
+          "signed_bias": -0.6575662782838573,
+          "pearson_r": 0.9161549457202883
+        }
+      },
+      "rightKnee": {
+        "reference": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 2.1448348932161205,
+          "p90": 4.7876876049405155,
+          "signed_bias": -1.6469505778945,
+          "pearson_r": 0.9991431450035002
+        },
+        "legacy": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 22.00062462210597,
+          "p90": 48.81022042368245,
+          "signed_bias": -13.87896174607447,
+          "pearson_r": 0.8609590840115655
+        },
+        "candidate": {
+          "reference_count": 2134,
+          "scored": 2134,
+          "mae": 22.000624622105967,
+          "p90": 48.81022042368244,
+          "signed_bias": -13.878961746074465,
+          "pearson_r": 0.8609590840115656
+        }
+      }
+    },
+    "Lifting": {
+      "trunkRotation": {
+        "reference": {
+          "reference_count": 3278,
+          "scored": 3278,
+          "mae": 3.4112621543556574,
+          "p90": 10.352156364591279,
+          "signed_bias": 0.40483129359252734,
+          "pearson_r": 0.41096368801266847
+        },
+        "legacy": {
+          "reference_count": 3278,
+          "scored": 3275,
+          "mae": 45.65507094691209,
+          "p90": 83.68607904072184,
+          "signed_bias": 45.50049685326305,
+          "pearson_r": 0.36924272178183026
+        },
+        "candidate": {
+          "reference_count": 3278,
+          "scored": 3275,
+          "mae": 4.282133795634725,
+          "p90": 10.598347102193042,
+          "signed_bias": 1.6183225373584549,
+          "pearson_r": 0.44271994166340656
+        }
+      },
+      "leftElbow": {
+        "reference": {
+          "reference_count": 3278,
+          "scored": 3278,
+          "mae": 11.075092230981474,
+          "p90": 24.146696850033003,
+          "signed_bias": 10.463906490206282,
+          "pearson_r": 0.9182522045354528
+        },
+        "legacy": {
+          "reference_count": 3278,
+          "scored": 3275,
+          "mae": 20.411021589030895,
+          "p90": 39.750434417623595,
+          "signed_bias": -18.860671869141118,
+          "pearson_r": 0.7093505439840504
+        },
+        "candidate": {
+          "reference_count": 3278,
+          "scored": 3275,
+          "mae": 20.411021589030888,
+          "p90": 39.7504344176236,
+          "signed_bias": -18.860671869141115,
+          "pearson_r": 0.7093505439840504
+        }
+      },
+      "rightElbow": {
+        "reference": {
+          "reference_count": 3278,
+          "scored": 3278,
+          "mae": 10.594136099893449,
+          "p90": 23.88123727419037,
+          "signed_bias": 10.40962903160633,
+          "pearson_r": 0.93300320789995
+        },
+        "legacy": {
+          "reference_count": 3278,
+          "scored": 3275,
+          "mae": 20.448675850181086,
+          "p90": 38.76646588703146,
+          "signed_bias": -19.91718573371116,
+          "pearson_r": 0.797066087530986
+        },
+        "candidate": {
+          "reference_count": 3278,
+          "scored": 3275,
+          "mae": 20.448675850181083,
+          "p90": 38.76646588703144,
+          "signed_bias": -19.917185733711154,
+          "pearson_r": 0.7970660875309862
+        }
+      },
+      "leftKnee": {
+        "reference": {
+          "reference_count": 3278,
+          "scored": 3278,
+          "mae": 1.8333557296731566,
+          "p90": 4.220716296519676,
+          "signed_bias": -0.9025243199007073,
+          "pearson_r": 0.9978308733601001
+        },
+        "legacy": {
+          "reference_count": 3278,
+          "scored": 3275,
+          "mae": 12.485550723452006,
+          "p90": 24.012934875788318,
+          "signed_bias": 1.1419103066191216,
+          "pearson_r": 0.846330947772404
+        },
+        "candidate": {
+          "reference_count": 3278,
+          "scored": 3275,
+          "mae": 12.485550723452006,
+          "p90": 24.012934875788297,
+          "signed_bias": 1.1419103066191283,
+          "pearson_r": 0.8463309477724039
+        }
+      },
+      "rightKnee": {
+        "reference": {
+          "reference_count": 3278,
+          "scored": 3278,
+          "mae": 1.9047067366898323,
+          "p90": 3.9347870452693883,
+          "signed_bias": -1.397830163428251,
+          "pearson_r": 0.9980046159629581
+        },
+        "legacy": {
+          "reference_count": 3278,
+          "scored": 3275,
+          "mae": 10.655817812704072,
+          "p90": 20.374599380457,
+          "signed_bias": -2.025548511575056,
+          "pearson_r": 0.886450147650776
+        },
+        "candidate": {
+          "reference_count": 3278,
+          "scored": 3275,
+          "mae": 10.655817812704072,
+          "p90": 20.374599380457006,
+          "signed_bias": -2.025548511575048,
+          "pearson_r": 0.886450147650776
+        }
+      }
+    },
+    "SideOverhead": {
+      "trunkRotation": {
+        "reference": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 5.8631958659010115,
+          "p90": 12.426239353053175,
+          "signed_bias": 2.160097839002634,
+          "pearson_r": 0.30025675194371626
+        },
+        "legacy": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 46.34445745900646,
+          "p90": 77.20276548484208,
+          "signed_bias": 45.86087508657996,
+          "pearson_r": 0.24187431991721664
+        },
+        "candidate": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 5.634063979830227,
+          "p90": 12.147060940913722,
+          "signed_bias": -0.3530929490089992,
+          "pearson_r": -0.01350595712602521
+        }
+      },
+      "leftElbow": {
+        "reference": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 9.45203739361739,
+          "p90": 21.439321727999562,
+          "signed_bias": 7.9132583092795254,
+          "pearson_r": 0.9487726097693097
+        },
+        "legacy": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 26.206072526058975,
+          "p90": 50.10795515369932,
+          "signed_bias": -24.95822293732734,
+          "pearson_r": 0.7188500633144963
+        },
+        "candidate": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 26.20607252605897,
+          "p90": 50.10795515369933,
+          "signed_bias": -24.958222937327335,
+          "pearson_r": 0.7188500633144964
+        }
+      },
+      "rightElbow": {
+        "reference": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 7.848577971398492,
+          "p90": 15.24338301646997,
+          "signed_bias": 5.719862625664703,
+          "pearson_r": 0.9506969566108515
+        },
+        "legacy": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 32.502212024183784,
+          "p90": 56.03147908121426,
+          "signed_bias": -32.25477339996788,
+          "pearson_r": 0.6938572858130578
+        },
+        "candidate": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 32.502212024183784,
+          "p90": 56.031479081214286,
+          "signed_bias": -32.25477339996788,
+          "pearson_r": 0.693857285813058
+        }
+      },
+      "leftKnee": {
+        "reference": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 1.8028905008330463,
+          "p90": 5.300203304836829,
+          "signed_bias": -0.8678412337018727,
+          "pearson_r": 0.9796733009914849
+        },
+        "legacy": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 11.750519867387139,
+          "p90": 22.06814181721059,
+          "signed_bias": 6.531689909781854,
+          "pearson_r": 0.293770857456278
+        },
+        "candidate": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 11.750519867387142,
+          "p90": 22.068141817210588,
+          "signed_bias": 6.5316899097818615,
+          "pearson_r": 0.29377085745627796
+        }
+      },
+      "rightKnee": {
+        "reference": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 1.8251147142555133,
+          "p90": 4.372632638683427,
+          "signed_bias": -1.117632699067029,
+          "pearson_r": 0.9779000137253844
+        },
+        "legacy": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 7.367455905386919,
+          "p90": 16.35356148823275,
+          "signed_bias": -1.6623099791447637,
+          "pearson_r": 0.3974606266325926
+        },
+        "candidate": {
+          "reference_count": 4660,
+          "scored": 4660,
+          "mae": 7.367455905386919,
+          "p90": 16.353561488232742,
+          "signed_bias": -1.6623099791447578,
+          "pearson_r": 0.3974606266325926
+        }
+      }
+    }
+  },
+  "by_camera": {
+    "0": {
+      "trunkRotation": {
+        "reference": {
+          "reference_count": 5036,
+          "scored": 5036,
+          "mae": 4.777208808828038,
+          "p90": 12.151430985833722,
+          "signed_bias": 0.8839397802311487,
+          "pearson_r": 0.3077946166943643
+        },
+        "legacy": {
+          "reference_count": 5036,
+          "scored": 5034,
+          "mae": 38.37743381561735,
+          "p90": 75.65035976243995,
+          "signed_bias": 38.05755732544473,
+          "pearson_r": 0.2743124455643275
+        },
+        "candidate": {
+          "reference_count": 5036,
+          "scored": 5034,
+          "mae": 5.1039421883916445,
+          "p90": 11.572576803316627,
+          "signed_bias": 0.40997606773750567,
+          "pearson_r": 0.13009497151206412
+        }
+      },
+      "leftElbow": {
+        "reference": {
+          "reference_count": 5036,
+          "scored": 5036,
+          "mae": 9.9865066784536,
+          "p90": 21.71540384706546,
+          "signed_bias": 8.913768724553819,
+          "pearson_r": 0.9419913063705585
+        },
+        "legacy": {
+          "reference_count": 5036,
+          "scored": 5034,
+          "mae": 23.269289630019472,
+          "p90": 47.29789028965078,
+          "signed_bias": -22.021015603191433,
+          "pearson_r": 0.7090410412834441
+        },
+        "candidate": {
+          "reference_count": 5036,
+          "scored": 5034,
+          "mae": 23.269289630019465,
+          "p90": 47.29789028965075,
+          "signed_bias": -22.021015603191426,
+          "pearson_r": 0.709041041283444
+        }
+      },
+      "rightElbow": {
+        "reference": {
+          "reference_count": 5036,
+          "scored": 5036,
+          "mae": 9.220450715673936,
+          "p90": 19.6337231602571,
+          "signed_bias": 8.175511509859337,
+          "pearson_r": 0.9497889843877767
+        },
+        "legacy": {
+          "reference_count": 5036,
+          "scored": 5034,
+          "mae": 25.732084149517206,
+          "p90": 48.51044087043181,
+          "signed_bias": -25.501058694652063,
+          "pearson_r": 0.7682249027790135
+        },
+        "candidate": {
+          "reference_count": 5036,
+          "scored": 5034,
+          "mae": 25.7320841495172,
+          "p90": 48.51044087043181,
+          "signed_bias": -25.501058694652055,
+          "pearson_r": 0.7682249027790137
+        }
+      },
+      "leftKnee": {
+        "reference": {
+          "reference_count": 5036,
+          "scored": 5036,
+          "mae": 1.938740979423339,
+          "p90": 5.321483284614587,
+          "signed_bias": -1.0476520119897879,
+          "pearson_r": 0.9971739311803355
+        },
+        "legacy": {
+          "reference_count": 5036,
+          "scored": 5034,
+          "mae": 13.073351230224446,
+          "p90": 24.71732885356255,
+          "signed_bias": 3.303525902851263,
+          "pearson_r": 0.8477268556682466
+        },
+        "candidate": {
+          "reference_count": 5036,
+          "scored": 5034,
+          "mae": 13.073351230224446,
+          "p90": 24.71732885356254,
+          "signed_bias": 3.30352590285127,
+          "pearson_r": 0.8477268556682466
+        }
+      },
+      "rightKnee": {
+        "reference": {
+          "reference_count": 5036,
+          "scored": 5036,
+          "mae": 1.9187590263525778,
+          "p90": 4.392667716643935,
+          "signed_bias": -1.3209738072475206,
+          "pearson_r": 0.9979123825105789
+        },
+        "legacy": {
+          "reference_count": 5036,
+          "scored": 5034,
+          "mae": 11.50345726437473,
+          "p90": 24.76068516524809,
+          "signed_bias": -4.375131864782588,
+          "pearson_r": 0.8664740964316258
+        },
+        "candidate": {
+          "reference_count": 5036,
+          "scored": 5034,
+          "mae": 11.503457264374727,
+          "p90": 24.76068516524808,
+          "signed_bias": -4.375131864782581,
+          "pearson_r": 0.8664740964316259
+        }
+      }
+    },
+    "2": {
+      "trunkRotation": {
+        "reference": {
+          "reference_count": 5036,
+          "scored": 5036,
+          "mae": 4.777208808828038,
+          "p90": 12.151430985833722,
+          "signed_bias": 0.8839397802311487,
+          "pearson_r": 0.3077946166943643
+        },
+        "legacy": {
+          "reference_count": 5036,
+          "scored": 5035,
+          "mae": 37.20297491203328,
+          "p90": 80.99212162853046,
+          "signed_bias": 35.583302198313675,
+          "pearson_r": 0.2409202206753909
+        },
+        "candidate": {
+          "reference_count": 5036,
+          "scored": 5035,
+          "mae": 4.948970258132865,
+          "p90": 12.113756219185642,
+          "signed_bias": -0.2513775555574329,
+          "pearson_r": 0.14711805688220864
+        }
+      },
+      "leftElbow": {
+        "reference": {
+          "reference_count": 5036,
+          "scored": 5036,
+          "mae": 9.9865066784536,
+          "p90": 21.71540384706546,
+          "signed_bias": 8.913768724553819,
+          "pearson_r": 0.9419913063705585
+        },
+        "legacy": {
+          "reference_count": 5036,
+          "scored": 5035,
+          "mae": 23.422193383450747,
+          "p90": 47.24400395245786,
+          "signed_bias": -22.335830345632594,
+          "pearson_r": 0.7450526961018639
+        },
+        "candidate": {
+          "reference_count": 5036,
+          "scored": 5035,
+          "mae": 23.42219338345074,
+          "p90": 47.244003952457824,
+          "signed_bias": -22.33583034563259,
+          "pearson_r": 0.7450526961018639
+        }
+      },
+      "rightElbow": {
+        "reference": {
+          "reference_count": 5036,
+          "scored": 5036,
+          "mae": 9.220450715673936,
+          "p90": 19.6337231602571,
+          "signed_bias": 8.175511509859337,
+          "pearson_r": 0.9497889843877767
+        },
+        "legacy": {
+          "reference_count": 5036,
+          "scored": 5035,
+          "mae": 25.59527930379688,
+          "p90": 49.158821359613995,
+          "signed_bias": -25.228654998847404,
+          "pearson_r": 0.7335173065796566
+        },
+        "candidate": {
+          "reference_count": 5036,
+          "scored": 5035,
+          "mae": 25.595279303796875,
+          "p90": 49.15882135961395,
+          "signed_bias": -25.228654998847393,
+          "pearson_r": 0.7335173065796565
+        }
+      },
+      "leftKnee": {
+        "reference": {
+          "reference_count": 5036,
+          "scored": 5036,
+          "mae": 1.938740979423339,
+          "p90": 5.321483284614587,
+          "signed_bias": -1.0476520119897879,
+          "pearson_r": 0.9971739311803355
+        },
+        "legacy": {
+          "reference_count": 5036,
+          "scored": 5035,
+          "mae": 13.249140892033259,
+          "p90": 25.156697954793884,
+          "signed_bias": 3.20640226433963,
+          "pearson_r": 0.8476790338305742
+        },
+        "candidate": {
+          "reference_count": 5036,
+          "scored": 5035,
+          "mae": 13.24914089203326,
+          "p90": 25.15669795479389,
+          "signed_bias": 3.206402264339637,
+          "pearson_r": 0.8476790338305743
+        }
+      },
+      "rightKnee": {
+        "reference": {
+          "reference_count": 5036,
+          "scored": 5036,
+          "mae": 1.9187590263525778,
+          "p90": 4.392667716643935,
+          "signed_bias": -1.3209738072475206,
+          "pearson_r": 0.9979123825105789
+        },
+        "legacy": {
+          "reference_count": 5036,
+          "scored": 5035,
+          "mae": 11.573202965326841,
+          "p90": 26.653992257970216,
+          "signed_bias": -4.364116472101346,
+          "pearson_r": 0.8807049104082931
+        },
+        "candidate": {
+          "reference_count": 5036,
+          "scored": 5035,
+          "mae": 11.573202965326837,
+          "p90": 26.653992257970202,
+          "signed_bias": -4.3641164721013395,
+          "pearson_r": 0.8807049104082929
+        }
+      }
+    }
+  },
+  "reference_ranges_degrees": {
+    "Left_Hip_Flexion_Extension[rad]": {
+      "count": 5036,
+      "min": -18.368433184777647,
+      "max": 119.5831015577733,
+      "p05": 2.351695320336109,
+      "p95": 107.84877212025638
+    },
+    "Left_Hip_Abduction_Adduction[rad]": {
+      "count": 5036,
+      "min": -14.374445440870666,
+      "max": 32.51974626313481,
+      "p05": -4.913038141941371,
+      "p95": 17.438354433095373
+    },
+    "Left_Hip_Internal_External_Rotation[rad]": {
+      "count": 5036,
+      "min": -78.45932759138805,
+      "max": 33.77291208303236,
+      "p05": -36.765929575573914,
+      "p95": 11.31519319037993
+    },
+    "Left_Knee_Flexion_Extension[rad]": {
+      "count": 5036,
+      "min": 0.363834521522812,
+      "max": 148.41991625739522,
+      "p05": 2.424309277996513,
+      "p95": 92.53509141991188
+    },
+    "Left_Ankle_Plantarflexion_Dorsiflexion[rad]": {
+      "count": 5036,
+      "min": -46.22277120622648,
+      "max": 32.790266351400284,
+      "p05": -18.506938941079756,
+      "p95": 23.018525672484852
+    },
+    "Left_Ankle_Inversion_Eversion[rad]": {
+      "count": 5036,
+      "min": -25.004236080079266,
+      "max": 38.07158603628752,
+      "p05": -13.297621545459206,
+      "p95": 17.711690402343223
+    },
+    "Lumbar_Flexion_Extension[rad]": {
+      "count": 5036,
+      "min": -21.99372942613767,
+      "max": 53.18163976102904,
+      "p05": -7.334655764178024,
+      "p95": 36.14347300401842
+    },
+    "Lumbar_Lateral_Bending[rad]": {
+      "count": 5036,
+      "min": -28.865635159961275,
+      "max": 23.32446557833488,
+      "p05": -7.3403473780869515,
+      "p95": 7.5752213797105
+    },
+    "Thoracic_Flexion_Extension[rad]": {
+      "count": 5036,
+      "min": -18.661254742419775,
+      "max": 47.86676944128441,
+      "p05": -15.651210657852964,
+      "p95": 29.70269181670045
+    },
+    "Thoracic_Lateral_Bending[rad]": {
+      "count": 5036,
+      "min": -27.255075203984802,
+      "max": 29.506961834493566,
+      "p05": -13.935238159717933,
+      "p95": 6.8643214082390465
+    },
+    "Thoracic_Internal_External_Rotation[rad]": {
+      "count": 5036,
+      "min": -23.533646412784627,
+      "max": 59.73815744049171,
+      "p05": -14.338792085361785,
+      "p95": 14.73107053193851
+    },
+    "Left_Clavicle_Elevation_Depression[rad]": {
+      "count": 5036,
+      "min": -19.23972868125993,
+      "max": 59.349763493641106,
+      "p05": -17.708698347081203,
+      "p95": 31.289894219807355
+    },
+    "Left_Shoulder_Flexion_Extension[rad]": {
+      "count": 5036,
+      "min": -49.46563196392332,
+      "max": 179.6791395900948,
+      "p05": -26.026608745212556,
+      "p95": 137.42291986098294
+    },
+    "Left_Shoulder_Abduction_Adduction[rad]": {
+      "count": 5036,
+      "min": -18.090972791468573,
+      "max": 165.078884021713,
+      "p05": -4.553313940646875,
+      "p95": 37.3454625838077
+    },
+    "Left_Shoulder_Internal_External_Rotation[rad]": {
+      "count": 5036,
+      "min": -74.01083632026554,
+      "max": 179.25234617528014,
+      "p05": -21.917849832956257,
+      "p95": 78.78824057663923
+    },
+    "Left_Elbow_Flexion_Extension[rad]": {
+      "count": 5036,
+      "min": 13.039004539139642,
+      "max": 140.703652715949,
+      "p05": 26.16735605179201,
+      "p95": 110.13664505119488
+    },
+    "Left_Elbow_Pronation_Supination[rad]": {
+      "count": 5036,
+      "min": -2.120721271426302,
+      "max": 159.0698590902234,
+      "p05": 13.39705229613638,
+      "p95": 127.49788452540963
+    },
+    "Left_Wrist_Flexion_Extension[rad]": {
+      "count": 5036,
+      "min": -48.30797731972398,
+      "max": 43.7837948087676,
+      "p05": -28.320672501506426,
+      "p95": 8.802616703951935
+    },
+    "Left_Wrist_Radial_Ulnar_Deviation[rad]": {
+      "count": 5036,
+      "min": -43.10228862984763,
+      "max": 43.08007995273548,
+      "p05": -33.75114540924562,
+      "p95": 10.825523636116014
+    },
+    "Cervical_Flexion_Extension[rad]": {
+      "count": 5036,
+      "min": -35.157630350560986,
+      "max": 53.02278219558803,
+      "p05": -21.74091482370749,
+      "p95": 35.30750994989327
+    },
+    "Cervical_Lateral_Bending[rad]": {
+      "count": 5036,
+      "min": -32.31425901945425,
+      "max": 39.08231592519934,
+      "p05": -12.619703972231358,
+      "p95": 14.732927606502935
+    },
+    "Cervical_Internal_External_Rotation[rad]": {
+      "count": 5036,
+      "min": -50.638428196915676,
+      "max": 33.61384874691904,
+      "p05": -16.815842461491528,
+      "p95": 19.185335373916438
+    },
+    "Right_Clavicle_Elevation_Depression[rad]": {
+      "count": 5036,
+      "min": -19.10082200466482,
+      "max": 58.93185270524951,
+      "p05": -13.425613975074246,
+      "p95": 40.90614933768889
+    },
+    "Right_Shoulder_Flexion_Extension[rad]": {
+      "count": 5036,
+      "min": -45.784103631751606,
+      "max": 179.89828828688954,
+      "p05": -24.02172446841621,
+      "p95": 146.64456056396048
+    },
+    "Right_Shoulder_Abduction_Adduction[rad]": {
+      "count": 5036,
+      "min": -16.88118430560752,
+      "max": 174.08284166756556,
+      "p05": -1.1847556378390625,
+      "p95": 44.20771844474066
+    },
+    "Right_Shoulder_Internal_External_Rotation[rad]": {
+      "count": 5036,
+      "min": -50.40650908592947,
+      "max": 179.66239963658512,
+      "p05": -20.18011348885932,
+      "p95": 104.99145951182047
+    },
+    "Right_Elbow_Flexion_Extension[rad]": {
+      "count": 5036,
+      "min": 14.656640062832873,
+      "max": 142.32753437431606,
+      "p05": 27.387846169219102,
+      "p95": 108.09657681382168
+    },
+    "Right_Elbow_Pronation_Supination[rad]": {
+      "count": 5036,
+      "min": 6.770722309769844,
+      "max": 160.92820711940095,
+      "p05": 46.92522516432496,
+      "p95": 131.0348745729515
+    },
+    "Right_Wrist_Flexion_Extension[rad]": {
+      "count": 5036,
+      "min": -58.08304317636253,
+      "max": 37.91161085549448,
+      "p05": -22.53090332493869,
+      "p95": 9.121912180138724
+    },
+    "Right_Wrist_Radial_Ulnar_Deviation[rad]": {
+      "count": 5036,
+      "min": -39.33534888689756,
+      "max": 18.283820487813337,
+      "p05": -29.161791690854734,
+      "p95": -4.890642851648017
+    },
+    "Right_Hip_Flexion_Extension[rad]": {
+      "count": 5036,
+      "min": -12.585316958029177,
+      "max": 115.32715540230498,
+      "p05": -4.546473790674934,
+      "p95": 92.83460853982115
+    },
+    "Right_Hip_Abduction_Adduction[rad]": {
+      "count": 5036,
+      "min": -13.202240979779987,
+      "max": 30.842719950174576,
+      "p05": -4.7163000352556645,
+      "p95": 13.11447182773356
+    },
+    "Right_Hip_Internal_External_Rotation[rad]": {
+      "count": 5036,
+      "min": -60.98272409868193,
+      "max": 32.87598832481884,
+      "p05": -35.52714528705107,
+      "p95": 18.217710263757475
+    },
+    "Right_Knee_Flexion_Extension[rad]": {
+      "count": 5036,
+      "min": 0.6124169470115527,
+      "max": 148.01561405019797,
+      "p05": 5.083532639527416,
+      "p95": 108.11637849038257
+    },
+    "Right_Ankle_Plantarflexion_Dorsiflexion[rad]": {
+      "count": 5036,
+      "min": -43.99361100185596,
+      "max": 42.76555814333145,
+      "p05": -32.36873627110854,
+      "p95": 25.10697320986685
+    },
+    "Right_Ankle_Inversion_Eversion[rad]": {
+      "count": 5036,
+      "min": -18.738281905018294,
+      "max": 42.82323026269738,
+      "p05": -7.805780127263893,
+      "p95": 21.906603048854244
+    }
+  }
+}
